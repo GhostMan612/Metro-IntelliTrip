@@ -1825,6 +1825,147 @@ class StaticNetworkPlannerTest {
         assertEquals(5, journeys.size)
         assertEquals(listOf("t1", "t2", "t3", "t4", "direct"), journeys.map { it.id })
     }
+
+    // ---- Audit M12 / Plan L: step-free mode ----
+
+    /**
+     * Fixture network with accessibility values overridden per trip id
+     * (`wheelchairAccessible`) and per stop id (`wheelchairBoarding`).
+     * Values absent from the maps keep the fixture's null (unknown).
+     */
+    private fun stepFreeNetwork(
+        tripAccess: Map<String, Int?> = emptyMap(),
+        stopBoarding: Map<String, Int?> = emptyMap(),
+    ): RoutingNetwork {
+        val trips = RoutingFixtures.network.trips.map { trip ->
+            if (trip.key.tripId in tripAccess) trip.copy(wheelchairAccessible = tripAccess[trip.key.tripId]) else trip
+        }
+        val stops = RoutingFixtures.network.stops.map { stop ->
+            if (stop.key.stopId in stopBoarding) stop.copy(wheelchairBoarding = stopBoarding[stop.key.stopId]) else stop
+        }
+        return RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = stops,
+            trips = trips,
+            stopTimes = RoutingFixtures.stopTimes,
+        )
+    }
+
+    /** Plans [request] on [network] and returns the successful journeys. */
+    private fun planOn(
+        network: RoutingNetwork,
+        request: com.intellitrip.domain.TripPlanRequest,
+    ): List<com.intellitrip.domain.JourneyOption> = runBlocking {
+        val result = StaticNetworkPlanner(network, RoutingFixtures.zone).plan(request)
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        result.data
+    }
+
+    private fun transitLegs(journeys: List<com.intellitrip.domain.JourneyOption>) =
+        journeys.flatMap { it.legs }.filterIsInstance<Leg.Transit>()
+
+    @Test
+    fun stepFreeOffIgnoresAccessibilityBans() {
+        // Control: with step-free off (the default) a banned trip and a
+        // banned transfer stop are both still offered — the bans only
+        // bite when a request opts in.
+        val net = stepFreeNetwork(
+            tripAccess = mapOf("T3" to 2),
+            stopBoarding = mapOf("S2" to 2),
+        )
+        val journeys = planOn(net, RoutingFixtures.request())
+        assertTrue(transitLegs(journeys).any { it.tripKey == RoutingFixtures.tripC1.key })
+        assertTrue(journeys.any { it.id.endsWith("transfer") })
+    }
+
+    @Test
+    fun stepFreeRefusesInaccessibleTrip() {
+        // T3 (the direct S1 -> S3 trip) bans wheelchairs; the T1+T2
+        // transfer still reaches the destination.
+        val net = stepFreeNetwork(tripAccess = mapOf("T3" to 2))
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(transitLegs(journeys).none { it.tripKey == RoutingFixtures.tripC1.key })
+        assertTrue(journeys.any { it.id.endsWith("transfer") })
+    }
+
+    @Test
+    fun stepFreeRefusesInaccessibleBoardingStop() {
+        // S1 cannot be boarded step-free, but S2 (a ~900 m walk from
+        // the origin) can: the rider is offered T2 from S2, never a
+        // boarding at S1.
+        val net = stepFreeNetwork(stopBoarding = mapOf("S1" to 2))
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(journeys.isNotEmpty())
+        assertTrue(transitLegs(journeys).none { it.fromStopKey == StopKey(RoutingFixtures.feedId, "S1") })
+        assertTrue(transitLegs(journeys).any { it.fromStopKey == StopKey(RoutingFixtures.feedId, "S2") })
+    }
+
+    @Test
+    fun stepFreeRefusesInaccessibleAlightingStop() {
+        // S3 cannot be alighted at step-free, so no leg ends there —
+        // but T1 alighting at S2 (inside the destination walk area)
+        // still gets the rider there on foot.
+        val net = stepFreeNetwork(stopBoarding = mapOf("S3" to 2))
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(journeys.isNotEmpty())
+        assertTrue(transitLegs(journeys).none { it.toStopKey == StopKey(RoutingFixtures.feedId, "S3") })
+        assertTrue(transitLegs(journeys).any { it.toStopKey == StopKey(RoutingFixtures.feedId, "S2") })
+    }
+
+    @Test
+    fun stepFreeRefusesInaccessibleTransferStop() {
+        // S2 is the only interchange; banning it kills the transfer
+        // journey (alighting there and boarding T2 there are both
+        // refused) while the direct T3 still runs.
+        val net = stepFreeNetwork(stopBoarding = mapOf("S2" to 2))
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(transitLegs(journeys).any { it.tripKey == RoutingFixtures.tripC1.key })
+        assertTrue(transitLegs(journeys).none {
+            it.fromStopKey == StopKey(RoutingFixtures.feedId, "S2") ||
+                it.toStopKey == StopKey(RoutingFixtures.feedId, "S2")
+        })
+        assertTrue(journeys.flatMap { it.transfers }.none {
+            it.transferStop == StopKey(RoutingFixtures.feedId, "S2")
+        })
+    }
+
+    @Test
+    fun stepFreeRefusesInaccessibleSecondLegTrip() {
+        // T2 bans wheelchairs, so the T1+T2 transfer is gone even
+        // though both stops are fine; the direct T3 still runs.
+        val net = stepFreeNetwork(tripAccess = mapOf("T2" to 2))
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(transitLegs(journeys).any { it.tripKey == RoutingFixtures.tripC1.key })
+        assertTrue(transitLegs(journeys).none { it.tripKey == RoutingFixtures.tripB1.key })
+        assertTrue(journeys.none { it.id.endsWith("transfer") })
+    }
+
+    @Test
+    fun stepFreeUnknownIsNotABan() {
+        // GTFS 0 means "no information" and null means the feed
+        // omitted the column: neither bans a trip or a stop, or a
+        // feed that publishes no accessibility data would ban the
+        // whole network. Only an explicit 2 bans.
+        val net = stepFreeNetwork(
+            tripAccess = mapOf("T3" to 0),
+            stopBoarding = mapOf("S1" to 0, "S2" to 0, "S3" to 0),
+        )
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(transitLegs(journeys).any { it.tripKey == RoutingFixtures.tripC1.key })
+        assertTrue(journeys.any { it.id.endsWith("transfer") })
+    }
+
+    @Test
+    fun stepFreeWithNoAccessibilityDataChangesNothing() {
+        // The fixture publishes no accessibility data at all (every
+        // value null): step-free on must return exactly the journeys
+        // step-free off returns.
+        val off = planOn(RoutingFixtures.network, RoutingFixtures.request())
+        val on = planOn(RoutingFixtures.network, RoutingFixtures.request().copy(stepFree = true))
+        assertEquals(off.map { it.id }, on.map { it.id })
+    }
 }
 
 /**

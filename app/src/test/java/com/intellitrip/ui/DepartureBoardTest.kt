@@ -40,7 +40,7 @@ class DepartureBoardTest {
     private val feedId = FeedId("test")
     private val now: Instant = LocalDateTime(2026, 10, 5, 7, 0, 0).toInstant(zone)
 
-    private fun stop(id: String, name: String, lat: Double, lon: Double) = Stop(
+    private fun stop(id: String, name: String, lat: Double, lon: Double, wheelchairBoarding: Int? = null) = Stop(
         key = StopKey(feedId, id),
         code = null,
         name = name,
@@ -50,6 +50,7 @@ class DepartureBoardTest {
         locationType = null,
         parentStation = null,
         zoneId = null,
+        wheelchairBoarding = wheelchairBoarding,
     )
 
     private fun route(id: String, short: String, color: String?) = Route(
@@ -65,7 +66,7 @@ class DepartureBoardTest {
         sortOrder = null,
     )
 
-    private fun trip(id: String, routeId: String, headsign: String) = Trip(
+    private fun trip(id: String, routeId: String, headsign: String, wheelchairAccessible: Int? = null) = Trip(
         key = TripKey(feedId, id),
         routeKey = RouteKey(feedId, routeId),
         serviceKey = ServiceKey(feedId, "SVC"),
@@ -73,7 +74,7 @@ class DepartureBoardTest {
         directionId = null,
         blockId = null,
         shapeKey = null,
-        wheelchairAccessible = null,
+        wheelchairAccessible = wheelchairAccessible,
     )
 
     private fun stopTime(
@@ -98,6 +99,7 @@ class DepartureBoardTest {
         departures: Map<String, List<DepartureBoard.ScheduledDeparture>>,
         liveTrips: Set<String> = emptySet(),
         origin: GeoPoint? = stops.firstOrNull()?.location,
+        tripWheelchair: Int? = null,
     ) = DepartureBoard.build(
         now = now,
         origin = origin,
@@ -106,7 +108,7 @@ class DepartureBoardTest {
         departuresFor = { departures[it.key.stopId] ?: emptyList() },
         liveTrips = liveTrips,
         routesByKey = listOf(route("R1", "A", "0055AA")).associate { it.key.routeId to it },
-        tripsByKey = listOf(trip("T1", "R1", "Westbound")).associate { it.key.tripId to it },
+        tripsByKey = listOf(trip("T1", "R1", "Westbound", wheelchairAccessible = tripWheelchair)).associate { it.key.tripId to it },
         zone = zone,
     )
 
@@ -754,5 +756,85 @@ class DepartureBoardTest {
         assertEquals(1, result.size)
         assertFalse(result.single().isApproximate)
         assertFalse(result.single().accessibilityLabel().contains("approximate"))
+    }
+
+    // ---- Audit M12 / Plan L: wheelchair badge (model flag) ----
+
+    @Test
+    fun accessibleTripAtAccessibleStopCarriesWheelchairBadge() {
+        val stop = stop("S1", "First", 44.97, -93.26, wheelchairBoarding = 1)
+        val departure = board(
+            listOf(stop),
+            mapOf("S1" to listOf(DepartureBoard.ScheduledDeparture("T1", now + 240.seconds))),
+            tripWheelchair = 1,
+        ).single()
+        assertTrue(departure.isWheelchairAccessible)
+        assertTrue(departure.accessibilityLabel().contains("wheelchair accessible"))
+    }
+
+    @Test
+    fun unknownTripIsNeverBadgedWheelchairAccessible() {
+        // The stop is known accessible, but the trip publishes nothing:
+        // unknown is never treated as accessible.
+        val stop = stop("S1", "First", 44.97, -93.26, wheelchairBoarding = 1)
+        val departure = board(
+            listOf(stop),
+            mapOf("S1" to listOf(DepartureBoard.ScheduledDeparture("T1", now + 240.seconds))),
+        ).single()
+        assertFalse(departure.isWheelchairAccessible)
+        assertFalse(departure.accessibilityLabel().contains("wheelchair accessible"))
+    }
+
+    @Test
+    fun unknownStopDoesNotVetoTripWheelchairBadge() {
+        // Trip-level == 1 is the positive evidence; a stop that
+        // publishes nothing does not veto it. (A stop that publishes
+        // 2 does — see below.)
+        val stop = stop("S1", "First", 44.97, -93.26)
+        val departure = board(
+            listOf(stop),
+            mapOf("S1" to listOf(DepartureBoard.ScheduledDeparture("T1", now + 240.seconds))),
+            tripWheelchair = 1,
+        ).single()
+        assertTrue(departure.isWheelchairAccessible)
+    }
+
+    @Test
+    fun inaccessibleStopVetoesWheelchairBadge() {
+        // The vehicle claims access, but the platform cannot be
+        // boarded: the badge must not promise a boarding that cannot
+        // happen.
+        val stop = stop("S1", "First", 44.97, -93.26, wheelchairBoarding = 2)
+        val departure = board(
+            listOf(stop),
+            mapOf("S1" to listOf(DepartureBoard.ScheduledDeparture("T1", now + 240.seconds))),
+            tripWheelchair = 1,
+        ).single()
+        assertFalse(departure.isWheelchairAccessible)
+        assertFalse(departure.accessibilityLabel().contains("wheelchair accessible"))
+    }
+
+    @Test
+    fun inaccessibleTripIsNeverBadgedWheelchairAccessible() {
+        val stop = stop("S1", "First", 44.97, -93.26, wheelchairBoarding = 1)
+        val departure = board(
+            listOf(stop),
+            mapOf("S1" to listOf(DepartureBoard.ScheduledDeparture("T1", now + 240.seconds))),
+            tripWheelchair = 2,
+        ).single()
+        assertFalse(departure.isWheelchairAccessible)
+    }
+
+    @Test
+    fun zeroIsNotWheelchairAccessible() {
+        // GTFS 0 means "no information", on the trip and on the stop.
+        val stop = stop("S1", "First", 44.97, -93.26, wheelchairBoarding = 0)
+        val departure = board(
+            listOf(stop),
+            mapOf("S1" to listOf(DepartureBoard.ScheduledDeparture("T1", now + 240.seconds))),
+            tripWheelchair = 0,
+        ).single()
+        assertFalse(departure.isWheelchairAccessible)
+        assertFalse(departure.accessibilityLabel().contains("wheelchair accessible"))
     }
 }

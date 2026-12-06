@@ -79,6 +79,17 @@ data class Departure(
      * Kept last so existing positional constructions keep compiling.
      */
     val isApproximate: Boolean = false,
+    /**
+     * True when this departure is known step-free boardable (audit M12 /
+     * Plan L): the trip publishes `wheelchair_accessible == 1` and the
+     * boarding stop does not publish `wheelchair_boarding == 2`. Only
+     * `1` is positive evidence — `0`/unknown is never treated as
+     * accessible — and a stop the feed marks unboardable vetoes the
+     * badge even when the vehicle claims access. The composable does
+     * not render a badge chip yet (UI half follow-up); the flag and
+     * the TalkBack sentence below are the model half.
+     */
+    val isWheelchairAccessible: Boolean = false,
 ) {
     /** Present-tense wait text; "Due" when under a minute. */
     val wait: String
@@ -105,7 +116,8 @@ data class Departure(
         }
         val freq = headwayMinutes?.let { ", every $it min" } ?: ""
         val approx = if (isApproximate) ", approximate time" else ""
-        return "Route $route$where, $stopName, ${wait.lowercase()}, $kind$freq$approx"
+        val chair = if (isWheelchairAccessible) ", wheelchair accessible" else ""
+        return "Route $route$where, $stopName, ${wait.lowercase()}, $kind$freq$approx$chair"
     }
 }
 
@@ -197,6 +209,12 @@ object DepartureBoard {
                         scheduledTime = when_,
                         isLive = status == DepartureStatus.LIVE,
                         isApproximate = scheduled.isApproximate,
+                        // Audit M12 / Plan L: the badge is positive
+                        // evidence only — trip == 1, with no == 2 veto
+                        // from the boarding stop. Unknown on either
+                        // side never badges.
+                        isWheelchairAccessible = trip?.wheelchairAccessible == 1 &&
+                            stop.wheelchairBoarding != 2,
                         vehicleReporting = live,
                         vehicleUpdatedAt = scheduled.reportedAt,
                         status = status,

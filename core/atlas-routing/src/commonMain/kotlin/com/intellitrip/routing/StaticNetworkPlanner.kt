@@ -363,8 +363,14 @@ class StaticNetworkPlanner(
         val candidates = ArrayList<Candidate>()
         for (origin in originStops) {
             checkCancelled()
+            // Audit M12 / Plan L: in step-free mode a stop the feed
+            // marks unboardable for wheelchairs (wheelchair_boarding
+            // == 2) boards nothing — the rider walks on to the next
+            // stop instead of being offered a bus they cannot board.
+            if (!stepFreeAllowsStop(origin.stop.key, request)) continue
             for (trip in context.tripsAt(origin.stop.key)) {
                 checkCancelled()
+                if (!stepFreeAllowsTrip(trip, request)) continue
                 if (!context.isServiceActive(trip.serviceKey)) continue
                 val times = network.stopTimesFor(trip.key)
                 if (times.isEmpty()) continue
@@ -451,7 +457,8 @@ class StaticNetworkPlanner(
             // that permits alighting.
             val directIndex = (firstAlightIndex until times.size).firstOrNull { index ->
                 checkCancelled()
-                times[index].stopKey in destinationKeys && allowsAlighting(times[index])
+                times[index].stopKey in destinationKeys && allowsAlighting(times[index]) &&
+                    stepFreeAllowsStop(times[index].stopKey, request)
             }
             if (directIndex != null) {
                 val direct = directJourney(
@@ -467,6 +474,9 @@ class StaticNetworkPlanner(
                 checkCancelled()
                 val alight = times[index]
                 if (!allowsAlighting(alight)) continue
+                // Audit M12 / Plan L: a step-free transfer never
+                // alights at a stop the feed marks unboardable.
+                if (!stepFreeAllowsStop(alight.stopKey, request)) continue
                 // A stop inside the destination area can still be a transfer
                 // point (downtown platforms are both); the direct journey and
                 // the onward search are alternatives, not substitutes.
@@ -717,6 +727,27 @@ class StaticNetworkPlanner(
     private fun allowsAlighting(stopTime: StopTime): Boolean = stopTime.dropOffType != 1
 
     /**
+     * Step-free gate (audit M12 / Plan L). Only an explicit `2` bans:
+     * GTFS `0` means "no information" and null means the feed omitted
+     * the column, and neither is evidence the vehicle or stop is
+     * unusable — banning the unknown would ban most of the network,
+     * since most feeds publish no accessibility data at all. With
+     * step-free off (the default) everything passes, so existing
+     * behaviour is unchanged until a request opts in.
+     *
+     * The pruning caches in [SearchContext] are deliberately NOT
+     * filtered: they answer "could any trip reach the destination",
+     * a necessary condition, and the timed search below is the
+     * authority that applies this gate. Filtering the prune would
+     * risk dropping a journey the timed search would have kept.
+     */
+    private fun stepFreeAllowsTrip(trip: Trip, request: TripPlanRequest): Boolean =
+        !request.stepFree || trip.wheelchairAccessible != 2
+
+    private fun stepFreeAllowsStop(stopKey: StopKey, request: TripPlanRequest): Boolean =
+        !request.stepFree || network.stopsByKey[stopKey]?.wheelchairBoarding != 2
+
+    /**
      * Stable identity for a journey.
      *
      * Two departures must never share an id: the app selects the active
@@ -899,6 +930,7 @@ class StaticNetworkPlanner(
             context,
             allowTransfer = false,
             walkSpeedMps = request.walkSpeedMetersPerSecond,
+            stepFree = request.stepFree,
             checkCancelled = checkCancelled,
         ) ?: return null
         val (secondTrip, secondBoard, walkingDuration, secondTimes) = connection
@@ -906,7 +938,10 @@ class StaticNetworkPlanner(
         if (boardIndex < 0) return null
         // Alighting at the final stop must be permitted, not merely nearby.
         val finalAlight = secondTimes.drop(boardIndex + 1)
-            .firstOrNull { it.stopKey in destinationKeys && allowsAlighting(it) } ?: return null
+            .firstOrNull {
+                it.stopKey in destinationKeys && allowsAlighting(it) &&
+                    stepFreeAllowsStop(it.stopKey, request)
+            } ?: return null
         val destination = destinationStops.firstOrNull { it.stop.key == finalAlight.stopKey } ?: return null
 
         val firstLeg = transitLeg(network.tripsByKey[board.tripKey] ?: return null, board, firstAlight, serviceDate, updates)
@@ -968,6 +1003,7 @@ class StaticNetworkPlanner(
             context,
             allowTransfer = true,
             walkSpeedMps = request.walkSpeedMetersPerSecond,
+            stepFree = request.stepFree,
             checkCancelled = checkCancelled,
         ) ?: return null
         val (secondTrip, secondBoard, walking1, secondTimes) = conn1
@@ -985,6 +1021,9 @@ class StaticNetworkPlanner(
             checkCancelled()
             val midAlight = secondTimes[midIdx]
             if (!allowsAlighting(midAlight)) continue
+            // Audit M12 / Plan L: a step-free second transfer never
+            // alights at a stop the feed marks unboardable.
+            if (!stepFreeAllowsStop(midAlight.stopKey, request)) continue
             if (!visitedMidStops.add(midAlight.stopKey)) continue
             // Stops arrive in order, so once this leg reaches the current
             // top-N cutoff, best arrival found so far, or arriveBy deadline,
@@ -1000,6 +1039,7 @@ class StaticNetworkPlanner(
                 context,
                 allowTransfer = false,
                 walkSpeedMps = request.walkSpeedMetersPerSecond,
+                stepFree = request.stepFree,
                 checkCancelled = checkCancelled,
             ) ?: continue
             val (thirdTrip, thirdBoard, walking2, thirdTimes) = conn2
@@ -1007,7 +1047,10 @@ class StaticNetworkPlanner(
             val boardIdx3 = thirdTimes.indexOfFirst { it.stopKey == thirdBoard.stopKey && it.stopSequence == thirdBoard.stopSequence }
             if (boardIdx3 < 0) continue
             val finalAlight = thirdTimes.drop(boardIdx3 + 1)
-                .firstOrNull { it.stopKey in destinationKeys && allowsAlighting(it) } ?: continue
+                .firstOrNull {
+                    it.stopKey in destinationKeys && allowsAlighting(it) &&
+                        stepFreeAllowsStop(it.stopKey, request)
+                } ?: continue
             val destination = destinationStops.firstOrNull { it.stop.key == finalAlight.stopKey } ?: continue
             val secondLeg = transitLeg(secondTrip, secondBoard, midAlight, serviceDate, updates)
                 ?: continue
@@ -1080,6 +1123,7 @@ class StaticNetworkPlanner(
         context: SearchContext,
         allowTransfer: Boolean,
         walkSpeedMps: Double,
+        stepFree: Boolean,
         checkCancelled: () -> Unit,
     ): Quad<Trip, StopTime, Duration, List<StopTime>>? {
         checkCancelled()
@@ -1140,12 +1184,25 @@ class StaticNetworkPlanner(
         var bestDepartureSeconds: Long? = null
         for ((boardingKey, requiredSeconds) in boardingStops) {
             checkCancelled()
+            // Audit M12 / Plan L: in step-free mode a boarding stop
+            // the feed marks unboardable (wheelchair_boarding == 2)
+            // is never a transfer boarding point — not the alight
+            // stop itself, not a same-station sibling, not a
+            // transfers.txt pair. The first leg's own alighting gate
+            // already refused such a stop; this is the same rule for
+            // the onward boarding, so a banned stop cannot re-enter
+            // through a linked platform.
+            if (stepFree && network.stopsByKey[boardingKey]?.wheelchairBoarding == 2) continue
             val earliestBoardSeconds = arrivalSeconds + requiredSeconds
             // Only trips that can actually reach the destination (or, for a
             // middle leg, another transfer) are candidates at all.
             val onwardTrips = context.connectionTripsAt(boardingKey, allowTransfer)
             for (trip in onwardTrips) {
                 checkCancelled()
+                // Audit M12 / Plan L: a trip the feed marks
+                // wheelchair-inaccessible (== 2) never carries a
+                // step-free onward leg, however early it departs.
+                if (stepFree && trip.wheelchairAccessible == 2) continue
                 if (trip.key == firstAlight.tripKey) continue
                 val times = network.stopTimesFor(trip.key)
                 if (times.isEmpty()) continue
