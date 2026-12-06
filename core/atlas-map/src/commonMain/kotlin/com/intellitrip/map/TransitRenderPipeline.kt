@@ -17,7 +17,7 @@ import kotlin.time.Duration.Companion.seconds
 class TransitRenderPipeline(
     private val maxRenderedVehicles: Int = 6_000,
     private val clusterCellDegrees: Double = 0.02,
-    private val staleThresholdSeconds: Long = 60,
+    private val staleThresholdSeconds: Long = STALE_VEHICLE_THRESHOLD_SECONDS,
     private val clusterMaxZoom: Double = 13.0,
     private val individualMinZoom: Double = 14.0,
 ) {
@@ -25,6 +25,19 @@ class TransitRenderPipeline(
     companion object {
         /** Upper bound on points emitted per rendered shape line. */
         const val MAX_SHAPE_POINTS = 2_000
+
+        /**
+         * The one stale-vehicle threshold (audit M18 / T4-m9).
+         *
+         * A vehicle whose own report is older than this dims on the map. The
+         * book's value is 90 s; the pipeline previously used 60 s and the
+         * departures board uses 120 s (`LIVE_VEHICLE_MAX_AGE_SECONDS` in
+         * `IntelliTripViewModel`) for its own live-prediction window. The board
+         * window is a different rule — whether a departure is upgraded to
+         * "Live" — and lives in the ViewModel, which this change does not
+         * touch; unifying the two numbers is a follow-up, not part of this fix.
+         */
+        const val STALE_VEHICLE_THRESHOLD_SECONDS = 90L
     }
 
     fun zoomBucket(zoom: Double): ZoomBucket = when {
@@ -69,6 +82,9 @@ class TransitRenderPipeline(
             ?: visibleVehicles.map { it to false }
 
         val staleAfter = input.snapshotAt - staleThresholdSeconds.seconds
+        // Feed-level staleness (audit M8): no fetch within the threshold
+        // means the whole feed is frozen and every vehicle is stale.
+        val feedStale = input.fetchedAt?.let { it < staleAfter } ?: false
         val vehicles = if (bucket == ZoomBucket.CLUSTER) emptyList() else interpolated
             .take(maxRenderedVehicles)
             .map { (vehicle, moved) ->
@@ -79,13 +95,14 @@ class TransitRenderPipeline(
                     bearing = vehicle.bearing,
                     vehicleType = vehicle.vehicleType,
                     routeColor = vehicle.routeKey?.let { colorByRouteId[it.routeId] },
-                    // Prefer fetch time when known: some operators omit per-vehicle
-                    // timestamps and reuse a stale header value, which would otherwise
-                    // mark every vehicle stale the instant it is fetched. Without a
-                    // fetch time the vehicle's own timestamp stands alone.
-                    stale = (input.fetchedAt ?: vehicle.updatedAt).let { newest ->
-                        maxOf(newest, vehicle.updatedAt) < staleAfter
-                    },
+                    // A vehicle is stale when its OWN report is older than the
+                    // threshold, or when the feed itself is frozen. The fetch
+                    // time must never rescue an old vehicle report: fetchedAt
+                    // is refreshed every 15 s poll, so the old
+                    // maxOf(fetchedAt, updatedAt) made `stale` ~never true
+                    // while polling succeeded, and a 20-minute-old bus frozen
+                    // at a stop rendered full-colour live (audit M18).
+                    stale = feedStale || vehicle.updatedAt < staleAfter,
                     interpolated = moved,
                 )
             }

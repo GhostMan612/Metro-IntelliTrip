@@ -454,20 +454,22 @@ PropertyFactory.lineColor("#DC2626"),
                     )
                 ),
                 PropertyFactory.iconColor(
-                    Expression.match(
-                        Expression.get("stale"),
-                        Expression.coalesce(
-                            Expression.get("routeColor"),
-                            Expression.literal("#0078D4"),
-                        ),
-                        Expression.stop(Expression.literal(1), Expression.literal("#9CA3AF")),
+                    // Route color always: staleness is shown by fading the icon,
+                    // not by greying it (audit M18; the book's opacity fade).
+                    Expression.coalesce(
+                        Expression.get("routeColor"),
+                        Expression.literal("#0078D4"),
                     )
                 ),
                 PropertyFactory.iconOpacity(
+                    // Stale vehicles fade; interpolated (moving) vehicles stay at
+                    // full opacity. The previous mapping had this inverted: stale
+                    // icons were greyed at full opacity while moving icons were
+                    // dimmed to 0.6.
                     Expression.match(
-                        Expression.get("interpolated"),
+                        Expression.get("stale"),
                         Expression.literal(1f),
-                        Expression.stop(Expression.literal(1), Expression.literal(0.6f)),
+                        Expression.stop(Expression.literal(1), Expression.literal(STALE_VEHICLE_OPACITY)),
                     )
                 ),
                 PropertyFactory.iconAllowOverlap(true),
@@ -680,6 +682,16 @@ PropertyFactory.lineColor("#DC2626"),
         const val ROUTES_WALK_LAYER = "intellitrip-route-walk-layer"
         const val VEHICLES_GLYPH_LAYER = "intellitrip-vehicle-glyph-layer"
         const val VEHICLE_ICON = "intellitrip-vehicle-arrow"
+
+        /**
+         * Opacity of a stale vehicle glyph (audit M18).
+         *
+         * The book prescribes an opacity fade for stale vehicles, not a grey
+         * recolour. The value itself is calibration — the audit records no
+         * book number — and needs a device eyeball: a faded glyph must still
+         * read as a vehicle, not vanish into the basemap.
+         */
+        const val STALE_VEHICLE_OPACITY = 0.4f
         const val USER_LOCATION_SOURCE = "intellitrip-user-location"
         const val USER_LOCATION_HALO_LAYER = "intellitrip-user-location-halo"
         const val USER_LOCATION_DOT_LAYER = "intellitrip-user-location-dot"

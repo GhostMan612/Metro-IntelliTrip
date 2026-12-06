@@ -98,6 +98,38 @@ class TransitRenderPipelineTest {
     }
 
     @Test
+    fun staleVehicleIsFlaggedEvenWhenFetchIsFresh() {
+        // Audit M18 regression: fetchedAt is refreshed every 15 s poll, so a
+        // fresh fetch must never mask a 10-minute-old vehicle report. The old
+        // maxOf(fetchedAt, updatedAt) predicate passed this case only when the
+        // test omitted fetchedAt — exactly what this test now supplies.
+        val pipeline = TransitRenderPipeline(staleThresholdSeconds = 60)
+        val old = vehicle("old", 44.951, -93.201, now - 600.seconds)
+        val snapshot = pipeline.render(renderInput(15.0, listOf(old)).copy(fetchedAt = now))
+        assertEquals(true, snapshot.vehicles.single().stale)
+    }
+
+    @Test
+    fun freshVehicleWithFreshFetchIsNotStale() {
+        val pipeline = TransitRenderPipeline(staleThresholdSeconds = 60)
+        val fresh = vehicle("fresh", 44.95, -93.20, now)
+        val snapshot = pipeline.render(renderInput(15.0, listOf(fresh)).copy(fetchedAt = now))
+        assertEquals(false, snapshot.vehicles.single().stale)
+    }
+
+    @Test
+    fun frozenFeedMarksEveryVehicleStale() {
+        // Feed-level staleness (audit M8): no fetch within the threshold means
+        // every vehicle is stale, even one whose own report is fresh.
+        val pipeline = TransitRenderPipeline(staleThresholdSeconds = 60)
+        val fresh = vehicle("fresh", 44.95, -93.20, now)
+        val snapshot = pipeline.render(
+            renderInput(15.0, listOf(fresh)).copy(fetchedAt = now - 600.seconds)
+        )
+        assertEquals(true, snapshot.vehicles.single().stale)
+    }
+
+    @Test
     fun interpolationMovesVehiclesBetweenSnapshots() {
         val pipeline = TransitRenderPipeline()
         val previous = listOf(vehicle("a", 44.90, -93.20, now - 20.seconds))
