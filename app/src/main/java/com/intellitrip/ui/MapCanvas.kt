@@ -28,6 +28,8 @@ import com.intellitrip.weather.WeatherLayerComposer
 import com.intellitrip.weather.WeatherLayerState
 import kotlinx.datetime.Clock
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.maplibre.android.maps.MapView
 
@@ -118,16 +120,29 @@ fun MapCanvas(
      * is backgrounded: on return the surface is often already lost, which presents as a
      * blank or grey tile grid that no amount of state refresh fixes.
      *
-     * ON_PAUSE and ON_RESUME are forwarded, and ON_STOP pauses only if a pause has not
-     * already been delivered, since MapLibre is not idempotent across paired calls and
-     * a backgrounding activity emits both events. ON_DESTROY is left to `onDispose`,
-     * which runs exactly once when the composable leaves composition.
+     * ON_PAUSE and ON_RESUME are forwarded, and the pause is delivered only once,
+     * since MapLibre is not idempotent across paired calls and a backgrounding
+     * activity emits both ON_PAUSE and ON_STOP. ON_STOP only drops the glide
+     * gate (below). ON_DESTROY is left to `onDispose`, which runs exactly once
+     * when the composable leaves composition.
      */
     val lifecycleOwner = LocalLifecycleOwner.current
+    // Glide-loop gate (audit M17): the 200 ms interpolation loop must not
+    // render while the activity is stopped. A StateFlow fed by the lifecycle
+    // observer below lets the loop suspend until STARTED instead of polling a
+    // flag or serializing GeoJSON into a paused map. Initial value is read
+    // from the current state so a composition that starts after ON_START does
+    // not wait for the next start event.
+    val lifecycleStarted = remember {
+        MutableStateFlow(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
     DisposableEffect(lifecycleOwner, mapView) {
         var paused = false
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
+                Lifecycle.Event.ON_START -> lifecycleStarted.value = true
+                Lifecycle.Event.ON_STOP -> lifecycleStarted.value = false
+
                 Lifecycle.Event.ON_RESUME -> {
                     if (paused) {
                         paused = false
@@ -142,9 +157,9 @@ fun MapCanvas(
                     }
                 }
 
-                // Backgrounding emits PAUSE then STOP; the second must not pause again.
-                Lifecycle.Event.ON_STOP -> Unit
-
+                // Backgrounding emits PAUSE then STOP; the stop only drops the
+                // glide gate (above) — the map itself must not pause again,
+                // since MapLibre is not idempotent across paired calls.
                 // Releasing caches on memory pressure is MapLibre's documented behavior
                 // for the same path as a pause; a later ON_RESUME rebuilds them.
                 else -> Unit
@@ -193,13 +208,19 @@ fun MapCanvas(
         previousVehicles = state.vehicles
     }
     // 60fps glide between polls (V2): re-render interpolation without refetch.
+    // Lifecycle-gated (audit M17): the loop suspends while the activity is
+    // stopped, so no pipeline.render runs into a paused map. The check after
+    // the delay covers a stop that lands mid-delay; the suspend at the top
+    // covers a stop that lands between iterations.
     LaunchedEffect(renderer, ready, styleGeneration, state.vehicles, state.scope) {
         val active = renderer ?: return@LaunchedEffect
         if (!ready || state.vehicles.isEmpty()) return@LaunchedEffect
         val feed = state.staticFeed ?: return@LaunchedEffect
         val prev = previousVehicles
         while (true) {
+            lifecycleStarted.first { it }
             kotlinx.coroutines.delay(200)
+            if (!lifecycleStarted.value) continue
             val now = Clock.System.now()
             val snapshot = withContext(Dispatchers.Default) {
                 pipeline.render(

@@ -32,7 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.intellitrip.ui.Destination
@@ -100,6 +103,25 @@ private fun IntelliTripApp() {
 @Composable
 private fun IntelliTripContent(host: AtlasHost, model: IntelliTripViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
+
+    // Lifecycle gate (audit M15/M16, Plan O): the ViewModel's realtime poll and
+    // GPS collection run only while the activity is STARTED. ON_STOP cancels
+    // both within one poll interval; ON_START restarts the poll if the rider
+    // left auto-refresh on. Location following ends on background and is not
+    // auto-resumed — the rider re-taps Locate Me.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, model) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> model.onForeground()
+                Lifecycle.Event.ON_STOP -> model.onBackground()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     var destination by rememberSaveable { mutableStateOf(Destination.Explore) }
     var departuresOpen by rememberSaveable { mutableStateOf(false) }
     var advancedSheet by remember { mutableStateOf<com.intellitrip.ui.Sheet?>(null) }
