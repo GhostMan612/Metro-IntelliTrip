@@ -13,6 +13,8 @@ import com.intellitrip.domain.TripKey
 import com.intellitrip.domain.ServiceKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.Duration.Companion.seconds
@@ -651,5 +653,106 @@ class DepartureBoardTest {
             GtfsServiceTime.parse("10:00:00").instantOn(serviceDate, zone),
             occurrence.departure,
         )
+    }
+
+    // Audit M5 / Plan E Stage A acceptance: a row with neither time is
+    // dropped, a row with an arrival but no departure boards at the
+    // arrival time marked approximate — never as a published departure.
+
+    private fun nullTimeRow(arrival: String?, departure: String?) = StopTime(
+        tripKey = TripKey(feedId, "T1"),
+        stopKey = StopKey(feedId, "S1"),
+        stopSequence = 1,
+        arrivalTime = arrival?.let { GtfsServiceTime.parse(it) },
+        departureTime = departure?.let { GtfsServiceTime.parse(it) },
+        pickupType = null,
+        dropOffType = null,
+        timepoint = null,
+        shapeDistTraveled = null,
+    )
+
+    @Test
+    fun boardTimeIsNullWhenBothTimesAreNull() {
+        assertNull(DepartureBoard.boardTime(nullTimeRow(null, null)))
+    }
+
+    @Test
+    fun boardTimeBorrowsArrivalAsApproximate() {
+        val resolved = DepartureBoard.boardTime(nullTimeRow("08:05:00", null))
+        assertNotNull(resolved)
+        assertEquals(GtfsServiceTime.parse("08:05:00"), resolved!!.time)
+        assertTrue(resolved.isApproximate)
+    }
+
+    @Test
+    fun boardTimePrefersThePublishedDeparture() {
+        val resolved = DepartureBoard.boardTime(nullTimeRow("08:05:00", "08:06:00"))
+        assertNotNull(resolved)
+        assertEquals(GtfsServiceTime.parse("08:06:00"), resolved!!.time)
+        assertFalse(resolved.isApproximate)
+    }
+
+    @Test
+    fun occurrencesCarryTheApproximateFlag() {
+        val exact = DepartureBoard.occurrences(
+            tripId = "T1",
+            stopId = "S1",
+            serviceTime = GtfsServiceTime.parse("08:00:00"),
+            activeDates = listOf(LocalDate(2026, 10, 5)),
+            zone = zone,
+            now = now,
+        )
+        assertEquals(1, exact.size)
+        assertFalse(exact.single().isApproximate)
+        val approx = DepartureBoard.occurrences(
+            tripId = "T1",
+            stopId = "S1",
+            serviceTime = GtfsServiceTime.parse("08:00:00"),
+            activeDates = listOf(LocalDate(2026, 10, 5)),
+            zone = zone,
+            now = now,
+            isApproximate = true,
+        )
+        assertEquals(1, approx.size)
+        assertTrue(approx.single().isApproximate)
+    }
+
+    @Test
+    fun borrowedArrivalDepartureIsMarkedApproximateOnTheBoard() {
+        val stop = stop("S1", "First", 44.97, -93.26)
+        val result = board(
+            listOf(stop),
+            mapOf(
+                "S1" to listOf(
+                    DepartureBoard.ScheduledDeparture(
+                        tripId = "T1",
+                        departure = now + 1800.seconds,
+                        isApproximate = true,
+                    ),
+                ),
+            ),
+        )
+        assertEquals(1, result.size)
+        assertTrue(result.single().isApproximate)
+        assertTrue(result.single().accessibilityLabel().contains("approximate"))
+    }
+
+    @Test
+    fun publishedDepartureIsNotMarkedApproximateOnTheBoard() {
+        val stop = stop("S1", "First", 44.97, -93.26)
+        val result = board(
+            listOf(stop),
+            mapOf(
+                "S1" to listOf(
+                    DepartureBoard.ScheduledDeparture(
+                        tripId = "T1",
+                        departure = now + 1800.seconds,
+                    ),
+                ),
+            ),
+        )
+        assertEquals(1, result.size)
+        assertFalse(result.single().isApproximate)
+        assertFalse(result.single().accessibilityLabel().contains("approximate"))
     }
 }

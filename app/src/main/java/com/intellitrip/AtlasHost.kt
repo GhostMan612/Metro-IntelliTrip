@@ -1,6 +1,7 @@
 package com.intellitrip
 
 import android.content.Context
+import android.util.Log
 import com.intellitrip.engine.AtlasEngine
 import com.intellitrip.engine.AtlasProviders
 import com.intellitrip.contracts.LocationProvider
@@ -54,6 +55,10 @@ val REALTIME_URLS = PollingGtfsRealtimeClient.RealtimeFeedUrls(
  * adds no domain logic of its own and could swap any adapter in one place.
  */
 class AtlasHost(val context: Context) {
+
+    companion object {
+        private const val TAG = "AtlasHost"
+    }
 
     val feedId: FeedId = FeedId(FEED_ID)
 
@@ -193,7 +198,12 @@ class AtlasHost(val context: Context) {
 
     /** Routing is built from the stored static network so it also works offline. */
     fun routingPlanner(network: RoutingNetwork?): StaticNetworkPlanner? =
-        network?.let { StaticNetworkPlanner(it) }
+        network?.let {
+            // Audit M5 / Plan E Stage A: null-time boardings and legs are
+            // skipped with a reason; log it so feed gaps are visible in
+            // logcat instead of vanishing silently.
+            StaticNetworkPlanner(it, onNullTimeSkip = { reason -> Log.w(TAG, reason) })
+        }
 
     /**
      * Builds a routing network from a feed, reading stop times from the
@@ -243,7 +253,8 @@ class AtlasHost(val context: Context) {
      * journeys to offer.
      */
     fun engineForRouting(network: RoutingNetwork): AtlasEngine {
-        val local = StaticNetworkPlanner(network)
+        // Audit M5 / Plan E Stage A: see routingPlanner above.
+        val local = StaticNetworkPlanner(network, onNullTimeSkip = { reason -> Log.w(TAG, reason) })
         val endpoint = BuildConfig.OTP_ENDPOINT.trim()
         if (endpoint.isEmpty()) {
             return engine(AtlasProviders(routing = local))
