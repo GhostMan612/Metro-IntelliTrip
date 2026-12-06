@@ -40,6 +40,9 @@ data class StaticFeed(
     val shapes: List<Shape>,
     val frequencies: List<Frequency>,
     val transfers: List<Transfer>,
+    /** `feed_info.txt` validity window when the publisher ships one (may be absent). */
+    val feedInfoStartDate: LocalDate? = null,
+    val feedInfoEndDate: LocalDate? = null,
 ) {
     val routesByKey: Map<RouteKey, Route> by lazy { routes.associateBy { it.key } }
     val stopsByKey: Map<StopKey, Stop> by lazy { stops.associateBy { it.key } }
@@ -84,6 +87,21 @@ private class CollectingStopTimeSink : StopTimeSink {
     val rows = mutableListOf<StopTime>()
     override fun accept(stopTime: StopTime) {
         rows += stopTime
+    }
+}
+
+/**
+ * Counts stop-time rows as they stream to a host sink. The disk sink keeps no
+ * in-memory rows, so without this the swap gate could not tell a sunk feed
+ * with zero stop-times from a real one.
+ */
+private class CountingStopTimeSink(private val delegate: StopTimeSink) : StopTimeSink {
+    var count: Int = 0
+        private set
+
+    override fun accept(stopTime: StopTime) {
+        count++
+        delegate.accept(stopTime)
     }
 }
 
@@ -155,13 +173,16 @@ object GtfsStaticParser {
         val shapes = entry("shapes.txt")?.let { parseShapes(feedId, it) } ?: emptyList()
         val frequencies = entry("frequencies.txt")?.let { parseFrequencies(feedId, it) } ?: emptyList()
         val transfers = entry("transfers.txt")?.let { parseTransfers(feedId, it) } ?: emptyList()
+        val feedInfo = entry("feed_info.txt")?.let { parseFeedInfo(it) } ?: (null to null)
 
+        val countingSink = stopTimeSink?.let { CountingStopTimeSink(it) }
         val collector = if (stopTimeSink == null) CollectingStopTimeSink() else null
         val stopTimes = entry("stop_times.txt")!!.let {
-            parseStopTimes(feedId, it, trips, stops, collector, stopTimeSink)
+            parseStopTimes(feedId, it, trips, stops, collector, countingSink)
         }
         // validateReferences uses in-memory stopTimes (empty when sunk to disk).
         val stopTimesForValidation = collector?.rows ?: stopTimes
+        validateRowCounts(routes, stops, trips, countingSink?.count ?: stopTimes.size)
         validateReferences(trips, stops, stopTimesForValidation, shapes, routes)
         return StaticFeed(
             feedId = feedId,
@@ -176,6 +197,8 @@ object GtfsStaticParser {
             shapes = shapes,
             frequencies = frequencies,
             transfers = transfers,
+            feedInfoStartDate = feedInfo.first,
+            feedInfoEndDate = feedInfo.second,
         )
     }
 
@@ -209,16 +232,19 @@ object GtfsStaticParser {
         val routes = files.consume("routes.txt") { parseRoutes(feedId, it, agencies) } ?: emptyList()
         val stops = files.consume("stops.txt") { parseStops(feedId, it) } ?: emptyList()
         val trips = files.consume("trips.txt") { parseTrips(feedId, it) } ?: emptyList()
+        val countingSink = stopTimeSink?.let { CountingStopTimeSink(it) }
         val collector = if (stopTimeSink == null) CollectingStopTimeSink() else null
         val stopTimes = files.consume("stop_times.txt") {
-            parseStopTimes(feedId, it, trips, stops, collector, stopTimeSink)
+            parseStopTimes(feedId, it, trips, stops, collector, countingSink)
         } ?: emptyList()
         val calendars = files.consume("calendar.txt") { parseCalendars(feedId, it) } ?: emptyList()
         val calendarDates = files.consume("calendar_dates.txt") { parseCalendarDates(feedId, it) } ?: emptyList()
         val shapes = files.consume("shapes.txt") { parseShapes(feedId, it) } ?: emptyList()
         val frequencies = files.consume("frequencies.txt") { parseFrequencies(feedId, it) } ?: emptyList()
         val transfers = files.consume("transfers.txt") { parseTransfers(feedId, it) } ?: emptyList()
+        val feedInfo = files.consume("feed_info.txt") { parseFeedInfo(it) } ?: (null to null)
 
+        validateRowCounts(routes, stops, trips, countingSink?.count ?: stopTimes.size)
         validateReferences(trips, stops, stopTimes, shapes, routes)
 
         return StaticFeed(
@@ -234,6 +260,8 @@ object GtfsStaticParser {
             shapes = shapes,
             frequencies = frequencies,
             transfers = transfers,
+            feedInfoStartDate = feedInfo.first,
+            feedInfoEndDate = feedInfo.second,
         )
     }
 
@@ -253,6 +281,29 @@ object GtfsStaticParser {
             @Suppress("UNUSED_EXPRESSION")
             bytes
         }
+    }
+
+    /**
+     * Reads the `feed_info.txt` validity window (`feed_start_date` /
+     * `feed_end_date`), when the publisher ships the file. The window is
+     * advisory per GTFS, so a missing file, missing columns, or an
+     * unparseable date degrades to "absent" and the caller falls back to the
+     * calendar-derived window instead of failing the parse.
+     */
+    private fun parseFeedInfo(bytes: ByteArray): Pair<LocalDate?, LocalDate?> {
+        var startDate: LocalDate? = null
+        var endDate: LocalDate? = null
+        GtfsCsv.forEachRow(bytes, onHeader = {}, onRow = { columns, values ->
+            if (startDate == null) {
+                startDate = GtfsCsv.value(values, columns, "feed_start_date")
+                    ?.let { runCatching { parseGtfsDate(it) }.getOrNull() }
+            }
+            if (endDate == null) {
+                endDate = GtfsCsv.value(values, columns, "feed_end_date")
+                    ?.let { runCatching { parseGtfsDate(it) }.getOrNull() }
+            }
+        })
+        return startDate to endDate
     }
 
     private fun parseAgencies(feedId: FeedId, bytes: ByteArray): List<Agency> {
@@ -547,6 +598,25 @@ object GtfsStaticParser {
             )
         })
         return result
+    }
+
+    /**
+     * Row-count minimums for the swap gate (audit M21): a well-formed feed
+     * whose required tables are all header-only passes `validateReferences`
+     * vacuously, so an empty feed would otherwise activate and replace a
+     * working snapshot with nothing. Threshold is > 0 rows per required
+     * table; a publisher shipping a real feed always clears it.
+     */
+    private fun validateRowCounts(
+        routes: List<Route>,
+        stops: List<Stop>,
+        trips: List<Trip>,
+        stopTimeCount: Int,
+    ) {
+        if (routes.isEmpty()) throw GtfsValidationException("routes.txt has no data rows")
+        if (stops.isEmpty()) throw GtfsValidationException("stops.txt has no data rows")
+        if (trips.isEmpty()) throw GtfsValidationException("trips.txt has no data rows")
+        if (stopTimeCount <= 0) throw GtfsValidationException("stop_times.txt has no data rows")
     }
 
     private fun validateReferences(

@@ -305,6 +305,126 @@ class StaticFeedRefreshTest {
         assertEquals(listOf("34", "39"), reader.stopTimesFor(TripKey(feedId, "1001")) { id -> StopKey(feedId, id) }.map { it.stopKey.stopId })
     }
 
+    private fun refresherFor(payload: ByteArray, store: StaticFeedSnapshotStore, clock: Instant) =
+        StaticFeedRefresher(
+            feedId = feedId,
+            sourceUrl = "https://example/gtfs.zip",
+            acquirer = acquirer(GtfsFeedAcquirer.HttpTransport {
+                GtfsFeedAcquirer.HttpResponse(200, payload, mapOf("ETag" to "v-next"))
+            }),
+            store = store,
+            clock = { clock },
+        )
+
+    /** Minimal feed whose calendar and feed_info windows both ended in 2025. */
+    private fun expiredFeedFiles(): Map<String, String> =
+        GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["calendar.txt"] = """
+                service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date
+                S1,1,1,1,1,1,0,0,20250101,20251231
+            """.trimIndent() + "\n"
+            this["calendar_dates.txt"] = """
+                service_id,date,exception_type
+                S1,20250704,2
+            """.trimIndent() + "\n"
+            this["feed_info.txt"] = """
+                feed_publisher_name,feed_lang,feed_start_date,feed_end_date,feed_version
+                Metro Transit,en,20250101,20251231,1
+            """.trimIndent() + "\n"
+        }
+
+    @Test
+    fun emptyTablesFeedIsRejectedAndPreviousSnapshotStaysActive() {
+        val root = createTempDirectory("gtfs-store")
+        val store = storeAt(root)
+        val now = Instant.parse("2026-10-07T00:00:00Z")
+        assertIs<RefreshOutcome.Activated>(runBlocking { refresherFor(zip, store, now).refresh() })
+        val activeHash = store.activeSnapshot(feedId)?.metadata?.hash
+
+        // Well-formed but content-free: every required table is header-only.
+        val emptyFeed = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["routes.txt"] = "route_id,agency_id,route_short_name,route_long_name,route_type\n"
+            this["stops.txt"] = "stop_id,stop_name,stop_lat,stop_lon\n"
+            this["trips.txt"] = "route_id,service_id,trip_id,trip_headsign,direction_id,shape_id\n"
+            this["stop_times.txt"] = "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+        }
+        val outcome = runBlocking { refresherFor(GtfsFixtures.zipOf(emptyFeed), store, now).refresh() }
+        val rejected = assertIs<RefreshOutcome.Rejected>(outcome)
+        assertTrue(rejected.reason.contains("no data rows"), "reason was: ${rejected.reason}")
+        assertEquals(activeHash, store.activeSnapshot(feedId)?.metadata?.hash)
+    }
+
+    @Test
+    fun expiredFeedIsRejectedAndPreviousSnapshotStaysActive() {
+        val root = createTempDirectory("gtfs-store")
+        val store = storeAt(root)
+        val now = Instant.parse("2026-10-07T00:00:00Z")
+        assertIs<RefreshOutcome.Activated>(runBlocking { refresherFor(zip, store, now).refresh() })
+        val activeHash = store.activeSnapshot(feedId)?.metadata?.hash
+
+        val outcome = runBlocking { refresherFor(GtfsFixtures.zipOf(expiredFeedFiles()), store, now).refresh() }
+        val rejected = assertIs<RefreshOutcome.Rejected>(outcome)
+        assertTrue(rejected.reason.contains("expired"), "reason was: ${rejected.reason}")
+        assertEquals(activeHash, store.activeSnapshot(feedId)?.metadata?.hash)
+    }
+
+    @Test
+    fun expiredFeedIsRejectedByBlockingRefresh() {
+        val root = createTempDirectory("gtfs-store")
+        val store = storeAt(root)
+        val now = Instant.parse("2026-10-07T00:00:00Z")
+        assertIs<RefreshOutcome.Activated>(runBlocking { refresherFor(zip, store, now).refresh() })
+        val activeHash = store.activeSnapshot(feedId)?.metadata?.hash
+
+        val outcome = refresherFor(GtfsFixtures.zipOf(expiredFeedFiles()), store, now).refreshBlocking()
+        assertIs<RefreshOutcome.Rejected>(outcome)
+        assertEquals(activeHash, store.activeSnapshot(feedId)?.metadata?.hash)
+    }
+
+    @Test
+    fun feedInfoEndDateIsHonouredOverCalendarDates() {
+        // Calendar runs to 2026-12-31, but feed_info ends 2026-06-30: the feed
+        // is expired per the publisher's own window and must be rejected.
+        val root = createTempDirectory("gtfs-store")
+        val store = storeAt(root)
+        val feed = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["feed_info.txt"] = """
+                feed_publisher_name,feed_lang,feed_start_date,feed_end_date,feed_version
+                Metro Transit,en,20260101,20260630,1
+            """.trimIndent() + "\n"
+        }
+        val outcome = runBlocking {
+            refresherFor(GtfsFixtures.zipOf(feed), store, Instant.parse("2026-10-07T00:00:00Z")).refresh()
+        }
+        assertIs<RefreshOutcome.Rejected>(outcome)
+        assertNull(store.activeSnapshot(feedId))
+    }
+
+    @Test
+    fun feedInfoEndDateExtendsValidityBeyondCalendarDates() {
+        // Calendar ends 2026-06-30, but feed_info ends 2026-12-31: the
+        // publisher's window wins and the feed activates with validTo from
+        // feed_info rather than the calendar-derived 2026-07-04.
+        val root = createTempDirectory("gtfs-store")
+        val store = storeAt(root)
+        val feed = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["calendar.txt"] = """
+                service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date
+                S1,1,1,1,1,1,0,0,20260101,20260630
+            """.trimIndent() + "\n"
+            this["feed_info.txt"] = """
+                feed_publisher_name,feed_lang,feed_start_date,feed_end_date,feed_version
+                Metro Transit,en,20260101,20261231,1
+            """.trimIndent() + "\n"
+        }
+        val outcome = runBlocking {
+            refresherFor(GtfsFixtures.zipOf(feed), store, Instant.parse("2026-10-07T00:00:00Z")).refresh()
+        }
+        val activated = assertIs<RefreshOutcome.Activated>(outcome)
+        assertEquals(LocalDate(2026, 1, 1), activated.feed.metadata.validFrom)
+        assertEquals(LocalDate(2026, 12, 31), activated.feed.metadata.validTo)
+    }
+
     @Test
     fun overlappingRefreshStagesKeepPayloadAndStopTimeIndexPaired() {
         val root = createTempDirectory("gtfs-overlapping-stages")
