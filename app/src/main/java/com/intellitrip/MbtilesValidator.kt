@@ -35,7 +35,7 @@ internal object MbtilesValidator {
             // per tile request.
             val integrityProblems = try {
                 database.rawQuery("PRAGMA integrity_check", null).use { cursor ->
-                    buildList {
+                    buildList<String> {
                         while (cursor.moveToNext()) {
                             val row = cursor.getString(0)
                             if (row != "ok") add(row)
