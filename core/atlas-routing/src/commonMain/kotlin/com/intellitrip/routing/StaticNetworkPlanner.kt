@@ -20,6 +20,7 @@ import com.intellitrip.domain.Route
 import com.intellitrip.domain.RouteKey
 import com.intellitrip.domain.ScheduleRelationship
 import com.intellitrip.domain.ServiceCalendar
+import com.intellitrip.domain.StopTimeRelationship
 import com.intellitrip.domain.ServiceKey
 import com.intellitrip.domain.Stop
 import com.intellitrip.domain.StopKey
@@ -1115,7 +1116,18 @@ class StaticNetworkPlanner(
                 ?: if (stopUpdates.any { it.stopSequence != null }) null
                 else stopUpdates.firstOrNull { it.stopKey == board.stopKey }
         }
-        val delay = boardUpdate?.departureDelaySeconds ?: boardUpdate?.arrivalDelaySeconds
+        val ownDelay = boardUpdate?.departureDelaySeconds ?: boardUpdate?.arrivalDelaySeconds
+        // M9: when the board stop is silent, carry the delay forward from
+        // the latest earlier stop on this trip that carries one. A provider
+        // statement at the board stop (SKIPPED/NO_DATA/UNSCHEDULED) wins
+        // over propagation, as does the board stop's own delay.
+        val delay = ownDelay ?: if (boardUpdate == null ||
+            boardUpdate.scheduleRelationship == StopTimeRelationship.SCHEDULED
+        ) {
+            carriedBoardDelay(update, board)
+        } else {
+            null
+        }
         val status = when {
             update == null -> RealtimeStatus.NO_DATA
             update.scheduleRelationship == ScheduleRelationship.CANCELED -> RealtimeStatus.CANCELED
@@ -1147,6 +1159,39 @@ class StaticNetworkPlanner(
             scheduledArrival = scheduledArrival,
             duration = arrival - departure,
         )
+    }
+
+    /**
+     * Delay carried forward to the board stop from earlier stops on the
+     * same trip (audit M9 / Plan I): the delay of the latest earlier stop
+     * that carries one, or null when nothing upstream does. Each earlier
+     * stop's update is joined by stop_sequence first, stopId fallback —
+     * the same rule as the board join in [transitLeg] — and only a
+     * SCHEDULED update contributes; a SKIPPED/NO_DATA/UNSCHEDULED
+     * statement upstream leaves the carried delay unchanged. Uses the
+     * trip's template stop times from the network: frequency-shifted runs
+     * share the template's order and sequences, which is all the walk
+     * needs. Never crosses a trip boundary — the walk runs inside this
+     * trip's single [update].
+     */
+    private fun carriedBoardDelay(update: TripUpdate?, board: StopTime): Int? {
+        if (update == null) return null
+        val rows = network.stopTimesFor(update.tripKey)
+        val boardIndex = rows.indexOfFirst { it.stopSequence == board.stopSequence }
+            .takeIf { it >= 0 }
+            ?: rows.indexOfFirst { it.stopKey == board.stopKey }
+        if (boardIndex < 0) return null
+        var carried: Int? = null
+        for (row in rows.subList(0, boardIndex)) {
+            val stopUpdate = update.stopTimeUpdates.let { stopUpdates ->
+                stopUpdates.firstOrNull { it.stopSequence == row.stopSequence }
+                    ?: if (stopUpdates.any { it.stopSequence != null }) null
+                    else stopUpdates.firstOrNull { it.stopKey == row.stopKey }
+            } ?: continue
+            if (stopUpdate.scheduleRelationship != StopTimeRelationship.SCHEDULED) continue
+            (stopUpdate.departureDelaySeconds ?: stopUpdate.arrivalDelaySeconds)?.let { carried = it }
+        }
+        return carried
     }
 
     /**
