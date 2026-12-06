@@ -19,6 +19,7 @@ import com.intellitrip.domain.TripPlanRequest
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -257,6 +258,59 @@ class RoutingCorrectnessTest {
 
     @Test
     fun frequencyRunsOfTheSameTripHaveDistinctJourneyIds() {
+        // Frequency-based trip (`exact_times=0`): several headway runs,
+        // each needing its own journey id. The old fixture said `1` while
+        // asserting expansion, i.e. it asserted the bug; the
+        // schedule-based twin is exactTimesTripProducesOneJourney below.
+        val a = stop("A", 44.980, -93.260)
+        val d = stop("D", 45.000, -93.260)
+        val t1 = trip("T1")
+        val net = network(
+            stops = listOf(a, d),
+            trips = listOf(t1),
+            times = listOf(
+                row(t1, "A", 1, "07:55:00"),
+                row(t1, "D", 2, "08:20:00"),
+            ),
+            frequencies = listOf(
+                Frequency(
+                    tripKey = t1.key,
+                    startTime = GtfsServiceTime.parse("08:00:00"),
+                    endTime = GtfsServiceTime.parse("09:00:00"),
+                    headwaySeconds = 600,
+                    exactTimes = 0,
+                ),
+            ),
+        )
+
+        val journeys = plan(
+            net,
+            request(
+                a.location,
+                d.location,
+                maxTransfers = 0,
+                departAt = LocalDateTime(serviceDate.year, serviceDate.monthNumber, serviceDate.dayOfMonth, 7, 50),
+            ),
+        )
+
+        assertTrue(journeys.size >= 2, "expected several frequency departures")
+        assertEquals(
+            journeys.size,
+            journeys.map { it.id }.distinct().size,
+            "frequency runs shared an id: ${journeys.map { it.id }}",
+        )
+        val departures = journeys
+            .map { it.legs.filterIsInstance<Leg.Transit>().single().departure }
+        assertEquals(departures.size, departures.distinct().size)
+        assertTrue(journeys.all { it.id.endsWith("direct") })
+    }
+
+    @Test
+    fun exactTimesTripProducesOneJourneyAtPublishedTime() {
+        // Same fixture as frequencyRunsOfTheSameTripHaveDistinctJourneyIds,
+        // but `exact_times=1`: schedule-based, so the trip runs once at its
+        // published 07:55 departure. No synthetic 08:00/08:10 headway runs
+        // may appear, and the one journey must carry the published time.
         val a = stop("A", 44.980, -93.260)
         val d = stop("D", 45.000, -93.260)
         val t1 = trip("T1")
@@ -288,16 +342,13 @@ class RoutingCorrectnessTest {
             ),
         )
 
-        assertTrue(journeys.size >= 2, "expected several frequency departures")
-        assertEquals(
-            journeys.size,
-            journeys.map { it.id }.distinct().size,
-            "frequency runs shared an id: ${journeys.map { it.id }}",
-        )
-        val departures = journeys
-            .map { it.legs.filterIsInstance<Leg.Transit>().single().departure }
-        assertEquals(departures.size, departures.distinct().size)
-        assertTrue(journeys.all { it.id.endsWith("direct") })
+        assertEquals(1, journeys.size, "expected exactly the one published run, got ${journeys.map { it.id }}")
+        val transit = journeys.single().legs.filterIsInstance<Leg.Transit>().single()
+        val departure = transit.departure.toLocalDateTime(zone)
+        assertEquals(7, departure.hour)
+        assertEquals(55, departure.minute)
+        assertEquals(8, transit.arrival.toLocalDateTime(zone).hour)
+        assertEquals(20, transit.arrival.toLocalDateTime(zone).minute)
     }
 
     @Test

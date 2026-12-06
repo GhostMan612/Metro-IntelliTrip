@@ -76,7 +76,18 @@ data class Frequency(
     val endTime: GtfsServiceTime,
     val headwaySeconds: Int,
     val exactTimes: Int?,
-)
+) {
+    /**
+     * GTFS `exact_times=1` means schedule-based: the trip runs exactly at
+     * its `stop_times.txt` times and the frequency window must not be
+     * expanded into synthetic headway runs. `exact_times=0` (or absent)
+     * means frequency-based: the template repeats every [headwaySeconds].
+     *
+     * This is the one place that answers the question, so the planner and
+     * the departure board cannot drift apart a second time.
+     */
+    val isScheduleBased: Boolean get() = exactTimes == 1
+}
 
 data class Transfer(
     val fromStopKey: StopKey,

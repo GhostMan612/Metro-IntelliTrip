@@ -672,10 +672,13 @@ class StaticNetworkPlanner(
     /**
      * Expands a template trip into its actual runs.
      *
-     * Frequency-based trips repeat their template stop times every
-     * `headwaySeconds` between `startTime` and `endTime`, anchored at the
-     * template's first departure. Without frequencies this is the single
-     * template run. Bounded to 300 repetitions per window for safety
+     * Frequency-based trips (`exact_times=0` or absent) repeat their
+     * template stop times every `headwaySeconds` between `startTime` and
+     * `endTime`, anchored at the template's first departure. Schedule-based
+     * trips (`exact_times=1`) run exactly at the template's published stop
+     * times and are never expanded: expanding one invents departures that
+     * do not exist and hides the real ones. Without frequencies this is the
+     * single template run. Bounded to 300 repetitions per window for safety
      * (an all-day 5-min headway is 288 runs, so 300 keeps full service
      * without unbounded blowup). The departure board expands the same
      * frequencies differently (top ~20 departures inside a 2-hour horizon)
@@ -693,7 +696,11 @@ class StaticNetworkPlanner(
         if (freqs.isNullOrEmpty()) return listOf(times[boardIndex] to times)
         val firstDepSec = times.firstOrNull()?.departureTime?.secondsSinceServiceDayStart ?: return listOf(times[boardIndex] to times)
         val out = mutableListOf<Pair<StopTime, List<StopTime>>>()
+        // Schedule-based rows run at the template's published times; only
+        // frequency-based rows expand into headway runs (see Frequency).
+        val hasScheduleBasedRow = freqs.any { it.isScheduleBased }
         for (freq in freqs) {
+            if (freq.isScheduleBased) continue
             checkCancelled()
             val headway = freq.headwaySeconds
             if (headway <= 0) continue
@@ -716,6 +723,17 @@ class StaticNetworkPlanner(
                 out += shifted[boardIndex] to shifted
                 runStart += headway
                 count++
+            }
+        }
+        if (hasScheduleBasedRow) {
+            // The published template run, once. A headway run landing
+            // exactly on the template time is the same physical departure,
+            // and two runs sharing a board time would share a journey id.
+            val templateBoardSec = times[boardIndex].departureTime?.secondsSinceServiceDayStart
+            if (templateBoardSec != null &&
+                out.none { it.first.departureTime?.secondsSinceServiceDayStart == templateBoardSec }
+            ) {
+                out += times[boardIndex] to times
             }
         }
         return out.ifEmpty { listOf(times[boardIndex] to times) }
@@ -1005,6 +1023,10 @@ class StaticNetworkPlanner(
      * transfer search unusable on a real feed; the earliest catchable run is a
      * closed-form calculation, and later runs on the same template can only
      * arrive later, so the winner is the only run the search needs here.
+     *
+     * A schedule-based trip (`exact_times=1`) has no headway runs: its only
+     * candidate is the published template run, considered when it departs
+     * at or after [earliestDepartureSeconds].
      */
     private fun earliestCatchableRun(
         tripKey: TripKey,
@@ -1025,7 +1047,13 @@ class StaticNetworkPlanner(
             times.firstOrNull()?.departureTime?.secondsSinceServiceDayStart?.toLong() ?: return null
         val minDeparture = times.mapNotNull { it.departureTime?.secondsSinceServiceDayStart }.minOrNull() ?: 0
         var bestDelta: Long? = null
+        // Schedule-based rows contribute only the published template run
+        // (delta 0), never a synthetic headway run.
+        if (freqs.any { it.isScheduleBased } && templateDeparture >= earliestDepartureSeconds) {
+            bestDelta = 0L
+        }
         for (freq in freqs) {
+            if (freq.isScheduleBased) continue
             checkCancelled()
             val headway = freq.headwaySeconds.toLong()
             if (headway <= 0) continue
