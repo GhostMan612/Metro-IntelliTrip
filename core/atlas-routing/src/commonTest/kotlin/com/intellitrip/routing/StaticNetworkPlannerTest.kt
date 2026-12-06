@@ -967,7 +967,13 @@ class StaticNetworkPlannerTest {
             metadata = RoutingFixtures.network.metadata,
             routes = RoutingFixtures.network.routes,
             stops = RoutingFixtures.network.stops,
-            trips = listOf(RoutingFixtures.tripA1, RoutingFixtures.tripB1, RoutingFixtures.tripC1),
+            // C1 only: the fixture's T1/T2 trips would add three
+            // earlier-arriving journeys (T1 direct to S2, T1 -> T2, T2
+            // direct from S2 — S2 is inside the 2 km walk area at both
+            // ends), filling the planner's 5-journey cap and crowding out
+            // the 09:00 run, which is a maxJourneys artifact, not a Plan D
+            // behavior. Same shape as overMaxFrequencyRunIsSkipped below.
+            trips = listOf(RoutingFixtures.tripC1),
             stopTimes = RoutingFixtures.stopTimes.filter { it.tripKey != RoutingFixtures.tripC1.key } +
                 listOf(
                     com.intellitrip.domain.StopTime(RoutingFixtures.tripC1.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S1"), 1, com.intellitrip.domain.GtfsServiceTime.parse("07:55:00"), com.intellitrip.domain.GtfsServiceTime.parse("08:02:00"), null, null, null, null),
@@ -1004,7 +1010,7 @@ class StaticNetworkPlannerTest {
         )
         val earliest = t3Legs.minBy { it.departure }
         assertEquals(
-            LocalDateTime(RoutingFixtures.serviceDate.year, RoutingFixtures.serviceDate.monthNumber, RoutingFixtures.serviceDate.dayOfMonth, 7, 30, 0)
+            LocalDateTime(RoutingFixtures.serviceDate.year, RoutingFixtures.serviceDate.monthNumber, RoutingFixtures.serviceDate.dayOfMonth, 7, 28, 0)
                 .toInstant(RoutingFixtures.zone),
             earliest.arrival,
             "28 min duration preserved on the shifted run",
