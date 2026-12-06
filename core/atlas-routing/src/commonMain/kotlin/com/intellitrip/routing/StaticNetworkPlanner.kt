@@ -35,9 +35,11 @@ import com.intellitrip.domain.TripUpdate
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.datetime.Clock
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.PI
 import kotlin.math.abs
@@ -226,7 +228,6 @@ class StaticNetworkPlanner(
     ): ProviderResult<List<JourneyOption>> {
         checkCancelled()
         val earliest = request.departAt ?: Clock.System.now() + 60.seconds
-        val serviceDate = earliest.toLocalDateTime(effectiveZone).date
 
         val originStops = nearestStops(request.origin, request.maxWalkMeters, maxStopsPerEnd, checkCancelled)
         val destinationStops = nearestStops(request.destination, request.maxWalkMeters, maxStopsPerEnd, checkCancelled)
@@ -244,16 +245,32 @@ class StaticNetworkPlanner(
         }
 
         checkCancelled()
-        val options = buildOptions(
-            request,
-            originStops,
-            destinationStops,
-            serviceDate,
-            earliest,
-            earliest + (departureWindowMinutes * 60).seconds,
-            updates,
-            checkCancelled,
-        )
+        // Audit M2 / Plan B: a GTFS service day runs past midnight, so a
+        // rider planning after midnight is still riding yesterday's service
+        // day. The board already queries the surrounding days
+        // (DepartureBoard.resolveServiceTime); the planner only ever asked
+        // for departAt's own date, so a Friday 25:15 bus planned at
+        // Saturday 01:15 returned nothing while the board showed it.
+        // Run the search once per candidate service date and merge: each
+        // run is internally consistent — every leg in it carries that run's
+        // service date, which is a service date the leg's trip is active
+        // on — and the same physical departure reached from both dates
+        // (e.g. a frequency run at 26:00 Friday-service and 02:00
+        // Saturday-service) collapses to one journey.
+        val options = candidateServiceDates(earliest.toLocalDateTime(effectiveZone).date)
+            .flatMap { serviceDate ->
+                buildOptions(
+                    request,
+                    originStops,
+                    destinationStops,
+                    serviceDate,
+                    earliest,
+                    earliest + (departureWindowMinutes * 60).seconds,
+                    updates,
+                    checkCancelled,
+                )
+            }
+            .distinctBy { physicalJourneyKey(it) }
         checkCancelled()
         val sorted = options.sortedBy { it.arrival }
         val arriveBy = request.arriveBy
@@ -277,6 +294,38 @@ class StaticNetworkPlanner(
         age = (Clock.System.now() - network.metadata.fetchedAt).let { if (it.isNegative()) Duration.ZERO else it },
         providerId = providerId,
     )
+
+    /**
+     * Service dates that can produce a boardable departure for a plan
+     * departing on [departAtDate] (audit M2 / Plan B).
+     *
+     * Yesterday's service day is a real candidate: GTFS times run past
+     * 24:00, so a Friday 25:15 departure happens on Saturday 01:15. The
+     * board's rule is -1..+1; this mirrors only the -1 side, which is the
+     * side the audit's acceptance covers. The +1 side (planning late in
+     * the evening for a just-past-midnight departure on the *next*
+     * service day) is a separate, still-open gap — see the PR body.
+     */
+    private fun candidateServiceDates(departAtDate: LocalDate): List<LocalDate> =
+        listOf(departAtDate.minus(1, DateTimeUnit.DAY), departAtDate)
+
+    /**
+     * Physical identity of a journey: everything that makes two journeys
+     * the same bus at the same time, except the service date.
+     *
+     * The same physical departure can be reached from two service dates
+     * (a frequency run at 26:00 Friday-service and 02:00 Saturday-service
+     * is one bus at Saturday 02:00), so the service date is nulled out of
+     * transit legs before comparing. Walk legs are fully determined by
+     * the transit legs and the request, so the leg list is the whole key.
+     * Yesterday's run is searched first, so on a tie the surviving
+     * journey keeps yesterday's service date — the date the board binds
+     * the overnight occurrence to.
+     */
+    private fun physicalJourneyKey(journey: JourneyOption): List<Leg> =
+        journey.legs.map { leg ->
+            if (leg is Leg.Transit) leg.copy(serviceDate = null) else leg
+        }
 
     private fun buildOptions(
         request: TripPlanRequest,
