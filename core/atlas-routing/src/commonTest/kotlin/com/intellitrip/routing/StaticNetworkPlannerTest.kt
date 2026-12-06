@@ -1485,6 +1485,278 @@ class StaticNetworkPlannerTest {
             "the skip must be reported with a reason, got $reasons",
         )
     }
+
+    // Audit M13 / Plan M acceptance: a slower 0-transfer direct bus must
+    // survive five faster 1-transfer journeys, and a strictly dominated
+    // journey must be pruned. The fixture is isolated with
+    // maxWalkMeters = 300, so S2 is outside the walk area at both ends and
+    // no walk-boarding can stand in for a transfer — the same isolation
+    // trick as transferFallbackRespectsMaxTransfersCap.
+    //
+    // Times (Mon 2026-10-05, transit arrivals):
+    //   TD  S1 08:00 -> S3 08:25                         0 transfers, 25 min direct
+    //   TF1 S1 08:00 -> S2 08:10, TC1 S2 08:12 -> S3 08:21   1 transfer, 21 min
+    //   TF2 S1 08:01 -> S2 08:13, TC2 S2 08:14 -> S3 08:22
+    //   TF3 S1 08:02 -> S2 08:15, TC3 S2 08:16 -> S3 08:23
+    //   TF4 S1 08:03 -> S2 08:17, TC4 S2 08:18 -> S3 08:24
+    //   TF5 S1 08:04 -> S2 08:19, TC5 S2 08:20 -> S3 08:24
+    //   TFX S1 08:06 -> S2 08:21, TCX S2 08:22 -> S3 08:26   dominated
+    // Each TF connects to its own TC: every earlier TC run departs before
+    // the later TF arrives (plus the 60 s minimum buffer), so the earliest
+    // catchable connection is the paired one. TFX arrives at S2 after
+    // every fast TC run has gone, so its only connection is TCX.
+    private fun paretoTrip(id: String, routeKey: com.intellitrip.domain.RouteKey) =
+        com.intellitrip.domain.Trip(
+            key = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, id),
+            routeKey = routeKey,
+            serviceKey = RoutingFixtures.tripA1.serviceKey,
+            headsign = null,
+            directionId = 0,
+            blockId = null,
+            shapeKey = null,
+            wheelchairAccessible = null,
+        )
+
+    private fun paretoRow(tripKey: com.intellitrip.domain.TripKey, stop: String, sequence: Int, time: String) =
+        com.intellitrip.domain.StopTime(
+            tripKey = tripKey,
+            stopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, stop),
+            stopSequence = sequence,
+            arrivalTime = com.intellitrip.domain.GtfsServiceTime.parse(time),
+            departureTime = com.intellitrip.domain.GtfsServiceTime.parse(time),
+            pickupType = null,
+            dropOffType = null,
+            timepoint = null,
+            shapeDistTraveled = null,
+        )
+
+    private fun paretoNetwork(): RoutingNetwork {
+        val direct = paretoTrip("TD", RoutingFixtures.routeC.key)
+        val firstLegs = listOf(
+            paretoTrip("TF1", RoutingFixtures.routeA.key),
+            paretoTrip("TF2", RoutingFixtures.routeA.key),
+            paretoTrip("TF3", RoutingFixtures.routeA.key),
+            paretoTrip("TF4", RoutingFixtures.routeA.key),
+            paretoTrip("TF5", RoutingFixtures.routeA.key),
+            paretoTrip("TFX", RoutingFixtures.routeA.key),
+        )
+        val secondLegs = listOf(
+            paretoTrip("TC1", RoutingFixtures.routeB.key),
+            paretoTrip("TC2", RoutingFixtures.routeB.key),
+            paretoTrip("TC3", RoutingFixtures.routeB.key),
+            paretoTrip("TC4", RoutingFixtures.routeB.key),
+            paretoTrip("TC5", RoutingFixtures.routeB.key),
+            paretoTrip("TCX", RoutingFixtures.routeB.key),
+        )
+        val times = listOf(
+            paretoRow(direct.key, "S1", 1, "08:00:00"),
+            paretoRow(direct.key, "S3", 2, "08:25:00"),
+        ) + listOf(
+            "TF1" to ("08:00:00" to "08:10:00"),
+            "TF2" to ("08:01:00" to "08:13:00"),
+            "TF3" to ("08:02:00" to "08:15:00"),
+            "TF4" to ("08:03:00" to "08:17:00"),
+            "TF5" to ("08:04:00" to "08:19:00"),
+            "TFX" to ("08:06:00" to "08:21:00"),
+        ).flatMap { (id, leg) ->
+            val key = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, id)
+            listOf(paretoRow(key, "S1", 1, leg.first), paretoRow(key, "S2", 2, leg.second))
+        } + listOf(
+            "TC1" to ("08:12:00" to "08:21:00"),
+            "TC2" to ("08:14:00" to "08:22:00"),
+            "TC3" to ("08:16:00" to "08:23:00"),
+            "TC4" to ("08:18:00" to "08:24:00"),
+            "TC5" to ("08:20:00" to "08:24:00"),
+            "TCX" to ("08:22:00" to "08:26:00"),
+        ).flatMap { (id, leg) ->
+            val key = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, id)
+            listOf(paretoRow(key, "S2", 1, leg.first), paretoRow(key, "S3", 2, leg.second))
+        }
+        return RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = RoutingFixtures.network.stops,
+            trips = listOf(direct) + firstLegs + secondLegs,
+            stopTimes = times,
+        )
+    }
+
+    @Test
+    fun paretoKeepsSlowerDirectBesideFasterTransfer() {
+        val p = StaticNetworkPlanner(paretoNetwork(), RoutingFixtures.zone)
+        val result = runBlocking { p.plan(RoutingFixtures.request().copy(maxWalkMeters = 300.0)) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        val journeys = result.data
+        // Six non-dominated journeys compete for five slots; the cap, not
+        // dominance, drops the fifth 1-transfer journey — the direct must
+        // still be among the five. Under the old earliest-arrival-only
+        // ranking the direct was sixth by arrival and never returned.
+        assertEquals(5, journeys.size, "top-5 cap respected, got ${journeys.map { it.id }}")
+        val direct = journeys.firstOrNull { journey ->
+            journey.transferCount == 0 &&
+                journey.legs.filterIsInstance<Leg.Transit>().any {
+                    it.tripKey == com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "TD")
+                }
+        }
+        assertNotNull(
+            direct,
+            "slower 0-transfer direct must survive five faster 1-transfer journeys, got ${journeys.map { it.id }}",
+        )
+        val directTransit = direct.legs.filterIsInstance<Leg.Transit>().single()
+        val directArrival = directTransit.arrival.toLocalDateTime(RoutingFixtures.zone)
+        assertEquals(8, directArrival.hour)
+        assertEquals(25, directArrival.minute)
+        val fastTransfer = journeys.firstOrNull { journey ->
+            journey.transferCount == 1 &&
+                journey.legs.filterIsInstance<Leg.Transit>().map { it.tripKey } == listOf(
+                    com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "TF1"),
+                    com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "TC1"),
+                )
+        }
+        assertNotNull(
+            fastTransfer,
+            "21-min 1-transfer journey must be returned, got ${journeys.map { it.id }}",
+        )
+        val fastArrival = fastTransfer.legs.filterIsInstance<Leg.Transit>().last()
+            .arrival.toLocalDateTime(RoutingFixtures.zone)
+        assertEquals(8, fastArrival.hour)
+        assertEquals(21, fastArrival.minute)
+        assertTrue(
+            journeys.none { journey ->
+                journey.legs.filterIsInstance<Leg.Transit>().any {
+                    it.tripKey == com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "TFX") ||
+                        it.tripKey == com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "TCX")
+                }
+            },
+            "strictly dominated journey (later arrival and more transfers than the direct) must be absent, got ${journeys.map { it.id }}",
+        )
+    }
+
+    /**
+     * Minimal journey for selector unit tests: one transit leg with
+     * [transferCount] connections and [walkMeters] total walk. Only the
+     * selector's axes (arrival, transfer count, walk) are meaningful here.
+     */
+    private fun selectorJourney(
+        id: String,
+        arrival: Instant,
+        transferCount: Int,
+        walkMeters: Double,
+    ): com.intellitrip.domain.JourneyOption {
+        val transit = Leg.Transit(
+            agencyId = null,
+            routeKey = RoutingFixtures.routeA.key,
+            tripKey = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "TX"),
+            serviceDate = null,
+            fromStopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S1"),
+            toStopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S3"),
+            departure = arrival - 10.minutes,
+            arrival = arrival,
+            vehicleKey = null,
+            realtimeStatus = RealtimeStatus.NO_DATA,
+            delaySeconds = null,
+            scheduledDeparture = null,
+            scheduledArrival = null,
+            duration = 10.minutes,
+        )
+        val walk = Leg.WalkLeg(
+            from = GeoPoint(44.9778, -93.2650),
+            to = GeoPoint(44.9778, -93.2650),
+            start = arrival - 10.minutes,
+            duration = ((walkMeters / 1.35).toLong()).seconds,
+            meters = walkMeters,
+        )
+        val transfers = List(transferCount) {
+            com.intellitrip.domain.TransferConnection(
+                arrivingLeg = transit,
+                departingLeg = transit,
+                transferStop = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"),
+                scheduledBuffer = 60.seconds,
+                predictedBuffer = null,
+                walkingDuration = null,
+                confidence = com.intellitrip.domain.TransferConfidence.SCHEDULED_UNKNOWN,
+                rationale = null,
+            )
+        }
+        return com.intellitrip.domain.JourneyOption(
+            id = id,
+            legs = listOf(walk, transit),
+            transfers = transfers,
+            departure = arrival - 10.minutes,
+            arrival = arrival,
+        )
+    }
+
+    private fun paretoAt(hour: Int, minute: Int): Instant =
+        LocalDateTime(2026, 10, 5, hour, minute).toInstant(RoutingFixtures.zone)
+
+    @Test
+    fun paretoSelectionPrunesStrictlyDominatedJourney() {
+        // Selector level of the acceptance: 25-min direct + 21-min
+        // 1-transfer both survive; a journey later than the direct with
+        // more transfers does not.
+        val journeys = selectParetoOptimal(
+            listOf(
+                selectorJourney("direct", paretoAt(8, 25), transferCount = 0, walkMeters = 222.0),
+                selectorJourney("fast-transfer", paretoAt(8, 21), transferCount = 1, walkMeters = 222.0),
+                selectorJourney("dominated", paretoAt(8, 26), transferCount = 1, walkMeters = 222.0),
+            ),
+            maxJourneys = 5,
+        )
+        assertEquals(listOf("fast-transfer", "direct"), journeys.map { it.id })
+    }
+
+    @Test
+    fun paretoSelectionKeepsLaterDepartureOfSameTransferCount() {
+        // Later runs of one trip are next departures, not dominated
+        // alternatives: same transfer count never dominates, so all three
+        // runs stay (Plan D's frequency tests assert the same).
+        val journeys = selectParetoOptimal(
+            listOf(
+                selectorJourney("run-0700", paretoAt(7, 30), transferCount = 0, walkMeters = 222.0),
+                selectorJourney("run-0800", paretoAt(8, 30), transferCount = 0, walkMeters = 222.0),
+                selectorJourney("run-0900", paretoAt(9, 30), transferCount = 0, walkMeters = 222.0),
+            ),
+            maxJourneys = 5,
+        )
+        assertEquals(listOf("run-0700", "run-0800", "run-0900"), journeys.map { it.id })
+    }
+
+    @Test
+    fun paretoSelectionKeepsTransferWhenWalkBoardAlternativeWalksMore() {
+        // Walking 900 m to board a direct bus is not the same journey as
+        // boarding at the origin and transferring: the walk-board journey
+        // must not prune the transfer.
+        val journeys = selectParetoOptimal(
+            listOf(
+                selectorJourney("walk-board", paretoAt(8, 27), transferCount = 0, walkMeters = 1133.0),
+                selectorJourney("transfer", paretoAt(8, 27), transferCount = 1, walkMeters = 222.0),
+            ),
+            maxJourneys = 5,
+        )
+        assertEquals(listOf("walk-board", "transfer"), journeys.map { it.id })
+    }
+
+    @Test
+    fun paretoSelectionCapsWithOneRepresentativePerTransferCount() {
+        // Six non-dominated journeys, five slots: the direct (the only
+        // 0-transfer journey) keeps its slot and the latest 1-transfer
+        // journey is the one dropped.
+        val journeys = selectParetoOptimal(
+            listOf(
+                selectorJourney("t1", paretoAt(8, 21), transferCount = 1, walkMeters = 222.0),
+                selectorJourney("t2", paretoAt(8, 22), transferCount = 1, walkMeters = 222.0),
+                selectorJourney("t3", paretoAt(8, 23), transferCount = 1, walkMeters = 222.0),
+                selectorJourney("t4", paretoAt(8, 24), transferCount = 1, walkMeters = 222.0),
+                selectorJourney("t5", paretoAt(8, 24), transferCount = 1, walkMeters = 222.0),
+                selectorJourney("direct", paretoAt(8, 25), transferCount = 0, walkMeters = 222.0),
+            ),
+            maxJourneys = 5,
+        )
+        assertEquals(5, journeys.size)
+        assertEquals(listOf("t1", "t2", "t3", "t4", "direct"), journeys.map { it.id })
+    }
 }
 
 /**
