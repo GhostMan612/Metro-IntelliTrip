@@ -7,19 +7,21 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `48fccf7b7a69df339003173a5e0708a3e9bfe905`
-  (`48fccf7` — fix(planner): stop fabricating zero-duration legs for
-  null stop times, audit M5 Plan E Stage A, #40)
-- CI on `48fccf7`: **success** (run 47691180353, Build and verify +
-  Instrumented tests). Local `gradlew.bat test` also passes at the
-  same sha.
+- **master:** `f83691caa7335494922215fa3f6b75ce51a36b91`
+  (`f83691c` — fix(planner): Pareto-optimal result selection,
+  audit M13 Plan M, #42). The Atlas 0.4.0 release bump is the
+  child change carrying this snapshot.
+- CI on `f83691c`: **success** (run 47692947837, Build and verify +
+  Instrumented tests). Local `gradlew.bat test` passes at
+  `48fccf7`; this bump changes no code.
 
 ## Open pull requests and issues
 
-- **None.** Zero open PRs and zero open issues at snapshot time.
+- **None** apart from this Atlas 0.4.0 release-bump PR. Zero open
+  issues at snapshot time.
 - PRs #24 (MBTiles offline basemap) and #25 (handbook masterbook)
   merged 2026-12-06; audit fixes #35–#40 (M9, M1, M2, M4, M10, M5)
-  merged the same day.
+  and #42 (M13) merged the same day.
 
 ## Branches and tags
 
@@ -32,21 +34,32 @@ verified parent head below; the snapshot commit itself is its child.
   `atlas-v0.3.3`.
 - Local branches: `master` only. Two worktrees, both clean at the
   head above: this checkout on `master`, `C:\Metro IntelliTrip`
-  detached at the same sha. No stashes. No branch protection on
-  `master` or `atlas-maven` (protection is currently by process:
-  changes land via PR).
+  detached at the same sha. No stashes. Lightweight GitHub
+  rulesets block branch deletion and force-pushes on `master`
+  and `atlas-maven` (enforcing the immutable-release contract
+  at the GitHub layer); normal PR merges and fast-forward
+  publish pushes are unaffected.
 
 ## Atlas SDK publication state
 
-- `atlasVersion=0.3.3` on master; tag `atlas-v0.3.3` → `55eb754`;
-  `atlas-maven` tip `8a0e2ae` published from `55eb754`.
-- **Published artifacts lag master source:** 25 commits touching
-  `core/` landed after `55eb754` (planner/time/realtime audit
-  fixes, #31–#40), so the published 0.3.3 does not contain them.
-- Per the immutable distribution contract, do not republish 0.3.3.
-  The next release needs a version bump (e.g. 0.3.4) plus an
-  `atlas-v0.3.4` tag to trigger `atlas-publish.yml`.
-  **Outstanding release decision.**
+- `atlasVersion=0.4.0` on master (this bump); previous release
+  0.3.3: tag `atlas-v0.3.3` → `55eb754`, `atlas-maven` tip
+  `8a0e2ae` published from `55eb754`.
+- **Why 0.4.0, not 0.3.4:** public-API diff of `core/` between
+  `55eb754` and the parent head is additive-with-defaults or
+  internal throughout (new trailing constructor params all carry
+  defaults; #31's `stop_sequence` fields included) — except #36
+  (M1), which removed the public top-level extension
+  `GtfsServiceTime.instantOn(...): Instant?` (atlas-routing) and
+  replaced it with a domain member returning `Instant`. That is
+  a binary signature change, so per the release rule this is a
+  minor bump.
+- Publication: merging this bump and pushing tag `atlas-v0.4.0`
+  triggers `atlas-publish.yml`, after which `atlas-maven`
+  contains `com.intellitrip.atlas` 0.4.0 — including the C1
+  `stop_sequence` fix (#31) and the #35–#42 planner/time fixes
+  missing from 0.3.3. Per the immutable contract, 0.3.3 is not
+  republished.
 
 ## Landed since the previous snapshot (`55eb754`)
 
@@ -60,11 +73,11 @@ verified parent head below; the snapshot commit itself is its child.
   timestamps (#34), downstream delay propagation (#35, M9),
   noon-anchored service-day clock (#36, M1), yesterday service-day
   planning (#37, M2), frequency-expansion guard (#38, M4),
-  transfer buffers (#39, M10), null stop-time legs (#40, M5).
+  transfer buffers (#39, M10), null stop-time legs (#40, M5),
+  Pareto-optimal selection (#42, M13).
 
 ## Key open decisions
 
-- **Atlas republication** — see above; needs a version decision.
 - **Masterbook closeout (Glenn, 6 Dec 2026)** —
   `docs/decisions/masterbook-closeout-2026-12-06.md`. Still open:
   - **QA D15:** one JSON file per QA run at
