@@ -161,7 +161,7 @@ class PollingGtfsRealtimeClientTest {
             ).tripUpdates().take(3).toList()
         }
         val collected = results.await()
-        assertTrue(collected.all { it is ProviderResult.StaleSuccess })
+        assertTrue(collected.all { it is ProviderResult.StaleSuccess<*> })
         assertEquals(2_000, testScheduler.currentTime)
     }
 
