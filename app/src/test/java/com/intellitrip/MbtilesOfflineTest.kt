@@ -108,8 +108,8 @@ class MbtilesOfflineTest {
 
         assertTrue("expected integrity rejection, got $result", result is MbtilesValidator.Result.Invalid)
         assertTrue(
-            (result as MbtilesValidator.Result.Invalid).reason.contains("integrity_check"),
             "unexpected reason: ${result.reason}",
+            (result as MbtilesValidator.Result.Invalid).reason.contains("integrity_check"),
         )
     }
 
@@ -135,8 +135,8 @@ class MbtilesOfflineTest {
 
         assertTrue("expected format rejection, got $result", result is MbtilesValidator.Result.Invalid)
         assertTrue(
-            (result as MbtilesValidator.Result.Invalid).reason.contains("does not match the declared format"),
             "unexpected reason: ${result.reason}",
+            (result as MbtilesValidator.Result.Invalid).reason.contains("does not match the declared format"),
         )
     }
 
@@ -167,8 +167,8 @@ class MbtilesOfflineTest {
 
         assertTrue("expected out-of-range rejection, got $result", result is MbtilesValidator.Result.Invalid)
         assertTrue(
-            (result as MbtilesValidator.Result.Invalid).reason.contains("outside the declared"),
             "unexpected reason: ${result.reason}",
+            (result as MbtilesValidator.Result.Invalid).reason.contains("outside the declared"),
         )
     }
 
@@ -178,8 +178,8 @@ class MbtilesOfflineTest {
 
         assertTrue("expected name rejection, got $result", result is MbtilesValidator.Result.Invalid)
         assertTrue(
-            (result as MbtilesValidator.Result.Invalid).reason.contains("'name'"),
             "unexpected reason: ${result.reason}",
+            (result as MbtilesValidator.Result.Invalid).reason.contains("'name'"),
         )
     }
 
