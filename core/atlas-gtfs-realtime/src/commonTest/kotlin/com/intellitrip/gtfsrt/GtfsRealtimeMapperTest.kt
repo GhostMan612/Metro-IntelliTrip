@@ -45,6 +45,36 @@ class GtfsRealtimeMapperTest {
     }
 
     @Test
+    fun mapsLoopStopSequencesAndCanceledTrip() {
+        val updates = mapper.tripUpdates(RealtimeFixtures.loopTripUpdatesFeed())
+        assertEquals(1, updates.size)
+        val update = updates.first()
+        assertEquals(TripKey(feedId, "T1"), update.tripKey)
+        assertEquals(
+            com.intellitrip.domain.ScheduleRelationship.CANCELED,
+            update.scheduleRelationship,
+        )
+        assertEquals(2, update.stopTimeUpdates.size)
+        assertEquals(1, update.stopTimeUpdates[0].stopSequence)
+        assertEquals(60, update.stopTimeUpdates[0].arrivalDelaySeconds)
+        assertEquals(9, update.stopTimeUpdates[1].stopSequence)
+        assertEquals(1500, update.stopTimeUpdates[1].arrivalDelaySeconds)
+    }
+
+    @Test
+    fun mapsUnknownTripScheduleRelationshipAsScheduled() {
+        val feed = RealtimeFixtures.loopTripUpdatesFeed()
+        val unknown = feed.entities.single().tripUpdate!!.copy(
+            trip = feed.entities.single().tripUpdate!!.trip!!.copy(scheduleRelationship = 99),
+        )
+        val update = mapper.tripUpdates(feed.copy(entities = listOf(RtFeedEntity(id = "tu-loop", tripUpdate = unknown)))).single()
+        assertEquals(
+            com.intellitrip.domain.ScheduleRelationship.SCHEDULED,
+            update.scheduleRelationship,
+        )
+    }
+
+    @Test
     fun mapsAlertsToFeedScopedRoutesAndStops() {
         val alerts = mapper.alerts(RealtimeFixtures.alertsFeed())
         assertEquals(1, alerts.size)

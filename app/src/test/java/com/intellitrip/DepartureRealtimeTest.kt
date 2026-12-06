@@ -71,6 +71,97 @@ class DepartureRealtimeTest {
         frequencyRunStartSeconds = frequencyRunStartSeconds,
     )
 
+    /**
+     * One trip serving stop S1 twice (sequences 1 and 9), each occurrence
+     * with its own departure delay — the loop/circulator shape. When
+     * [sendSequences] is false both updates omit the field, as a feed
+     * that never sends `stop_sequence` would.
+     */
+    private fun loopUpdate(sendSequences: Boolean = true) = TripUpdate(
+        tripKey = TripKey(feedId, "T1"),
+        routeKey = RouteKey(feedId, "R1"),
+        vehicleKey = null,
+        directionId = null,
+        startDate = serviceDate,
+        startTime = null,
+        timestamp = now - 10.seconds,
+        scheduleRelationship = ScheduleRelationship.SCHEDULED,
+        stopTimeUpdates = listOf(
+            StopTimeUpdate(
+                stopKey = StopKey(feedId, "S1"),
+                arrivalDelaySeconds = null,
+                departureDelaySeconds = 60,
+                departureTime = null,
+                stopSequence = if (sendSequences) 1 else null,
+            ),
+            StopTimeUpdate(
+                stopKey = StopKey(feedId, "S1"),
+                arrivalDelaySeconds = null,
+                departureDelaySeconds = 1500,
+                departureTime = null,
+                stopSequence = if (sendSequences) 9 else null,
+            ),
+        ),
+    )
+
+    private fun resolveLoop(stopSequence: Int?, sendSequences: Boolean = true) =
+        DepartureRealtime.resolve(
+            updates = listOf(loopUpdate(sendSequences)),
+            tripId = "T1",
+            stopId = "S1",
+            serviceDate = serviceDate,
+            scheduled = scheduled,
+            now = now,
+            fetchedAt = now - 5.seconds,
+            stopSequence = stopSequence,
+        )
+
+    @Test
+    fun loopSecondOccurrenceGetsItsOwnDelay() {
+        val result = resolveLoop(stopSequence = 9)!!
+        assertEquals(DepartureStatus.LIVE, result.status)
+        assertEquals(scheduled + 1500.seconds, result.time)
+    }
+
+    @Test
+    fun loopFirstOccurrenceGetsItsOwnDelay() {
+        val result = resolveLoop(stopSequence = 1)!!
+        assertEquals(DepartureStatus.LIVE, result.status)
+        assertEquals(scheduled + 60.seconds, result.time)
+    }
+
+    @Test
+    fun loopOccurrenceWithNoSequenceUpdateStaysScheduled() {
+        // The feed sends sequences for this trip but none for sequence 5:
+        // borrowing another occurrence's delay would be the M6 bug, so
+        // there is no prediction at all.
+        assertNull(resolveLoop(stopSequence = 5))
+    }
+
+    @Test
+    fun feedWithoutStopSequenceFallsBackToStopId() {
+        val result = resolveLoop(stopSequence = 9, sendSequences = false)!!
+        assertEquals(DepartureStatus.LIVE, result.status)
+        assertEquals(scheduled + 60.seconds, result.time)
+    }
+
+    @Test
+    fun addedTripNeverRendersAsLive() {
+        val added = loopUpdate().copy(scheduleRelationship = ScheduleRelationship.ADDED)
+        assertNull(
+            DepartureRealtime.resolve(
+                updates = listOf(added),
+                tripId = "T1",
+                stopId = "S1",
+                serviceDate = serviceDate,
+                scheduled = scheduled,
+                now = now,
+                fetchedAt = now - 5.seconds,
+                stopSequence = 1,
+            ),
+        )
+    }
+
     @Test
     fun vehicleOnlyFeedProducesNoPrediction() {
         assertNull(resolve(emptyList()))

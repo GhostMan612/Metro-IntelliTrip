@@ -72,6 +72,44 @@ class PortableFeedDecoderTest {
     }
 
     @Test
+    fun decodesStopSequenceAndTripScheduleRelationship() {
+        // One trip, one stop served twice (sequences 1 and 9), trip
+        // CANCELED: the loop-route shape the board joins on. Hand-built
+        // from the official field numbers — StopTimeUpdate.stop_sequence
+        // = 1, TripDescriptor.schedule_relationship = 4 — so a field-number
+        // mistake in either branch fails here.
+        val loop = bytes(
+            "0a0b0a03322e301880f09dc70612360a0774752d6c6f6f701a2b0a0a0a025431" +
+                "20032a025231120a08011202083c22025331120b0809120308dc0b22025331" +
+                "2080f09dc706",
+        )
+        val feed = PortableFeedDecoder.decode(loop)
+        val update = feed.entities.single().tripUpdate!!
+        assertEquals("T1", update.trip?.tripId)
+        // TripDescriptor.schedule_relationship CANCELED = 3.
+        assertEquals(3, update.trip?.scheduleRelationship)
+        assertEquals(2, update.stopTimeUpdates.size)
+        val first = update.stopTimeUpdates[0]
+        assertEquals("S1", first.stopId)
+        assertEquals(1, first.stopSequence)
+        assertEquals(60, first.arrival?.delay)
+        val second = update.stopTimeUpdates[1]
+        assertEquals("S1", second.stopId)
+        assertEquals(9, second.stopSequence)
+        assertEquals(1500, second.arrival?.delay)
+    }
+
+    @Test
+    fun omittedStopSequenceDecodesAsNull() {
+        // The pre-existing fixture's stop update carries no field 1: the
+        // join must still be able to fall back to the stopId.
+        val feed = PortableFeedDecoder.decode(fixture)
+        val stopUpdate = feed.entities[2].tripUpdate!!.stopTimeUpdates.single()
+        assertNull(stopUpdate.stopSequence)
+        assertEquals(0, feed.entities[2].tripUpdate!!.trip?.scheduleRelationship)
+    }
+
+    @Test
     fun emptyPayloadIsMalformedNotAnEmptyFeed() {
         assertFailsWith<GtfsRealtimeException> { PortableFeedDecoder.decode(ByteArray(0)) }
     }

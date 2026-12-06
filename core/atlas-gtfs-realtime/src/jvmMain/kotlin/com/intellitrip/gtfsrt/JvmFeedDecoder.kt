@@ -51,6 +51,8 @@ private fun GtfsRealtime.TripDescriptor.toRtTripDescriptor(): RtTripDescriptor =
     directionId = if (hasDirectionId()) directionId else null,
     startDate = startDate,
     startTime = startTime,
+    // Absent on the wire reads as the proto default SCHEDULED (number 0).
+    scheduleRelationship = scheduleRelationship.number,
 )
 
 private fun GtfsRealtime.VehicleDescriptor.toRtVehicleDescriptor(): RtVehicleDescriptor =
@@ -66,6 +68,10 @@ private fun GtfsRealtime.TripUpdate.toRtTripUpdate(): RtTripUpdate = RtTripUpdat
             arrival = stopUpdate.arrival.toRtStopTimeEventOrNull(),
             departure = stopUpdate.departure.toRtStopTimeEventOrNull(),
             scheduleRelationship = stopUpdate.scheduleRelationship.number,
+            // `stop_sequence` is proto2-optional: an absent field reads as
+            // 0 from the accessor, so only a present field carries a value.
+            // A null here is what lets consumers fall back to a stopId join.
+            stopSequence = if (stopUpdate.hasStopSequence()) stopUpdate.stopSequence else null,
         )
     },
 )

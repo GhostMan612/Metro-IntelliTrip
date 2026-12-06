@@ -26,6 +26,14 @@ class DecoderParityTest {
     }
 
     @Test
+    fun loopTripUpdatesMatchJavaBindings() {
+        // Same stop twice (sequences 1 and 9, distinct delays) on a
+        // CANCELED trip: both new wire fields must agree between the
+        // generated bindings and the portable decoder.
+        assertParity(RealtimeProtoFixtures.loopTripUpdatesFeed())
+    }
+
+    @Test
     fun alertsMatchJavaBindings() {
         assertParity(RealtimeProtoFixtures.alertsFeed())
     }
