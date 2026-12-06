@@ -3,6 +3,7 @@ package com.intellitrip
 import com.intellitrip.domain.ScheduleRelationship
 import com.intellitrip.domain.StopTimeRelationship
 import com.intellitrip.domain.TripUpdate
+import com.intellitrip.domain.StopTimeUpdate
 import com.intellitrip.ui.DepartureStatus
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.seconds
