@@ -31,6 +31,14 @@ data class TripUpdate(
     val directionId: Int?,
     val startDate: LocalDate?,
     val startTime: GtfsServiceTime?,
+    /**
+     * Provider timestamp for this update: the TripUpdate's own
+     * timestamp when the feed sends one, else the feed header
+     * timestamp (audit M8 — only ~53% of live TripUpdates carry their
+     * own). Null only when the feed carries neither, in which case
+     * the update's age is unknowable and consumers must treat it as
+     * stale, never as fresh. Never the local fetch instant.
+     */
     val timestamp: Instant?,
     val scheduleRelationship: ScheduleRelationship,
     val stopTimeUpdates: List<StopTimeUpdate>,

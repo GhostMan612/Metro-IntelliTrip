@@ -227,4 +227,61 @@ class DepartureRealtimeTest {
         )
         assertEquals(DepartureStatus.LIVE, matching?.status)
     }
+
+    /**
+     * M8: ~47% of live TripUpdates carry no timestamp. Their age comes
+     * from the feed header — never from the fetch instant. The helper
+     * above passes fetchedAt = now - 5 s, i.e. "just fetched": if
+     * resolve still stamped that, every frozen-feed case below would
+     * wrongly come back LIVE.
+     */
+    private fun resolveTimestampLess(feedHeaderTimestamp: Instant?) =
+        DepartureRealtime.resolve(
+            updates = listOf(update(timestamp = null)),
+            tripId = "T1",
+            stopId = "S1",
+            serviceDate = serviceDate,
+            scheduled = scheduled,
+            now = now,
+            fetchedAt = now - 5.seconds,
+            feedHeaderTimestamp = feedHeaderTimestamp,
+        )
+
+    @Test
+    fun timestampLessUpdateWithFreshHeaderIsLive() {
+        val result = resolveTimestampLess(feedHeaderTimestamp = now - 10.seconds)!!
+        assertEquals(DepartureStatus.LIVE, result.status)
+        assertEquals(now - 10.seconds, result.reportedAt)
+    }
+
+    @Test
+    fun timestampLessUpdateWithStaleHeaderStaysScheduled() {
+        // Frozen feed: the header is 121 s old, past the 120 s window.
+        assertNull(resolveTimestampLess(feedHeaderTimestamp = now - 121.seconds))
+    }
+
+    @Test
+    fun timestampLessUpdateWithNoHeaderStaysScheduled() {
+        // Neither the update nor the feed carries a timestamp, and the
+        // fresh fetchedAt must not rescue it: unknown age is not fresh.
+        assertNull(resolveTimestampLess(feedHeaderTimestamp = null))
+    }
+
+    @Test
+    fun timestampedUpdateKeepsItsOwnTimestampOverAStaleHeader() {
+        // The update's own timestamp is the more specific provenance;
+        // the feed-level TTL lives in the polling client, not here.
+        val result = DepartureRealtime.resolve(
+            updates = listOf(update(timestamp = now - 10.seconds)),
+            tripId = "T1",
+            stopId = "S1",
+            serviceDate = serviceDate,
+            scheduled = scheduled,
+            now = now,
+            fetchedAt = now - 5.seconds,
+            feedHeaderTimestamp = now - 121.seconds,
+        )!!
+        assertEquals(DepartureStatus.LIVE, result.status)
+        assertEquals(now - 10.seconds, result.reportedAt)
+    }
 }

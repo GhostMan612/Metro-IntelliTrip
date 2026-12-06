@@ -102,7 +102,9 @@ class JvmFeedDecoderTest {
             fetcher = { RealtimeProtoFixtures.vehiclePositionsFeed() },
             pollIntervalMillis = 1_000,
             maxBackoffMillis = 1_000,
-            clock = { Instant.parse("2026-10-05T00:00:00Z") },
+            // Fixture header is 1_760_000_000; the clock must sit within Plan H's
+            // 120 s feed TTL of it or poll() (correctly) emits StaleSuccess.
+            clock = { Instant.fromEpochSeconds(1_760_000_000L) },
         )
         val result = client.vehiclePositions().first()
         assertIs<ProviderResult.Success<List<com.intellitrip.domain.Vehicle>>>(result)
