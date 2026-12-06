@@ -1154,7 +1154,7 @@ class StaticNetworkPlanner(
                         onNullTimeSkip?.invoke(
                             "skipped connection boarding with no departure time: " +
                                 "trip=${trip.key.tripId} stop=${candidate.stopKey.stopId} " +
-                                "serviceDate=$serviceDate " +
+                                "serviceDate=${context.serviceDate} " +
                                 "(arrivalTime=${candidate.arrivalTime?.toString() ?: "null"})",
                         )
                         continue
