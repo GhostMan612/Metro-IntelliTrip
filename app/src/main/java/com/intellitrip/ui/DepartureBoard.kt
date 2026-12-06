@@ -72,6 +72,13 @@ data class Departure(
     val distanceMeters: Double? = null,
     /** Straight-line walk time in minutes at 1.35 m/s, when distance is known. */
     val walkMinutes: Int? = null,
+    /**
+     * True when [scheduledTime] was borrowed from the row's arrival time
+     * because the feed published no departure time (audit M5 / Plan E
+     * Stage A). The time is approximate, never a published departure.
+     * Kept last so existing positional constructions keep compiling.
+     */
+    val isApproximate: Boolean = false,
 ) {
     /** Present-tense wait text; "Due" when under a minute. */
     val wait: String
@@ -97,7 +104,8 @@ data class Departure(
                 if (vehicleReporting) "scheduled, vehicle reporting" else "scheduled"
         }
         val freq = headwayMinutes?.let { ", every $it min" } ?: ""
-        return "Route $route$where, $stopName, ${wait.lowercase()}, $kind$freq"
+        val approx = if (isApproximate) ", approximate time" else ""
+        return "Route $route$where, $stopName, ${wait.lowercase()}, $kind$freq$approx"
     }
 }
 
@@ -188,6 +196,7 @@ object DepartureBoard {
                         routeColor = route?.color,
                         scheduledTime = when_,
                         isLive = status == DepartureStatus.LIVE,
+                        isApproximate = scheduled.isApproximate,
                         vehicleReporting = live,
                         vehicleUpdatedAt = scheduled.reportedAt,
                         status = status,
@@ -232,6 +241,15 @@ object DepartureBoard {
         val stopSequence: Int? = null,
         /** Frequency run start, used to match a stop update to its run. */
         val frequencyRunStartSeconds: Int? = null,
+        /**
+         * True when [departure] was borrowed from the row's arrival time
+         * because the feed published no departure time (audit M5 / Plan E
+         * Stage A). A borrowed time is approximate: it is never presented
+         * as a published departure. Stage B may supply real interpolated
+         * times; until then this is the only borrowing the board does.
+         * Kept last so existing positional constructions keep compiling.
+         */
+        val isApproximate: Boolean = false,
     )
 
     /**
@@ -255,6 +273,14 @@ object DepartureBoard {
         horizon: Duration = 2.hours,
         /** Static `stop_sequence` of the stop-time row being expanded. */
         stopSequence: Int? = null,
+        /**
+         * True when [serviceTime] was borrowed from the row's arrival time
+         * because the feed published no departure time (audit M5 / Plan E
+         * Stage A). Carried onto every occurrence so the board can mark
+         * the departure approximate instead of presenting a borrowed time
+         * as published.
+         */
+        isApproximate: Boolean = false,
     ): List<ScheduledDeparture> {
         val earliest = now - 60.seconds
         val latest = now + horizon
@@ -281,6 +307,7 @@ object DepartureBoard {
                         // times; its realtime run start is the trip's first
                         // departure, so predictions still join to it.
                         frequencyRunStartSeconds = if (hasScheduleBasedRow) first else null,
+                        isApproximate = isApproximate,
                     )
                 }
             }
@@ -302,6 +329,7 @@ object DepartureBoard {
                         stopId = stopId,
                         stopSequence = stopSequence,
                         frequencyRunStartSeconds = first,
+                        isApproximate = isApproximate,
                     )
                 }
             }
@@ -328,6 +356,7 @@ object DepartureBoard {
                                 stopId = stopId,
                                 stopSequence = stopSequence,
                                 frequencyRunStartSeconds = runStart,
+                                isApproximate = isApproximate,
                             )
                         }
                     }
@@ -344,6 +373,23 @@ object DepartureBoard {
     /** Constructs one occurrence on an explicit service date, preserving >24h times. */
     fun onServiceDate(serviceTime: GtfsServiceTime, serviceDate: LocalDate, zone: TimeZone): Instant =
         serviceTime.instantOn(serviceDate, zone)
+
+    /**
+     * The boardable time for one stop-time row (audit M5 / Plan E Stage A).
+     *
+     * The published departure wins. A row with an arrival but no departure
+     * still boards at the arrival time, marked [BoardTime.isApproximate]
+     * so the board never presents a borrowed time as published. A row with
+     * neither time cannot be boarded and resolves to null: the caller
+     * drops it with a logged reason instead of silently.
+     */
+    data class BoardTime(val time: GtfsServiceTime, val isApproximate: Boolean)
+
+    fun boardTime(stopTime: com.intellitrip.domain.StopTime): BoardTime? {
+        stopTime.departureTime?.let { return BoardTime(it, isApproximate = false) }
+        val arrival = stopTime.arrivalTime ?: return null
+        return BoardTime(arrival, isApproximate = true)
+    }
 
     /**
      * The rows a rider can actually board at [stopKey].

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import android.net.Uri
+import android.util.Log
 import com.intellitrip.contracts.ProviderResult
 import com.intellitrip.domain.FeedId
 import com.intellitrip.domain.Focus
@@ -935,8 +936,21 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                         )
                     }.flatMap { stopTime ->
                         val trip = tripsByKey[stopTime.tripKey.tripId] ?: return@flatMap emptyList()
-                        val scheduled = stopTime.departureTime ?: stopTime.arrivalTime
-                            ?: return@flatMap emptyList()
+                        // Audit M5 / Plan E Stage A: resolve the board time
+                        // through DepartureBoard.boardTime, so a departure
+                        // borrowed from the arrival is marked approximate
+                        // and a row with neither time is dropped with a
+                        // logged reason instead of silently.
+                        val boardTime = com.intellitrip.ui.DepartureBoard.boardTime(stopTime)
+                        if (boardTime == null) {
+                            Log.w(
+                                TAG,
+                                "dropping board row with no arrival or departure time: " +
+                                    "trip=${stopTime.tripKey.tripId} stop=${stopTime.stopKey.stopId}",
+                            )
+                            return@flatMap emptyList()
+                        }
+                        val scheduled = boardTime.time
                         val activeDates = candidateDates.filter { date ->
                             com.intellitrip.ui.DepartureBoard.isServiceActive(
                                 feed.calendars, feed.calendarDates, trip.serviceKey, date,
@@ -966,6 +980,7 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                             frequencies = frequencies,
                             firstDepartureSeconds = firstSec,
                             stopSequence = stopTime.stopSequence,
+                            isApproximate = boardTime.isApproximate,
                         ).map { occurrence ->
                             val date = occurrence.serviceDate ?: return@map occurrence
                             // M9: the trip's ordered static stops, so resolve()
@@ -1194,6 +1209,8 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
     }
 
     companion object {
+        private const val TAG = "IntelliTripViewModel"
+
         /** Roughly a ten-minute walk; enough stops to be useful, few enough to stay cheap. */
         private const val NEARBY_RADIUS_METERS = 1_000.0
 

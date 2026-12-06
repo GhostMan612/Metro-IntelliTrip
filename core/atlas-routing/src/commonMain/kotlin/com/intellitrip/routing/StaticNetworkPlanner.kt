@@ -200,6 +200,15 @@ class StaticNetworkPlanner(
      */
     private val maxStopsPerEnd: Int = 12,
     override val providerId: String = "static-network",
+    /**
+     * Called with a human-readable reason whenever a boarding or a leg is
+     * skipped because the feed published no time for it (audit M5 / Plan E
+     * Stage A). The planner is KMP common code with no logging framework,
+     * so the reason is delivered here: the app wires it to logcat, and
+     * tests collect it. Null by default — no behaviour change for callers
+     * that do not care why a trip was skipped.
+     */
+    private val onNullTimeSkip: ((String) -> Unit)? = null,
 ) : RoutingProvider {
 
     /** Feed truth wins: the network's agency timezone overrides the default. */
@@ -366,8 +375,22 @@ class StaticNetworkPlanner(
                 // repetition as its own candidate (bounded, window-filtered).
                 for ((board, shiftedTimes) in expandedRuns(trip.key, times, boardIndex, checkCancelled)) {
                     checkCancelled()
-                    val boardInstant =
-                        board.departureTime?.instantOn(serviceDate, effectiveZone) ?: continue
+                    // Audit M5 / Plan E Stage A: a boarding with no
+                    // departure time is skipped, never invented — and the
+                    // skip carries a reason instead of happening silently.
+                    // A row with an arrival but no departure is skipped
+                    // here too: the planner boards on published departures
+                    // only (the board may still show it as approximate).
+                    val boardInstant = board.departureTime?.instantOn(serviceDate, effectiveZone)
+                    if (boardInstant == null) {
+                        onNullTimeSkip?.invoke(
+                            "skipped boarding with no departure time: " +
+                                "trip=${trip.key.tripId} stop=${board.stopKey.stopId} " +
+                                "serviceDate=$serviceDate " +
+                                "(arrivalTime=${board.arrivalTime?.toString() ?: "null"})",
+                        )
+                        continue
+                    }
                     if (boardInstant < earliest) continue
                     if (boardInstant > horizonEnd) continue
                     candidates += Candidate(origin, boardIndex, board, shiftedTimes)
@@ -840,6 +863,7 @@ class StaticNetworkPlanner(
     ): JourneyOption? {
         val destination = destinationStops.firstOrNull { it.stop.key == alight.stopKey } ?: return null
         val transit = transitLeg(network.tripsByKey[board.tripKey] ?: return null, board, alight, serviceDate, updates)
+            ?: return null
         val walkOut = walkLeg(request.origin, origin.stop.location, transit.departure, request, anchorIsEnd = true) ?: return null
         val walkIn = walkLeg(destination.stop.location, request.destination, transit.arrival, request, anchorIsEnd = false) ?: return null
         return JourneyOption(
@@ -885,7 +909,9 @@ class StaticNetworkPlanner(
         val destination = destinationStops.firstOrNull { it.stop.key == finalAlight.stopKey } ?: return null
 
         val firstLeg = transitLeg(network.tripsByKey[board.tripKey] ?: return null, board, firstAlight, serviceDate, updates)
+            ?: return null
         val secondLeg = transitLeg(secondTrip, secondBoard, finalAlight, serviceDate, updates)
+            ?: return null
 
         val transferStop = network.stopsByKey[firstAlight.stopKey] ?: return null
         val scheduledBuffer = secondLeg.departure - firstLeg.arrival
@@ -952,6 +978,7 @@ class StaticNetworkPlanner(
         var best: JourneyOption? = null
         val firstLegTrip = network.tripsByKey[board.tripKey] ?: return null
         val firstLeg = transitLeg(firstLegTrip, board, firstAlight, serviceDate, updates)
+            ?: return null
         val visitedMidStops = HashSet<StopKey>()
         for (midIdx in boardIdx2 + 1 until secondTimes.size) {
             checkCancelled()
@@ -982,7 +1009,9 @@ class StaticNetworkPlanner(
                 .firstOrNull { it.stopKey in destinationKeys && allowsAlighting(it) } ?: continue
             val destination = destinationStops.firstOrNull { it.stop.key == finalAlight.stopKey } ?: continue
             val secondLeg = transitLeg(secondTrip, secondBoard, midAlight, serviceDate, updates)
+                ?: continue
             val thirdLeg = transitLeg(thirdTrip, thirdBoard, finalAlight, serviceDate, updates)
+                ?: continue
             val t1 = TransferConnection(
                 arrivingLeg = firstLeg, departingLeg = secondLeg,
                 transferStop = firstAlight.stopKey,
@@ -1117,7 +1146,19 @@ class StaticNetworkPlanner(
                     val (candidate, shifted) =
                         earliestCatchableRun(trip.key, times, bi, earliestBoardSeconds, checkCancelled) ?: continue
                     val departureSeconds =
-                        candidate.departureTime?.secondsSinceServiceDayStart?.toLong() ?: continue
+                        candidate.departureTime?.secondsSinceServiceDayStart?.toLong()
+                    if (departureSeconds == null) {
+                        // Audit M5 / Plan E Stage A: same rule as the
+                        // first-leg boarding above — a connection boarding
+                        // with no departure time is skipped with a reason.
+                        onNullTimeSkip?.invoke(
+                            "skipped connection boarding with no departure time: " +
+                                "trip=${trip.key.tripId} stop=${candidate.stopKey.stopId} " +
+                                "serviceDate=${context.serviceDate} " +
+                                "(arrivalTime=${candidate.arrivalTime?.toString() ?: "null"})",
+                        )
+                        continue
+                    }
                     if (bestDepartureSeconds == null || departureSeconds < bestDepartureSeconds) {
                         bestDepartureSeconds = departureSeconds
                         best = Quad(trip, candidate, requiredSeconds.seconds, shifted)
@@ -1152,13 +1193,32 @@ class StaticNetworkPlanner(
         checkCancelled()
         val templateBoard = times[boardIndex]
         val templateDeparture =
-            templateBoard.departureTime?.secondsSinceServiceDayStart?.toLong() ?: return null
+            templateBoard.departureTime?.secondsSinceServiceDayStart?.toLong()
+        if (templateDeparture == null) {
+            // Audit M5 / Plan E Stage A: a template run with no boarding
+            // time cannot be caught, so it yields no candidate — with a
+            // reason, not silently.
+            onNullTimeSkip?.invoke(
+                "skipped connection boarding with no departure time: " +
+                    "trip=${tripKey.tripId} stop=${templateBoard.stopKey.stopId} " +
+                    "(arrivalTime=${templateBoard.arrivalTime?.toString() ?: "null"})",
+            )
+            return null
+        }
         val freqs = network.frequenciesByTrip[tripKey]
         if (freqs.isNullOrEmpty()) {
             return if (templateDeparture >= earliestDepartureSeconds) templateBoard to times else null
         }
         val firstDeparture =
-            times.firstOrNull()?.departureTime?.secondsSinceServiceDayStart?.toLong() ?: return null
+            times.firstOrNull()?.departureTime?.secondsSinceServiceDayStart?.toLong()
+        if (firstDeparture == null) {
+            // Audit M5 / Plan E Stage A: a frequency template whose first
+            // stop carries no departure cannot be anchored to a run start.
+            onNullTimeSkip?.invoke(
+                "skipped frequency template with no first departure: trip=${tripKey.tripId}",
+            )
+            return null
+        }
         val minDeparture = times.mapNotNull { it.departureTime?.secondsSinceServiceDayStart }.minOrNull() ?: 0
         // See timeRangeSeconds: the whole run shifts by one delta.
         val timeRange = timeRangeSeconds(times)
@@ -1230,15 +1290,35 @@ class StaticNetworkPlanner(
         return if (value < 0 || quotient * divisor == value) quotient else quotient + 1
     }
 
+    /**
+     * One transit leg, or null when the feed published no time for it.
+     *
+     * Audit M5 / Plan E Stage A: a null alighting arrival used to become
+     * `arrival = departure` — a zero-duration leg the feed never
+     * published — and a null boarding departure became
+     * `Instant.DISTANT_PAST`. Both are fabrications; a leg with no
+     * published times is skipped instead, with a reason. Callers treat a
+     * null leg as "this journey does not exist".
+     */
     private fun transitLeg(
         trip: Trip,
         board: StopTime,
         alight: StopTime,
         serviceDate: LocalDate,
         updates: List<TripUpdate>,
-    ): Leg.Transit {
+    ): Leg.Transit? {
         val scheduledDeparture = board.departureTime?.instantOn(serviceDate, effectiveZone)
         val scheduledArrival = alight.arrivalTime?.instantOn(serviceDate, effectiveZone)
+        if (scheduledDeparture == null || scheduledArrival == null) {
+            onNullTimeSkip?.invoke(
+                "skipped leg with null stop time: trip=${trip.key.tripId} " +
+                    "board=${board.stopKey.stopId} alight=${alight.stopKey.stopId} " +
+                    "serviceDate=$serviceDate " +
+                    "(departureTime=${board.departureTime?.toString() ?: "null"}, " +
+                    "arrivalTime=${alight.arrivalTime?.toString() ?: "null"})",
+            )
+            return null
+        }
         val update = updates.firstOrNull { it.tripKey == trip.key }
         // Join by stop_sequence first: a loop trip serves this stop twice
         // and the first stopId match is the wrong occurrence's delay. The
@@ -1276,8 +1356,8 @@ class StaticNetworkPlanner(
             delay == 0 -> RealtimeStatus.ON_TIME
             else -> RealtimeStatus.DELAYED
         }
-        val departure = scheduledDeparture ?: Instant.DISTANT_PAST
-        val arrival = scheduledArrival ?: departure
+        val departure = scheduledDeparture
+        val arrival = scheduledArrival
         return Leg.Transit(
             agencyId = network.routesByKey[trip.routeKey]?.agencyId,
             routeKey = trip.routeKey,

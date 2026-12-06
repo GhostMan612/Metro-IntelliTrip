@@ -1313,6 +1313,178 @@ class StaticNetworkPlannerTest {
             onward.arrival,
         )
     }
+
+    // Audit M5 / Plan E Stage A acceptance: a null alighting arrival must
+    // never become a zero-duration leg, and a boarding with no time at all
+    // must be skipped with a logged reason — on the planner surface as
+    // well as the board. Fixtures are single-trip networks, so the journeys
+    // under test cannot be crowded out by the shared fixture trips
+    // (maxJourneys = 5).
+
+    private fun nullTimeTrip(
+        tripId: String,
+        boardArrival: String?,
+        boardDeparture: String?,
+        alightArrival: String?,
+        alightDeparture: String?,
+    ): RoutingNetwork {
+        val trip = com.intellitrip.domain.Trip(
+            key = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, tripId),
+            routeKey = RoutingFixtures.routeA.key,
+            serviceKey = RoutingFixtures.tripA1.serviceKey,
+            headsign = null, directionId = 0, blockId = null, shapeKey = null, wheelchairAccessible = null,
+        )
+        fun time(value: String?) = value?.let { com.intellitrip.domain.GtfsServiceTime.parse(it) }
+        val times = listOf(
+            com.intellitrip.domain.StopTime(trip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S1"), 1, time(boardArrival), time(boardDeparture), null, null, null, null),
+            com.intellitrip.domain.StopTime(trip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"), 2, time(alightArrival), time(alightDeparture), null, null, null, null),
+        )
+        return RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = RoutingFixtures.network.stops,
+            trips = listOf(trip),
+            stopTimes = times,
+        )
+    }
+
+    private fun s1ToS2Request() = com.intellitrip.domain.TripPlanRequest(
+        origin = GeoPoint(44.9778, -93.2650),
+        destination = GeoPoint(44.9860, -93.2650),
+        departAt = LocalDateTime(2026, 10, 5, 7, 0).toInstant(RoutingFixtures.zone),
+        arriveBy = null,
+        maxTransfers = 1,
+    )
+
+    @Test
+    fun nullArrivalAtAlightingStopProducesNoZeroDurationLeg() {
+        // Control first: the same trip with a published arrival plans a
+        // 10-minute direct leg, so the fixture would show the bug.
+        val control = nullTimeTrip("T9", "08:00:00", "08:00:00", "08:10:00", "08:10:00")
+        val controlResult = runBlocking { StaticNetworkPlanner(control, RoutingFixtures.zone).plan(s1ToS2Request()) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(controlResult)
+        val controlLeg = controlResult.data
+            .flatMap { it.legs }.filterIsInstance<Leg.Transit>().singleOrNull()
+        assertNotNull(controlLeg, "control fixture must plan one transit leg, got ${controlResult.data.map { it.id }}")
+        assertEquals(10.minutes, controlLeg.duration)
+
+        // The null-arrival variant must plan no transit leg at all — the
+        // old code returned this trip as a zero-duration leg.
+        val reasons = mutableListOf<String>()
+        val planner = StaticNetworkPlanner(
+            nullTimeTrip("T9", "08:00:00", "08:00:00", null, "08:10:00"),
+            RoutingFixtures.zone,
+            onNullTimeSkip = { reasons += it },
+        )
+        val result = runBlocking { planner.plan(s1ToS2Request()) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        assertTrue(
+            result.data.none { it.legs.any { leg -> leg is Leg.Transit } },
+            "a null alighting arrival must not produce a transit leg, got ${result.data.map { it.id }}",
+        )
+        assertTrue(
+            result.data.flatMap { it.legs }.none { it.duration == Duration.ZERO },
+            "no zero-duration leg anywhere",
+        )
+        assertTrue(
+            reasons.any { it.contains("T9") && it.contains("null stop time") },
+            "the skip must be reported with a reason, got $reasons",
+        )
+    }
+
+    @Test
+    fun bothTimesNullBoardingIsSkippedWithLoggedReason() {
+        // The only trip boards at S1 with neither time published. The
+        // planner must skip it — and say why — rather than silently
+        // returning "no journeys" with no trace of the feed gap.
+        val reasons = mutableListOf<String>()
+        val planner = StaticNetworkPlanner(
+            nullTimeTrip("T9", null, null, "08:10:00", "08:10:00"),
+            RoutingFixtures.zone,
+            onNullTimeSkip = { reasons += it },
+        )
+        val result = runBlocking { planner.plan(s1ToS2Request()) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        assertTrue(result.data.isEmpty(), "a both-times-null boarding must plan nothing, got ${result.data.map { it.id }}")
+        assertTrue(
+            reasons.any { it.contains("T9") && it.contains("no departure time") },
+            "the skip must be reported with a reason naming the trip, got $reasons",
+        )
+    }
+
+    private fun nullArrivalTransferNetwork(secondArrival: String?): RoutingNetwork {
+        val secondBoard = com.intellitrip.domain.StopTime(
+            tripKey = RoutingFixtures.tripB1.key,
+            stopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"),
+            stopSequence = 1,
+            arrivalTime = com.intellitrip.domain.GtfsServiceTime.parse("08:12:00"),
+            departureTime = com.intellitrip.domain.GtfsServiceTime.parse("08:12:00"),
+            pickupType = null, dropOffType = null, timepoint = null, shapeDistTraveled = null,
+        )
+        val secondAlight = com.intellitrip.domain.StopTime(
+            tripKey = RoutingFixtures.tripB1.key,
+            stopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S3"),
+            stopSequence = 2,
+            arrivalTime = secondArrival?.let { com.intellitrip.domain.GtfsServiceTime.parse(it) },
+            departureTime = com.intellitrip.domain.GtfsServiceTime.parse("08:25:00"),
+            pickupType = null, dropOffType = null, timepoint = null, shapeDistTraveled = null,
+        )
+        val times = RoutingFixtures.stopTimes.filter { it.tripKey == RoutingFixtures.tripA1.key } +
+            listOf(secondBoard, secondAlight)
+        return RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = RoutingFixtures.network.stops,
+            trips = listOf(RoutingFixtures.tripA1, RoutingFixtures.tripB1),
+            stopTimes = times,
+        )
+    }
+
+    @Test
+    fun nullArrivalOnSecondLegSkipsTheTransferJourney() {
+        // Control: the same pair of trips with a published S3 arrival
+        // plans a T1 -> T2 transfer journey.
+        val controlJourneys = planSingleTransfer(nullArrivalTransferNetwork("08:25:00"))
+        assertTrue(
+            controlJourneys.any { journey ->
+                journey.transfers.isNotEmpty() &&
+                    journey.legs.filterIsInstance<Leg.Transit>().any { it.tripKey == RoutingFixtures.tripB1.key }
+            },
+            "control fixture must plan a T1 -> T2 transfer, got ${controlJourneys.map { it.id }}",
+        )
+
+        // With the S3 arrival null, no journey may ride T2: the old code
+        // built a zero-duration second leg for it.
+        val reasons = mutableListOf<String>()
+        val planner = StaticNetworkPlanner(
+            nullArrivalTransferNetwork(null),
+            RoutingFixtures.zone,
+            onNullTimeSkip = { reasons += it },
+        )
+        val result = runBlocking { planner.plan(RoutingFixtures.request()) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        assertTrue(
+            result.data.flatMap { it.legs }.filterIsInstance<Leg.Transit>()
+                .none { it.tripKey == RoutingFixtures.tripB1.key },
+            "no journey may ride the null-arrival trip, got ${result.data.map { it.id }}",
+        )
+        // Transit legs only: the access walk is legitimately zero-length
+        // when the request origin stands exactly at the boarding stop
+        // (this fixture's origin is S1's own coordinates), so a blanket
+        // "no zero-duration leg" check would fail on a real walk, not on
+        // a fabricated transit leg — the thing audit M5 is about.
+        assertTrue(
+            result.data.flatMap { it.legs }.filterIsInstance<Leg.Transit>()
+                .none { it.duration == Duration.ZERO },
+            "no zero-duration transit leg anywhere",
+        )
+        assertTrue(
+            reasons.any { it.contains("T2") && it.contains("null stop time") },
+            "the skip must be reported with a reason, got $reasons",
+        )
+    }
 }
 
 /**
