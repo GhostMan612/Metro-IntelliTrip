@@ -21,12 +21,14 @@ data class RenderInput(
     /** Route colors for vehicle/shape tinting. Empty = fallback colors. */
     val routes: List<com.intellitrip.domain.Route> = emptyList(),
     /**
-     * When this data was fetched from the provider.
+     * When this data was last fetched from the provider.
      *
-     * Distinct from the vehicle's own `updatedAt`: operators may omit per-vehicle
-     * timestamps and reuse a stale header timestamp, so fetch time is the more
-     * reliable freshness signal. Null means "not supplied", in which case each
-     * vehicle's own timestamp is authoritative on its own.
+     * Feed-level freshness only: when the last fetch is older than the stale
+     * threshold the whole feed is stale (frozen feed, audit M8). It is NOT a
+     * per-vehicle freshness signal — a fresh fetch must never mask an old
+     * vehicle report (audit M18), so each vehicle's own `updatedAt` decides
+     * its staleness. Null means "not supplied", in which case only the
+     * per-vehicle timestamps apply.
      */
     val fetchedAt: Instant? = null,
 )

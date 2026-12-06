@@ -180,8 +180,11 @@ fun MapCanvas(
                     routes = feed?.routes ?: emptyList(),
                     snapshotAt = Clock.System.now(),
                     previousVehicles = prev,
-                    // Fetch time, not "now": this is what decides whether a vehicle
-                    // paints as stale, and it must match the status line.
+                    // Fetch time, not "now": it marks the whole feed stale when
+                    // the last poll is old (frozen feed), and it must match the
+                    // status line. It does NOT rescue an old vehicle report —
+                    // each vehicle's own updatedAt decides its staleness
+                    // (audit M18).
                     fetchedAt = state.vehiclesFetchedAt,
                 )
             )
