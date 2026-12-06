@@ -132,4 +132,63 @@ class GtfsStaticParserTest {
         assertEquals(2, feed.stopTimes.size)
         assertEquals(listOf(1, 2), feed.stopTimes.map { it.stopSequence })
     }
+
+    @Test
+    fun bomOnEveryTableParsesIdenticallyToPlainFeed() {
+        val plain = parse(GtfsFixtures.minimalFeed)
+        val bomParsed = parse(GtfsFixtures.bomFeed)
+        assertEquals(plain.agencies, bomParsed.agencies)
+        assertEquals(plain.routes, bomParsed.routes)
+        assertEquals(plain.stops, bomParsed.stops)
+        assertEquals(plain.trips, bomParsed.trips)
+        assertEquals(plain.stopTimes, bomParsed.stopTimes)
+        assertEquals(plain.calendars, bomParsed.calendars)
+        assertEquals(plain.calendarDates, bomParsed.calendarDates)
+        assertEquals(plain.shapes, bomParsed.shapes)
+        // Same feed through the ZIP path, where the BOM arrives as raw bytes.
+        val bomZipped = GtfsStaticParser.parseFromZip(feedId, GtfsFixtures.zipOf(GtfsFixtures.bomFeed), metadata, null)
+        assertEquals(plain.agencies, bomZipped.agencies)
+        assertEquals(plain.routes, bomZipped.routes)
+        assertEquals(plain.stops, bomZipped.stops)
+        assertEquals(plain.trips, bomZipped.trips)
+        assertEquals(plain.stopTimes, bomZipped.stopTimes)
+        assertEquals(plain.calendars, bomZipped.calendars)
+        assertEquals(plain.calendarDates, bomZipped.calendarDates)
+        assertEquals(plain.shapes, bomZipped.shapes)
+    }
+
+    @Test
+    fun csvParseKeepsNonAsciiAndStripsBom() {
+        val table = GtfsCsv.parse("\uFEFFstop_id,stop_name\n34,Café — Nicollet\n")
+        assertEquals(listOf("stop_id", "stop_name"), table.header)
+        assertEquals("Café — Nicollet", table.rows.single()["stop_name"])
+    }
+
+    @Test
+    fun nonAsciiStopNameRoundTripsThroughParseAndBinaryCache() {
+        val feed = parse(GtfsFixtures.nonAsciiFeed)
+        val stop = feed.stopsByKey[StopKey(feedId, "34")]
+        assertNotNull(stop)
+        assertEquals("Café — Nicollet", stop.name)
+        val expectedBytes = "Café — Nicollet".encodeToByteArray()
+        assertTrue(expectedBytes.contentEquals(stop.name.encodeToByteArray()))
+        val read = StaticFeedBinaryCache.read(StaticFeedBinaryCache.write(feed))
+        assertNotNull(read)
+        val reread = read.stopsByKey[StopKey(feedId, "34")]
+        assertNotNull(reread)
+        assertEquals("Café — Nicollet", reread.name)
+        assertTrue(expectedBytes.contentEquals(reread.name.encodeToByteArray()))
+    }
+
+    @Test
+    fun invalidUtf8FailsClosed() {
+        val files = GtfsFixtures.minimalFeed.mapValues { it.value.encodeToByteArray() }.toMutableMap()
+        files["stops.txt"] = "stop_id,stop_name,stop_lat,stop_lon\n34,Caf".encodeToByteArray() +
+            byteArrayOf(0xFF.toByte()) +
+            ",44.97,-93.26\n39,17th St,44.96,-93.27\n".encodeToByteArray()
+        val error = assertFailsWith<IllegalArgumentException> {
+            GtfsStaticParser.parse(feedId, files, metadata)
+        }
+        assertTrue(error.message!!.contains("UTF-8"), "expected a UTF-8 error, got: ${error.message}")
+    }
 }

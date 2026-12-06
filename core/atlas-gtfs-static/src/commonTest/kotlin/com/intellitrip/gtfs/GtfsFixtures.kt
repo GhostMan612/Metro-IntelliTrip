@@ -141,4 +141,20 @@ internal object GtfsFixtures {
             Metro Transit,en,20260101,20261231,1
         """.trimIndent() + "\n",
     )
+
+    /**
+     * [minimalFeed] with a UTF-8 BOM prepended to every table. A BOM is
+     * legal in a UTF-8 GTFS file; the parser must strip it, not leak it
+     * into the first header name.
+     */
+    val bomFeed: Map<String, String> = minimalFeed.mapValues { "\uFEFF" + it.value }
+
+    /**
+     * [minimalFeed] with a multi-byte stop name (é, em dash) in stops.txt.
+     * The name must survive parse and the binary-cache round trip
+     * byte-identical.
+     */
+    val nonAsciiFeed: Map<String, String> = minimalFeed.mapValues { (name, content) ->
+        if (name == "stops.txt") content.replace("Chicago Ave", "Café — Nicollet") else content
+    }
 }
