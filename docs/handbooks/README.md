@@ -1,0 +1,27 @@
+# Handbooks
+
+Reference masterbooks placed in this repo as draft PRs. Each entry records the
+book, its fit against this repo's code (verified against the clone, not the
+book's claims), the corrections the audit lens found, and the decisions the
+book leaves for Glenn. Glenn is the sole merge authority.
+
+## Transit, GTFS / GTFS-RT & Offline Multimodal Routing Complete 10-Pack Masterbook
+
+- `transit_gtfs_multimodal_routing_complete_masterbook_8_pg2x.pdf` — Transit, GTFS / GTFS-RT & Offline Multimodal Routing Complete 10-Pack Masterbook, all 10 packs, 12 pp (Pack 10 first in file order, then Packs 1–9). Real metadata: Title "Transit, GTFS / GTFS-RT & Offline Multimodal Routing — Complete 10-Pack Masterbook", Author "Sovereign Engineering Masterbook Series", Producer pypdf, no date/version. Packs: 1 GTFS Core & Time Math; 2 Offline SQLite & Shapes; 3 GTFS Realtime Protobuf; 4 Static + RT ETA Fusion; 5 RAPTOR & CSA Routing; 6 Multimodal Street Engines; 7 Fares v2, Headways & A11y; 8 Live Maps & Stop Alerts; 9 Validation & Routing CI; 10 Gallery, Decoder & Index (4 blueprints, 22-row decoder verified, 4 agent prompts, Top 10 Golden Rules).
+
+Fit here: this is the first handbook set written for a repo Glenn already owns that does the thing — a live Metro Transit trip planner with a hand-built GTFS static parser, a hand-rolled GTFS-RT protobuf decoder, a custom binary timetable index (STIDX), and an OTP hybrid router. Most packs land as verify-don't-add on one half and a live gap on the other.
+
+Corrections (verified against the clone at master 55eb754):
+
+- C1 — `stop_sequence` is NOT decoded anywhere in the GTFS-RT path (sharpest finding). `RtStopTimeUpdate` carries only `stopId`, `arrival`, `departure`, `scheduleRelationship`; `parseStopTimeUpdate` skips wire field 1. `DepartureRealtime.resolve` joins by `stopId` only — on a loop route the first matching stop update may be the wrong occurrence. Fix shape: decode field 1, carry it through, join on it first.
+- C2 — No downstream delay propagation. `DepartureRealtime.resolve` applies only the matched stop's own delay; Pack 4's headline carried-delay fusion is absent. The strict half IS built and is good (trip + stop + service-date match, ±60 s frequency-run tolerance, SKIPPED/CANCELED explicit, every rejection returns null).
+- C3 — Freshness is 120 s per-update, not the book's 180 s per-feed, and there is no ETag on RT polls. `MAX_PREDICTION_AGE_SECONDS = 120L`; a frozen feed returning HTTP 200 keeps emitting `StaleSuccess` and the ViewModel keeps consuming it. The static side HAS conditional refresh (ETag + Last-Modified, 304 handling) — the RT half is the gap, not the discipline.
+- C4 — There is NO SQLite timetable at all — STIDX, a custom binary index, instead (STIDX004, lossless v3→v4 transcode in PR #23, merged as 55eb754). Pack 2's `WITHOUT ROWID` schema is a migration alternative, not a description of current code. The atomic-swap half of Pack 2 IS built, twice over (static snapshots + basemaps, SHA-256).
+- C5 — RAPTOR-lite is planned (MP-05), not built. Routing today is `StaticNetworkPlanner` (candidate search, 1–2 transfers) + remote OTP adapter. Pack 5 is the direct spec for MP-05.
+- C12 — PR #24 IS the book's Pack 8, already written (`feat/mbtiles-offline-basemap`, commit `7fb8b22`): `MbtilesTileServer`, `MbtilesValidator`, `OfflineBasemapStore` rework. Audit should probe: no tile-format-vs-declared-format check, no attribution/license check, no `integrity_check` pragma.
+- C13 — Traffic is future/docs-only (weather is live: NWS alerts, RainViewer radar). Correction to the standing brief: weather yes, traffic no.
+- Also verified: C6 stride decimation, not Douglas-Peucker, no Polyline6; C7 no GTFS-Fares v2 at all (`fareUrl` only; `wheelchairAccessible` plumbed, no `pathways.txt`/`levels.txt`; `frequencies.txt` IS parsed); C8 no `repeatOnLifecycle` — polling is ViewModel-owned, one-shot `.first()` per refresh, but `autoRefresh` defaults off so the battery concern is user-gated; C9 no `gtfs-validator` or synthetic `mini_gtfs.zip` in CI — CI fetches the live Metro Transit `gtfs.zip` every run (stronger coverage, flakier gate); C10 Pack 1 time math is built and test-pinned (`25:30:00` → 91800) but the noon-minus-12h anchor and the yesterday-service-day query are unverified; C11 missing stop times are carried as nulls, not interpolated, and no UTF-8/BOM handling was found in the parser's ZIP path.
+
+Decisions for Glenn: D1 STIDX vs Pack 2 SQLite (keep the binary index, or adopt `WITHOUT ROWID`?); D2 decode `stop_sequence` and join by it?; D3 downstream delay propagation vs strict per-stop matching?; D4 180 s feed-level TTL + ETag on RT polls, or keep the 120 s per-update window with no ETag? (same decision covers the `repeatOnLifecycle` half of Pack 8); D5 RAPTOR-lite (MP-05) as the Pack 5 build spec, or keep StaticNetworkPlanner + OTP hybrid?; D6 GTFS-Fares v2 integer-cent fares, or stay fare-URL-only?; D7 PR #24 MBTiles — merge now under the Pack 8 lens, or hold for the audit?; D8 add the synthetic `mini_gtfs.zip` + `gtfs-validator` half (Pack 9), or keep live-feed-only CI?; D9 Polyline6 + Douglas-Peucker vs current stride decimation?; D10 Traffic — MnDOT API research (docs say future): build, or keep weather-only?
+
+Working notes (tuned to this repo): `~/workspace/research_notes/transit-gtfs-multimodal-routing-master-handbook-notes.md` (159 lines) on Phoenix's side.
