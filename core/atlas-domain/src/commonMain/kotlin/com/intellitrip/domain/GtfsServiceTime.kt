@@ -1,5 +1,12 @@
 package com.intellitrip.domain
 
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
+
 /**
  * GTFS schedule time expressed as a nonnegative offset in seconds from the
  * start of the transit service day. GTFS permits hours above 24, so values
@@ -22,6 +29,19 @@ data class GtfsServiceTime(val secondsSinceServiceDayStart: Int) {
         return "$hours:${pad(minutes)}:${pad(seconds)}"
     }
 
+    /**
+     * Resolves this service time to an absolute instant on [date] in [zone].
+     *
+     * Pack 1 rule (audit M1, Plan A): the service-day clock is anchored at
+     * noon minus 12 hours, never at midnight plus an absolute duration. Noon
+     * always exists — DST transitions happen at 2:00/3:00 AM, never noon — so
+     * the conversion is unambiguous, and times after a DST transition land on
+     * the correct instant instead of one hour off. Times past 24:00:00 land
+     * on the following calendar day, as before.
+     */
+    fun instantOn(date: LocalDate, zone: TimeZone = TimeZone.of("America/Chicago")): Instant =
+        instantOn(secondsSinceServiceDayStart, date, zone)
+
     override fun toString(): String = format()
 
     fun plusSeconds(delta: Int): GtfsServiceTime = ofSeconds(secondsSinceServiceDayStart + delta)
@@ -30,6 +50,22 @@ data class GtfsServiceTime(val secondsSinceServiceDayStart: Int) {
         const val MAX_SECONDS: Int = 99 * 3600 + 59 * 60 + 59
 
         fun ofSeconds(seconds: Int): GtfsServiceTime = GtfsServiceTime(seconds)
+
+        /**
+         * Raw-seconds form of [GtfsServiceTime.instantOn], for sites that hold
+         * a computed offset rather than a [GtfsServiceTime]. Frequency
+         * expansion can produce values above [MAX_SECONDS], so this takes the
+         * raw value instead of going through [ofSeconds], which would throw
+         * for a value the old midnight-anchored code accepted. Callers guard
+         * negative values themselves, as before.
+         *
+         * This is the single implementation of the Pack 1 anchor: noon on the
+         * service date, minus 12 hours, plus the offset.
+         */
+        fun instantOn(seconds: Int, date: LocalDate, zone: TimeZone): Instant {
+            val noon = LocalDateTime(date, 12, 0).toInstant(zone)
+            return noon - 12.hours + seconds.seconds
+        }
 
         /**
          * Parses strict GTFS `H:MM:SS` / `HH:MM:SS` values. GTFS schedule times

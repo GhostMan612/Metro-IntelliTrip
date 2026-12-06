@@ -15,7 +15,6 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.abs
@@ -319,7 +318,7 @@ object DepartureBoard {
                 while (runStart <= frequency.endTime.secondsSinceServiceDayStart && count < MAX_FREQUENCY_RUNS) {
                     val seconds = serviceTime.secondsSinceServiceDayStart + runStart - first
                     if (seconds >= 0) {
-                        val instant = date.atStartOfDayIn(zone) + seconds.seconds
+                        val instant = GtfsServiceTime.instantOn(seconds, date, zone)
                         if (instant > latest) break
                         if (instant >= earliest) {
                             out += ScheduledDeparture(
@@ -344,7 +343,7 @@ object DepartureBoard {
 
     /** Constructs one occurrence on an explicit service date, preserving >24h times. */
     fun onServiceDate(serviceTime: GtfsServiceTime, serviceDate: LocalDate, zone: TimeZone): Instant =
-        serviceDate.atStartOfDayIn(zone) + serviceTime.secondsSinceServiceDayStart.toLong().seconds
+        serviceTime.instantOn(serviceDate, zone)
 
     /**
      * The rows a rider can actually board at [stopKey].
@@ -376,7 +375,6 @@ object DepartureBoard {
         now: Instant,
         zone: TimeZone = TimeZone.of("America/Chicago"),
     ): Instant {
-        val seconds = serviceTime.secondsSinceServiceDayStart
         val today = now.toLocalDateTime(zone).date
         // Service days can start on the previous date, so yesterday's service day is a
         // real candidate. Only future occurrences are considered, and the earliest of
@@ -388,10 +386,10 @@ object DepartureBoard {
         // actually board. Distance is the wrong tiebreak when one side is unusable.
         return (-1..1)
             .map { offset -> today.plus(offset, DateTimeUnit.DAY) }
-            .map { date -> date.atStartOfDayIn(zone) + seconds.toLong().seconds }
+            .map { date -> serviceTime.instantOn(date, zone) }
             .filter { it > now }
             .minByOrNull { (it - now).inWholeSeconds }
-            ?: today.atStartOfDayIn(zone) + seconds.toLong().seconds
+            ?: serviceTime.instantOn(today, zone)
     }
 
     /**
