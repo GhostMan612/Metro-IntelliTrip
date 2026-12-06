@@ -8,6 +8,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 
@@ -153,6 +155,14 @@ class StaticFeedRefresher(
             return RefreshOutcome.Rejected(feedId, e.message ?: "Validation failed")
         }
         val feed = parsed.copy(metadata = deriveMetadata(metadata, parsed))
+        // Swap-gate validity check (audit M21): an expired feed must never
+        // replace the active snapshot. Abort the stage and keep serving the
+        // old snapshot; the rejection reason names the expiry so the next
+        // refresh can retry once the publisher ships a current feed.
+        expiredRejection(feed)?.let { reason ->
+            store.abortRefresh(stage)
+            return RefreshOutcome.Rejected(feedId, reason)
+        }
         val snapshotDir = try {
             store.activateStaged(feedId, stage, feed.metadata)
         } catch (e: Exception) {
@@ -179,7 +189,25 @@ class StaticFeedRefresher(
             }
             feed.calendarDates.forEach { add(it.date) }
         }
-        return metadata.copy(validFrom = dates.minOrNull(), validTo = dates.maxOrNull())
+        // The publisher's own validity window (feed_info.txt) is authoritative
+        // when present; otherwise fall back to the calendar-derived window.
+        return metadata.copy(
+            validFrom = feed.feedInfoStartDate ?: dates.minOrNull(),
+            validTo = feed.feedInfoEndDate ?: dates.maxOrNull(),
+        )
+    }
+
+    /**
+     * Swap-gate expiry check (audit M21). Returns the rejection reason when
+     * the feed's validity window already ended, null when it is still valid
+     * (or has no recorded end). Day-granular in UTC so the decision does not
+     * depend on the host time zone; a feed is rejected only once its last
+     * valid day is fully past.
+     */
+    private fun expiredRejection(feed: StaticFeed): String? {
+        val validTo = feed.metadata.validTo ?: return null
+        val today = clock().toLocalDateTime(TimeZone.UTC).date
+        return if (validTo < today) "Feed expired on $validTo (today is $today)" else null
     }
 
     private suspend fun persistDurable(
@@ -362,6 +390,12 @@ class StaticFeedRefresher(
                     return RefreshOutcome.Rejected(feedId, e.message ?: "Validation failed")
                 }
                 val feed = parsed.copy(metadata = deriveMetadata(metadata, parsed))
+                // Swap-gate validity check (audit M21), same as [activate]:
+                // an expired feed must never replace the active snapshot.
+                expiredRejection(feed)?.let { reason ->
+                    store.abortRefresh(stage)
+                    return RefreshOutcome.Rejected(feedId, reason)
+                }
                 // Only now that parsing succeeded is the snapshot activated.
                 // Recording the new validators before this point would let a
                 // rejected payload suppress the retry that would have
