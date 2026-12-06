@@ -107,9 +107,10 @@ class MbtilesOfflineTest {
         val result = MbtilesValidator.validate(archive)
 
         assertTrue("expected integrity rejection, got $result", result is MbtilesValidator.Result.Invalid)
+        val invalid = result as MbtilesValidator.Result.Invalid
         assertTrue(
-            "unexpected reason: ${result.reason}",
-            (result as MbtilesValidator.Result.Invalid).reason.contains("integrity_check"),
+            "unexpected reason: ${invalid.reason}",
+            invalid.reason.contains("integrity_check"),
         )
     }
 
@@ -134,9 +135,10 @@ class MbtilesOfflineTest {
         )
 
         assertTrue("expected format rejection, got $result", result is MbtilesValidator.Result.Invalid)
+        val invalid = result as MbtilesValidator.Result.Invalid
         assertTrue(
-            "unexpected reason: ${result.reason}",
-            (result as MbtilesValidator.Result.Invalid).reason.contains("does not match the declared format"),
+            "unexpected reason: ${invalid.reason}",
+            invalid.reason.contains("does not match the declared format"),
         )
     }
 
@@ -166,9 +168,10 @@ class MbtilesOfflineTest {
         val result = MbtilesValidator.validate(archive)
 
         assertTrue("expected out-of-range rejection, got $result", result is MbtilesValidator.Result.Invalid)
+        val invalid = result as MbtilesValidator.Result.Invalid
         assertTrue(
-            "unexpected reason: ${result.reason}",
-            (result as MbtilesValidator.Result.Invalid).reason.contains("outside the declared"),
+            "unexpected reason: ${invalid.reason}",
+            invalid.reason.contains("outside the declared"),
         )
     }
 
@@ -177,9 +180,10 @@ class MbtilesOfflineTest {
         val result = MbtilesValidator.validate(createArchive(withTile = true, withName = false))
 
         assertTrue("expected name rejection, got $result", result is MbtilesValidator.Result.Invalid)
+        val invalid = result as MbtilesValidator.Result.Invalid
         assertTrue(
-            "unexpected reason: ${result.reason}",
-            (result as MbtilesValidator.Result.Invalid).reason.contains("'name'"),
+            "unexpected reason: ${invalid.reason}",
+            invalid.reason.contains("'name'"),
         )
     }
 
