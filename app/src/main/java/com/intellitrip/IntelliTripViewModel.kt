@@ -967,6 +967,7 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                             now = now,
                             frequencies = frequencies,
                             firstDepartureSeconds = firstSec,
+                            stopSequence = stopTime.stopSequence,
                         ).map { occurrence ->
                             val date = occurrence.serviceDate ?: return@map occurrence
                             val prediction = DepartureRealtime.resolve(
@@ -978,6 +979,7 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                                 now = now,
                                 fetchedAt = current.tripUpdatesFetchedAt,
                                 frequencyRunStartSeconds = occurrence.frequencyRunStartSeconds,
+                                stopSequence = occurrence.stopSequence,
                             )
                             occurrence.copy(
                                 reportedTime = prediction?.time,

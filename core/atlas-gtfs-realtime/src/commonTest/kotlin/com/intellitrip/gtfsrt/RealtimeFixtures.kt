@@ -61,6 +61,35 @@ internal object RealtimeFixtures {
         ),
     )
 
+    fun loopTripUpdatesFeed(): RtFeedMessage = RtFeedMessage(
+        headerTimestamp = 1_760_000_000,
+        entities = listOf(
+            RtFeedEntity(
+                id = "tu-loop",
+                tripUpdate = RtTripUpdate(
+                    trip = RtTripDescriptor(
+                        tripId = "T1",
+                        routeId = "R1",
+                        scheduleRelationship = 3,
+                    ),
+                    timestamp = 1_760_000_000,
+                    stopTimeUpdates = listOf(
+                        RtStopTimeUpdate(
+                            stopId = "S1",
+                            arrival = RtStopTimeEvent(delay = 60),
+                            stopSequence = 1,
+                        ),
+                        RtStopTimeUpdate(
+                            stopId = "S1",
+                            arrival = RtStopTimeEvent(delay = 1500),
+                            stopSequence = 9,
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    )
+
     fun alertsFeed(): RtFeedMessage = RtFeedMessage(
         headerTimestamp = 1_760_000_000,
         entities = listOf(

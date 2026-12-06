@@ -1076,12 +1076,25 @@ class StaticNetworkPlanner(
         val scheduledDeparture = board.departureTime?.instantOn(serviceDate, effectiveZone)
         val scheduledArrival = alight.arrivalTime?.instantOn(serviceDate, effectiveZone)
         val update = updates.firstOrNull { it.tripKey == trip.key }
-        val boardUpdate = update?.stopTimeUpdates?.firstOrNull { it.stopKey == board.stopKey }
+        // Join by stop_sequence first: a loop trip serves this stop twice
+        // and the first stopId match is the wrong occurrence's delay. The
+        // stopId match is only a fallback for feeds that omit the field
+        // entirely; when the feed sends sequences but none matches this
+        // board stop, the stop has no update rather than another
+        // occurrence's delay.
+        val boardUpdate = update?.stopTimeUpdates?.let { stopUpdates ->
+            stopUpdates.firstOrNull { it.stopSequence == board.stopSequence }
+                ?: if (stopUpdates.any { it.stopSequence != null }) null
+                else stopUpdates.firstOrNull { it.stopKey == board.stopKey }
+        }
         val delay = boardUpdate?.departureDelaySeconds ?: boardUpdate?.arrivalDelaySeconds
         val status = when {
             update == null -> RealtimeStatus.NO_DATA
             update.scheduleRelationship == ScheduleRelationship.CANCELED -> RealtimeStatus.CANCELED
-            update.scheduleRelationship == ScheduleRelationship.ADDED -> RealtimeStatus.SCHEDULED
+            // Only a scheduled trip earns a delay-derived status. Added,
+            // duplicated, replacement and unscheduled trips stay on the
+            // printed schedule rather than rendering as live.
+            update.scheduleRelationship != ScheduleRelationship.SCHEDULED -> RealtimeStatus.SCHEDULED
             delay == null -> RealtimeStatus.NO_DATA
             delay > 180 -> RealtimeStatus.DELAYED
             delay < -180 -> RealtimeStatus.EARLY

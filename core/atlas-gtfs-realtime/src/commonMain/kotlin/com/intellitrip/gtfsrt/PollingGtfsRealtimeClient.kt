@@ -117,7 +117,7 @@ class GtfsRealtimeMapper(
                     runCatching { GtfsServiceTime.parse(it) }.getOrNull()
                 },
                 timestamp = update.timestamp?.let { Instant.fromEpochSeconds(it) },
-                scheduleRelationship = ScheduleRelationship.SCHEDULED,
+                scheduleRelationship = tripRelationship(trip.scheduleRelationship),
                 stopTimeUpdates = update.stopTimeUpdates.map { stopUpdate ->
                     StopTimeUpdate(
                         stopKey = StopKey(feedId, stopUpdate.stopId),
@@ -126,6 +126,7 @@ class GtfsRealtimeMapper(
                         arrivalTime = stopUpdate.arrival?.time?.let(Instant::fromEpochSeconds),
                         departureTime = stopUpdate.departure?.time?.let(Instant::fromEpochSeconds),
                         scheduleRelationship = stopTimeRelationship(stopUpdate.scheduleRelationship),
+                        stopSequence = stopUpdate.stopSequence,
                     )
                 },
             )
@@ -161,6 +162,26 @@ class GtfsRealtimeMapper(
         SEVERITY_SEVERE -> AlertSeverity.SEVERE
         SEVERITY_WARNING -> AlertSeverity.WARNING
         else -> AlertSeverity.INFO
+    }
+
+    /**
+     * GTFS-Realtime TripDescriptor.ScheduleRelationship:
+     * SCHEDULED=0, ADDED=1, UNSCHEDULED=2, CANCELED=3, DUPLICATED=4,
+     * REPLACEMENT=5. Unknown wire values are treated as SCHEDULED: the
+     * trip stays on the board unless the provider positively says
+     * otherwise. Display treatment lives in the consumers, not here:
+     * only SCHEDULED trips earn a live prediction ([DepartureRealtime])
+     * or a delay-derived status ([StaticNetworkPlanner]); CANCELED is an
+     * explicit state; anything else stays on the printed schedule.
+     */
+    private fun tripRelationship(value: Int): ScheduleRelationship = when (value) {
+        0 -> ScheduleRelationship.SCHEDULED
+        1 -> ScheduleRelationship.ADDED
+        2 -> ScheduleRelationship.UNSCHEDULED
+        3 -> ScheduleRelationship.CANCELED
+        4 -> ScheduleRelationship.DUPLICATED
+        5 -> ScheduleRelationship.REPLACEMENT
+        else -> ScheduleRelationship.SCHEDULED
     }
 
     /**

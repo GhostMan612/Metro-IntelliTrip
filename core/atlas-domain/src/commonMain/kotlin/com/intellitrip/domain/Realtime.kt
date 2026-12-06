@@ -15,6 +15,13 @@ data class StopTimeUpdate(
     val departureTime: Instant? = null,
     /** Skipped/no-data stops must never be presented as a live prediction. */
     val scheduleRelationship: StopTimeRelationship = StopTimeRelationship.SCHEDULED,
+    /**
+     * GTFS-Realtime `stop_sequence` for this stop on this trip. Null when
+     * the feed omits it; consumers then join by [stopKey] alone. When
+     * present it is the only way to tell two visits to the same stop apart
+     * on a loop/circulator trip, so it always wins over the stop key.
+     */
+    val stopSequence: Int? = null,
 )
 
 data class TripUpdate(

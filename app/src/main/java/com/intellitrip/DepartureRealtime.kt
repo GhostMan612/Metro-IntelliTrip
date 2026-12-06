@@ -48,6 +48,13 @@ internal object DepartureRealtime {
         now: Instant,
         fetchedAt: Instant?,
         frequencyRunStartSeconds: Int? = null,
+        /**
+         * Static `stop_sequence` of the boarded occurrence. When known and
+         * the feed sends sequences, the update is joined by sequence first:
+         * a loop/circulator trip serves one `stopId` twice, and the first
+         * `stopId` match is the wrong occurrence's ETA.
+         */
+        stopSequence: Int? = null,
     ): Prediction? {
         for (update in updates) {
             if (update.tripKey.tripId != tripId) continue
@@ -68,9 +75,32 @@ internal object DepartureRealtime {
                 return Prediction(scheduled, reportedAt, DepartureStatus.CANCELED)
             }
 
-            val stopUpdate = update.stopTimeUpdates.firstOrNull {
-                it.stopKey.stopId == stopId
-            } ?: continue
+            // Only a scheduled trip earns a live prediction. An added,
+            // duplicated, replacement or unscheduled trip has no static row
+            // on this board, so an update matching a static trip_id here is
+            // a duplicate listing, not a second departure to show as live.
+            // Skip it rather than suppressing the trip: another update for
+            // the same trip may still be the scheduled one.
+            if (update.scheduleRelationship != ScheduleRelationship.SCHEDULED) continue
+
+            // Join by stop_sequence first when both sides carry one. A
+            // `stopId`-only match is the wrong occurrence on any trip that
+            // serves this stop twice, so it is only a fallback for feeds
+            // that omit the field entirely: when the feed sends sequences
+            // for this trip but none matches this occurrence, the occurrence
+            // has no update and stays on the printed schedule.
+            val bySequence = if (stopSequence != null) {
+                update.stopTimeUpdates.firstOrNull { it.stopSequence == stopSequence }
+            } else {
+                null
+            }
+            val stopUpdate = bySequence
+                ?: if (stopSequence != null && update.stopTimeUpdates.any { it.stopSequence != null }) {
+                    continue
+                } else {
+                    update.stopTimeUpdates.firstOrNull { it.stopKey.stopId == stopId }
+                }
+                ?: continue
 
             when (stopUpdate.scheduleRelationship) {
                 StopTimeRelationship.SKIPPED ->

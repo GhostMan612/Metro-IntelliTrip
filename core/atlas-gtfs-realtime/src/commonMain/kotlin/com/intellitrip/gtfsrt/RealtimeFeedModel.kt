@@ -45,6 +45,13 @@ data class RtTripDescriptor(
     val directionId: Int? = null,
     val startDate: String = "",
     val startTime: String = "",
+    /**
+     * Wire enum number for `TripDescriptor.schedule_relationship`:
+     * SCHEDULED=0, ADDED=1, UNSCHEDULED=2, CANCELED=3, DUPLICATED=4,
+     * REPLACEMENT=5. Absent on the wire decodes as SCHEDULED (0), the
+     * proto default; unknown numbers are mapped to SCHEDULED by the mapper.
+     */
+    val scheduleRelationship: Int = 0,
 )
 
 data class RtVehicleDescriptor(
@@ -65,6 +72,13 @@ data class RtStopTimeUpdate(
     val departure: RtStopTimeEvent? = null,
     /** Wire enum: SCHEDULED=0, SKIPPED=1, NO_DATA=2, UNSCHEDULED=3. */
     val scheduleRelationship: Int = 0,
+    /**
+     * Wire field 1 (`stop_sequence`). Null when the feed omits it; the
+     * consumers then fall back to joining by `stopId` alone. A trip that
+     * serves one stop twice (loop/circulator) is only distinguishable by
+     * this value, so a present value always wins over `stopId`.
+     */
+    val stopSequence: Int? = null,
 )
 
 data class RtStopTimeEvent(

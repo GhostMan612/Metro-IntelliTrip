@@ -225,6 +225,12 @@ object DepartureBoard {
         val serviceDate: LocalDate? = null,
         /** The stop this occurrence serves. */
         val stopId: String? = null,
+        /**
+         * Static `stop_sequence` of this occurrence, carried so the
+         * realtime join can tell two visits to the same stop apart on a
+         * loop/circulator trip. Null when the caller does not know it.
+         */
+        val stopSequence: Int? = null,
         /** Frequency run start, used to match a stop update to its run. */
         val frequencyRunStartSeconds: Int? = null,
     )
@@ -248,6 +254,8 @@ object DepartureBoard {
         frequencies: List<Frequency> = emptyList(),
         firstDepartureSeconds: Int? = null,
         horizon: Duration = 2.hours,
+        /** Static `stop_sequence` of the stop-time row being expanded. */
+        stopSequence: Int? = null,
     ): List<ScheduledDeparture> {
         val earliest = now - 60.seconds
         val latest = now + horizon
@@ -262,6 +270,7 @@ object DepartureBoard {
                         departure = instant,
                         serviceDate = date,
                         stopId = stopId,
+                        stopSequence = stopSequence,
                     )
                 }
             }
@@ -288,6 +297,7 @@ object DepartureBoard {
                                 departure = instant,
                                 serviceDate = date,
                                 stopId = stopId,
+                                stopSequence = stopSequence,
                                 frequencyRunStartSeconds = runStart,
                             )
                         }

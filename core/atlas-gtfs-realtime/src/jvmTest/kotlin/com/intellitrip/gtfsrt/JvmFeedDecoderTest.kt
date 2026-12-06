@@ -52,6 +52,25 @@ class JvmFeedDecoderTest {
     }
 
     @Test
+    fun decodesLoopStopSequencesAndCanceledTripFromRealProtobuf() {
+        val updates = mapper.tripUpdates(decoder.decode(RealtimeProtoFixtures.loopTripUpdatesFeed()))
+        assertEquals(1, updates.size)
+        val update = updates.first()
+        assertEquals(TripKey(feedId, "T1"), update.tripKey)
+        assertEquals(
+            com.intellitrip.domain.ScheduleRelationship.CANCELED,
+            update.scheduleRelationship,
+        )
+        assertEquals(2, update.stopTimeUpdates.size)
+        val first = update.stopTimeUpdates[0]
+        assertEquals(1, first.stopSequence)
+        assertEquals(60, first.arrivalDelaySeconds)
+        val second = update.stopTimeUpdates[1]
+        assertEquals(9, second.stopSequence)
+        assertEquals(1500, second.arrivalDelaySeconds)
+    }
+
+    @Test
     fun decodesAlertsFromRealProtobuf() {
         val alerts = mapper.alerts(decoder.decode(RealtimeProtoFixtures.alertsFeed()))
         assertEquals(1, alerts.size)

@@ -120,5 +120,49 @@ internal object RealtimeProtoFixtures {
             .build()
             .toByteArray()
 
+    fun loopTripUpdatesFeed(): ByteArray =
+        GtfsRealtime.FeedMessage.newBuilder()
+            .setHeader(
+                GtfsRealtime.FeedHeader.newBuilder()
+                    .setGtfsRealtimeVersion("2.0")
+                    .setTimestamp(1_760_000_000)
+            )
+            .addEntity(
+                GtfsRealtime.FeedEntity.newBuilder()
+                    .setId("tu-loop")
+                    .setTripUpdate(
+                        GtfsRealtime.TripUpdate.newBuilder()
+                            .setTrip(
+                                GtfsRealtime.TripDescriptor.newBuilder()
+                                    .setTripId("T1")
+                                    .setRouteId("R1")
+                                    .setScheduleRelationship(
+                                        GtfsRealtime.TripDescriptor.ScheduleRelationship.CANCELED
+                                    )
+                            )
+                            .setTimestamp(1_760_000_000)
+                            .addStopTimeUpdate(
+                                GtfsRealtime.TripUpdate.StopTimeUpdate.newBuilder()
+                                    .setStopId("S1")
+                                    .setStopSequence(1)
+                                    .setArrival(
+                                        GtfsRealtime.TripUpdate.StopTimeEvent.newBuilder()
+                                            .setDelay(60)
+                                    )
+                            )
+                            .addStopTimeUpdate(
+                                GtfsRealtime.TripUpdate.StopTimeUpdate.newBuilder()
+                                    .setStopId("S1")
+                                    .setStopSequence(9)
+                                    .setArrival(
+                                        GtfsRealtime.TripUpdate.StopTimeEvent.newBuilder()
+                                            .setDelay(1500)
+                                    )
+                            )
+                    )
+            )
+            .build()
+            .toByteArray()
+
     fun malformedPayload(): ByteArray = "this is definitely not a protobuf feed message".toByteArray()
 }

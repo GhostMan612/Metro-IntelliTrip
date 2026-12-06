@@ -218,19 +218,28 @@ object PortableFeedDecoder : FeedDecoder {
         )
     }
 
-    // TripDescriptor: trip_id = 1, start_time = 2, start_date = 3, route_id = 5, direction_id = 6
+    // TripDescriptor: trip_id = 1, start_time = 2, start_date = 3,
+    // schedule_relationship = 4, route_id = 5, direction_id = 6
     private fun parseTripDescriptor(reader: ProtoReader): RtTripDescriptor {
         var tripId = ""
         var routeId = ""
         var directionId: Int? = null
         var startDate = ""
         var startTime = ""
+        // Proto default SCHEDULED (0) when the field is absent.
+        var scheduleRelationship = 0
         while (reader.hasMore()) {
             val tag = reader.readTag()
             when (tag.field) {
                 1 -> if (tag.wire == WIRE_LENGTH) tripId = reader.readString() else reader.skip(tag.wire)
                 2 -> if (tag.wire == WIRE_LENGTH) startTime = reader.readString() else reader.skip(tag.wire)
                 3 -> if (tag.wire == WIRE_LENGTH) startDate = reader.readString() else reader.skip(tag.wire)
+                4 -> if (tag.wire == WIRE_VARINT) {
+                    scheduleRelationship = reader.readVarint().toInt()
+                } else {
+                    reader.skip(tag.wire)
+                }
+
                 5 -> if (tag.wire == WIRE_LENGTH) routeId = reader.readString() else reader.skip(tag.wire)
                 6 -> if (tag.wire == WIRE_VARINT) {
                     directionId = reader.readVarint().toInt()
@@ -247,6 +256,7 @@ object PortableFeedDecoder : FeedDecoder {
             directionId = directionId,
             startDate = startDate,
             startTime = startTime,
+            scheduleRelationship = scheduleRelationship,
         )
     }
 
@@ -307,15 +317,23 @@ object PortableFeedDecoder : FeedDecoder {
         )
     }
 
-    // StopTimeUpdate: arrival = 2, departure = 3, stop_id = 4, schedule_relationship = 5
+    // StopTimeUpdate: stop_sequence = 1, arrival = 2, departure = 3,
+    // stop_id = 4, schedule_relationship = 5
     private fun parseStopTimeUpdate(reader: ProtoReader): RtStopTimeUpdate {
         var stopId = ""
         var arrival: RtStopTimeEvent? = null
         var departure: RtStopTimeEvent? = null
         var scheduleRelationship = 0
+        var stopSequence: Int? = null
         while (reader.hasMore()) {
             val tag = reader.readTag()
             when (tag.field) {
+                1 -> if (tag.wire == WIRE_VARINT) {
+                    stopSequence = reader.readVarint().toInt()
+                } else {
+                    reader.skip(tag.wire)
+                }
+
                 2 -> if (tag.wire == WIRE_LENGTH) {
                     arrival = parseStopTimeEvent(reader.readSubMessage())
                 } else {
@@ -343,6 +361,7 @@ object PortableFeedDecoder : FeedDecoder {
             arrival = arrival,
             departure = departure,
             scheduleRelationship = scheduleRelationship,
+            stopSequence = stopSequence,
         )
     }
 
