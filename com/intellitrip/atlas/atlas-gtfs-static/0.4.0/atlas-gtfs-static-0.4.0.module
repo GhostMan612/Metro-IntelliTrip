@@ -1,0 +1,197 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-gtfs-static",
+    "version": "0.4.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "metadataApiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-metadata",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.0"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-contracts",
+          "version": {
+            "requires": "0.4.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-gtfs-static-metadata.jar",
+          "url": "atlas-gtfs-static-0.4.0.jar",
+          "size": 19324,
+          "sha512": "05091e5dae6df62d9895191313e00d21fcf23988544a9180d30a1e8dedd7780bd453d370ac7fe279e22086c5e08c5a0ac4f47764dd2c861470384abd2e55d4e9",
+          "sha256": "07bcd96dcc8d57677a0bf48f39c064d30b24a1e48daae13097ce3bf89b041896",
+          "sha1": "dcf1a06712da31558e84eedb0498d609476ec4f0",
+          "md5": "5dd8f5b7dd02d1d2144d93c7c96980e7"
+        }
+      ]
+    },
+    {
+      "name": "metadataSourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "files": [
+        {
+          "name": "atlas-gtfs-static-kotlin-sources.jar",
+          "url": "atlas-gtfs-static-0.4.0-sources.jar",
+          "size": 46355,
+          "sha512": "6babaf0a1fc92eef29774f00e3bc7e2e14cf67850daa53f5f14fcb6fb2c49ed979071d4460ef465593186b47c7a07268b89692ae2e696a90ed4da9663a54233d",
+          "sha256": "9c9fe4f59e68020bfd851e9763410965d6acdfc631e4d0752a23ee7959ac0d92",
+          "sha1": "686eb00d2af565b613eda726877568255156d3f8",
+          "md5": "0c47d2d879652dab874e32208bb454cb"
+        }
+      ]
+    },
+    {
+      "name": "jvmApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-gtfs-static-jvm/0.4.0/atlas-gtfs-static-jvm-0.4.0.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-gtfs-static-jvm",
+        "version": "0.4.0"
+      }
+    },
+    {
+      "name": "jvmRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-gtfs-static-jvm/0.4.0/atlas-gtfs-static-jvm-0.4.0.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-gtfs-static-jvm",
+        "version": "0.4.0"
+      }
+    },
+    {
+      "name": "jvmSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-gtfs-static-jvm/0.4.0/atlas-gtfs-static-jvm-0.4.0.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-gtfs-static-jvm",
+        "version": "0.4.0"
+      }
+    },
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-gtfs-static-wasm-js/0.4.0/atlas-gtfs-static-wasm-js-0.4.0.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-gtfs-static-wasm-js",
+        "version": "0.4.0"
+      }
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-gtfs-static-wasm-js/0.4.0/atlas-gtfs-static-wasm-js-0.4.0.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-gtfs-static-wasm-js",
+        "version": "0.4.0"
+      }
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-gtfs-static-wasm-js/0.4.0/atlas-gtfs-static-wasm-js-0.4.0.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-gtfs-static-wasm-js",
+        "version": "0.4.0"
+      }
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../atlas-offline/0.4.0/atlas-offline-0.4.0.module",
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-offline",
+    "version": "0.4.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-offline-wasm-js.klib",
+          "url": "atlas-offline-wasm-js-0.4.0.klib",
+          "size": 103438,
+          "sha512": "045fbf105d40c595f49d964ce4db7d580725e401c63fc2ec562e08d779f7a0b51a082a0930c0e3cc143f194206ffde494d4726a254f4754edec395765dadc66b",
+          "sha256": "020924d3a14daf1434cefba67bac561c0d45a21bd549d0a98fe4909b772115ef",
+          "sha1": "8392d9c166c593352add2f80c64577737f1e7338",
+          "md5": "561d55818bd49690aa24b7c428060504"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-offline-wasm-js.klib",
+          "url": "atlas-offline-wasm-js-0.4.0.klib",
+          "size": 103438,
+          "sha512": "045fbf105d40c595f49d964ce4db7d580725e401c63fc2ec562e08d779f7a0b51a082a0930c0e3cc143f194206ffde494d4726a254f4754edec395765dadc66b",
+          "sha256": "020924d3a14daf1434cefba67bac561c0d45a21bd549d0a98fe4909b772115ef",
+          "sha1": "8392d9c166c593352add2f80c64577737f1e7338",
+          "md5": "561d55818bd49690aa24b7c428060504"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "files": [
+        {
+          "name": "atlas-offline-wasm-js-sources.jar",
+          "url": "atlas-offline-wasm-js-0.4.0-sources.jar",
+          "size": 22694,
+          "sha512": "0909844e79d77949db58f2b37454136d0e069b464ef60b36f14534782e05c32856e0df2a6a5f59b2a926aa524b63d6de7bf4e39fb176a033a53773dcd77c95a1",
+          "sha256": "e7203240b4a6ef3ad70dcb73d65e262ceade1865ab15078b924d0245db06e4cb",
+          "sha1": "def973add12d40996082960afb270eba625f7a22",
+          "md5": "75f467e3ee107414d5577be6f81f5183"
+        }
+      ]
+    }
+  ]
+}
