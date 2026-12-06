@@ -39,6 +39,25 @@ class ArrivalGateTest {
     }
 
     @Test
+    fun replanningRearmsTheCue() {
+        // planJourney() clears the latch (already-cued id back to null), so
+        // the next fix at the destination must cue again for the same
+        // journey. Same null-latch shape as the first cue, named for the
+        // re-plan acceptance case.
+        assertTrue(ArrivalGate.shouldCue(fix(), destination, "journey-1", null, now))
+    }
+
+    @Test
+    fun returningToAnEarlierJourneyRearmsIt() {
+        // The latch holds one journey id: selecting journey-2 re-arms, and
+        // selecting journey-1 again re-arms it too, because selectJourney
+        // clears the latch on every change of selection.
+        assertTrue(
+            ArrivalGate.shouldCue(fix(), destination, "journey-1", "journey-2", now),
+        )
+    }
+
+    @Test
     fun staleFixIsNotProofOfArrival() {
         val stale = fix(at = now - 2.minutes)
         assertFalse(ArrivalGate.shouldCue(stale, destination, "journey-1", null, now))
