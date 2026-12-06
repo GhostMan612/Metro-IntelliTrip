@@ -93,9 +93,10 @@ class MbtilesOfflineTest {
     @Test
     fun rejectsArchiveFailingIntegrityCheck() {
         val archive = createArchive(withTile = true)
-        // Corrupt the tiles table's b-tree root without touching the header
-        // or sqlite_master, so the schema checks still pass and only the
-        // integrity check can catch it.
+        // Corrupt the tiles table's b-tree root by rewriting its sqlite_master
+        // entry. The schema check (PRAGMA table_info) throws "malformed
+        // database schema" on this before PRAGMA integrity_check runs, so the
+        // validator rejects the archive at the schema stage with that reason.
         SQLiteDatabase.openOrCreateDatabase(archive, null).use { database ->
             database.execSQL("PRAGMA writable_schema = ON")
             database.execSQL(
