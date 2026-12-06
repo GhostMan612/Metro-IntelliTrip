@@ -17,29 +17,54 @@ import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit
 
 internal class MbtilesTileServer : AutoCloseable {
-    private data class Archive(val path: String, val metadata: MbtilesMetadata)
+    /**
+     * One archive bound to one loopback token.
+     *
+     * [database] is a single pooled SQLite connection per archive, opened
+     * lazily on the first tile request, instead of a fresh open per request.
+     * SQLiteDatabase serializes concurrent use internally, so sharing one
+     * read-only connection across the worker threads is safe; it is closed
+     * when the package is forgotten or the server is closed. It is a body
+     * property, not a constructor one, so replacing [metadata] on re-bind
+     * never drops the connection.
+     */
+    private class Archive(val path: String, var metadata: MbtilesMetadata) {
+        var database: SQLiteDatabase? = null
+    }
 
     private val lock = Any()
     private val archives = mutableMapOf<String, Archive>()
     private val tokensByPackage = mutableMapOf<String, String>()
-    private val workers = ThreadPoolExecutor(
-        4,
-        4,
-        0L,
-        TimeUnit.MILLISECONDS,
-        ArrayBlockingQueue(64),
-        ThreadFactory { runnable -> Thread(runnable, "mbtiles-http").apply { isDaemon = true } },
-    )
+    private var workers: ThreadPoolExecutor? = null
     private var server: ServerSocket? = null
     private var acceptThread: Thread? = null
+
+    /** Lazily (re)creates the worker pool; [close] shuts it down. */
+    private fun workerPool(): ThreadPoolExecutor = synchronized(lock) {
+        workers?.takeIf { !it.isShutdown } ?: ThreadPoolExecutor(
+            4,
+            4,
+            0L,
+            TimeUnit.MILLISECONDS,
+            ArrayBlockingQueue(64),
+            ThreadFactory { runnable -> Thread(runnable, "mbtiles-http").apply { isDaemon = true } },
+        ).also { workers = it }
+    }
 
     fun tileJsonUrl(pkg: BasemapPackage): String? {
         if (pkg.archiveFormat != BasemapArchiveFormat.MBTILES) return null
         val metadata = when (val result = MbtilesValidator.validate(java.io.File(pkg.tilePath))) {
-            is MbtilesValidator.Result.Invalid -> return null
+            is MbtilesValidator.Result.Invalid -> {
+                // A package that no longer validates must not keep serving
+                // under its old token: evict it so a tampered archive fails
+                // closed instead of serving its pre-tamper tiles.
+                forgetPackage(pkg.id)
+                return null
+            }
             is MbtilesValidator.Result.Valid -> result.metadata
         }
-        return synchronized(lock) {
+        var stale: Archive? = null
+        val url = synchronized(lock) {
             val socket = try {
                 server ?: ServerSocket(0, 32, InetAddress.getByName(LOOPBACK)).also {
                     it.reuseAddress = false
@@ -52,16 +77,44 @@ internal class MbtilesTileServer : AutoCloseable {
             } catch (_: Exception) {
                 return@synchronized null
             }
-            val token = tokensByPackage.getOrPut(pkg.id) { UUID.randomUUID().toString().replace("-", "") }
+            val existingToken = tokensByPackage[pkg.id]
+            val existingArchive = existingToken?.let { archives[it] }
+            if (existingToken != null && existingArchive?.path == pkg.tilePath) {
+                // Same archive re-bound (e.g. the app re-selects the package
+                // after a restart): keep the token so an already-bound style
+                // keeps working, and keep the pooled connection.
+                existingArchive.metadata = metadata
+                return@synchronized "http://$LOOPBACK:${socket.localPort}/$existingToken/tilejson.json"
+            }
+            // Same id, different archive (a reinstall): the old token must
+            // not keep serving the previous generation. Rotate it.
+            if (existingToken != null) {
+                tokensByPackage.remove(pkg.id)
+                stale = archives.remove(existingToken)
+            }
+            val token = UUID.randomUUID().toString().replace("-", "")
+            tokensByPackage[pkg.id] = token
             archives[token] = Archive(pkg.tilePath, metadata)
             "http://$LOOPBACK:${socket.localPort}/$token/tilejson.json"
         }
+        // Closing a pooled connection can wait on an in-flight query, so it
+        // happens outside the lock.
+        closeArchive(stale)
+        return url
     }
 
     fun forgetPackage(id: String) {
-        synchronized(lock) {
-            tokensByPackage.remove(id)?.let(archives::remove)
+        val stale = synchronized(lock) {
+            tokensByPackage.remove(id)?.let { archives.remove(it) }
         }
+        closeArchive(stale)
+    }
+
+    /** Closes a pooled connection outside the lock; a null archive is a no-op. */
+    private fun closeArchive(archive: Archive?) {
+        val database = archive?.database ?: return
+        archive.database = null
+        runCatching { database.close() }
     }
 
     private fun accept(socket: ServerSocket) {
@@ -69,7 +122,7 @@ internal class MbtilesTileServer : AutoCloseable {
             try {
                 val client = socket.accept()
                 try {
-                    workers.execute { client.use(::handle) }
+                    workerPool().execute { client.use(::handle) }
                 } catch (_: java.util.concurrent.RejectedExecutionException) {
                     client.close()
                 }
@@ -127,17 +180,29 @@ internal class MbtilesTileServer : AutoCloseable {
             return BAD_REQUEST
         }
         val tmsRow = tileCount - 1L - y
-        val tile = SQLiteDatabase.openDatabase(
-            archive.path,
-            null,
-            SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
-        ).use { database ->
-            database.rawQuery(
-                "SELECT tile_data FROM tiles WHERE zoom_level = ? AND tile_column = ? AND tile_row = ? LIMIT 1",
-                arrayOf(z.toString(), x.toString(), tmsRow.toString()),
-            ).use { cursor ->
-                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getBlob(0) else null
+        val database = synchronized(lock) {
+            // The archive may have been forgotten (and its connection closed)
+            // while this request was in flight; never reopen a connection
+            // for an archive that is no longer registered.
+            if (archives[parts[0]] !== archive) return NOT_FOUND
+            val cached = archive.database
+            if (cached != null && cached.isOpen) {
+                cached
+            } else {
+                runCatching {
+                    SQLiteDatabase.openDatabase(
+                        archive.path,
+                        null,
+                        SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+                    )
+                }.getOrNull()?.also { archive.database = it } ?: return NOT_FOUND
             }
+        }
+        val tile = database.rawQuery(
+            "SELECT tile_data FROM tiles WHERE zoom_level = ? AND tile_column = ? AND tile_row = ? LIMIT 1",
+            arrayOf(z.toString(), x.toString(), tmsRow.toString()),
+        ).use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getBlob(0) else null
         } ?: return NOT_FOUND
         val gzip = tile.isGzip()
         return Response(200, "OK", contentType(archive.metadata.tileFormat), tile, gzip)
@@ -186,14 +251,29 @@ internal class MbtilesTileServer : AutoCloseable {
         else -> "application/octet-stream"
     }
 
+    /**
+     * Terminal for every token bound so far: closes the socket, the worker
+     * pool and every pooled archive connection. Bound styles stop working
+     * after this and must be re-bound through [tileJsonUrl]; the host only
+     * calls it when the activity is really finishing, never on rotation
+     * (the ViewModel outlives configuration changes and keeps this host).
+     * The worker pool is recreated lazily, so a stray bind after close still
+     * fails closed rather than throwing from a dead executor.
+     */
     override fun close() {
+        val databases: List<SQLiteDatabase>
         synchronized(lock) {
+            databases = archives.values.mapNotNull { it.database }
             archives.clear()
             tokensByPackage.clear()
-            server?.close()
+            runCatching { server?.close() }
             server = null
         }
-        workers.shutdownNow()
+        databases.forEach { runCatching { it.close() } }
+        synchronized(lock) {
+            workers?.shutdownNow()
+            workers = null
+        }
     }
 
     private data class Response(

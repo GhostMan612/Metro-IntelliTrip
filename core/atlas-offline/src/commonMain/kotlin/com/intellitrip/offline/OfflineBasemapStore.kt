@@ -51,7 +51,11 @@ sealed class InstallResult {
  *
  * PMTiles v3 is read directly by MapLibre Native. MBTiles is served through a
  * loopback TileJSON endpoint supplied by the Android host; the common store only
- * accepts MBTiles after the host has validated its SQLite schema and metadata.
+ * accepts MBTiles after the host has validated its SQLite schema and metadata,
+ * and only binds an installed MBTiles package after the host re-validates the
+ * archive on disk (see [mbtilesValidator]). The store itself cannot open
+ * SQLite — it is platform-neutral — so without a host-supplied validator the
+ * bind-time check stays the pre-existing magic-bytes check.
  *
  * Free and key-free by design: packages are produced from OpenStreetMap data,
  * whose license permits this. No tile vendor account is needed, which is the
@@ -65,6 +69,15 @@ class OfflineBasemapStore(
     private val fileStore: OfflineFileStore = OfflineFileStore(rootDir),
     /** Smallest package accepted; anything under this is a stub or a failed download. */
     private val minimumBytes: Long = MINIMUM_PACKAGE_BYTES,
+    /** Largest package accepted; mirrors the SAF staging ceiling in BasemapImport. */
+    private val maximumBytes: Long = MAX_ARCHIVE_BYTES,
+    /**
+     * Host-supplied full revalidation of an installed MBTiles archive, by
+     * store path. Runs at bind time in [styleFor]; a false return means the
+     * package is not bound. Null (non-Android hosts) keeps the magic-bytes
+     * check only, which cannot catch post-install corruption.
+     */
+    private val mbtilesValidator: ((String) -> Boolean)? = null,
 ) {
 
     private fun manifestPath(): String = fileStore.resolvePath(rootDir, MANIFEST)
@@ -133,6 +146,12 @@ class OfflineBasemapStore(
         if (actualSize < minimumBytes) {
             return InstallResult.Rejected(
                 "package is $actualSize bytes, below the $minimumBytes-byte minimum",
+            )
+        }
+        if (actualSize > maximumBytes) {
+            return InstallResult.Rejected(
+                "package is $actualSize bytes, larger than the " +
+                    "${maximumBytes / (1024 * 1024)} MiB maximum",
             )
         }
 
@@ -266,6 +285,13 @@ class OfflineBasemapStore(
      * no addressable local files. Null means the package cannot be rendered;
      * MBTiles requires the host's local TileJSON URL; PMTiles is bound to the
      * installed archive URI.
+     *
+     * For MBTiles, binding re-validates the installed archive in full through
+     * [mbtilesValidator] when the host supplied one: the manifest only proves
+     * the package was valid at install time, and a file corrupted afterwards
+     * must report unavailable at startup, not bind and 404 tile-by-tile.
+     * Without a host validator the check is the SQLite magic bytes plus the
+     * minimum size, which cannot catch that corruption.
      */
     fun styleFor(pkg: BasemapPackage, mbtilesTileJsonUrl: String? = null): String? {
         val stylePath = stylePathFor(pkg.tilePath) ?: return null
@@ -286,6 +312,7 @@ class OfflineBasemapStore(
                     fileStore.readRange(pkg.tilePath, 0L, PmtilesFormat.HEADER_BYTES)
                 }.getOrNull() ?: return null
                 if (PmtilesFormat.kind(prefix) != ArchiveKind.MBTILES) return null
+                if (mbtilesValidator != null && !mbtilesValidator(pkg.tilePath)) return null
                 mbtilesTileJsonUrl?.takeIf { LOCAL_TILEJSON.matches(it) } ?: return null
             }
         }
@@ -469,6 +496,8 @@ class OfflineBasemapStore(
         const val MBTILES_EXTENSION = ".mbtiles"
         val SUPPORTED_MBTILES_TILE_FORMATS = setOf("pbf", "png", "jpg", "jpeg", "webp")
         const val MINIMUM_PACKAGE_BYTES = 1024L
+        /** Mirrors the 2 GiB SAF staging ceiling in BasemapImport, at the store level. */
+        const val MAX_ARCHIVE_BYTES = 2L * 1024 * 1024 * 1024
         const val MAX_ID_LENGTH = 256
         const val MAX_DISPLAY_NAME = 120
         val LOCAL_TILEJSON = Regex("^http://127\\.0\\.0\\.1:[0-9]{1,5}/[A-Za-z0-9]{32}/tilejson\\.json$")

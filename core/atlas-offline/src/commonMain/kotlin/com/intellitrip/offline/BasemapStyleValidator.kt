@@ -5,10 +5,14 @@ package com.intellitrip.offline
  *
  * A tile archive without a style renders nothing, so the two are imported
  * together. The style is untrusted input: it must be a JSON object (not a style
- * URL), it must declare style version 8, and it must reference the selected
- * archive format. Requiring an archive reference ties the style to the archive the rider
- * also selected; a style that only points at remote raster tiles would install,
- * then keep drawing the online basemap while claiming to be offline.
+ * URL), it must declare style version 8, it must reference the selected
+ * archive format, and it must not reference remote HTTP(S) resources at all —
+ * for either archive format. Requiring an archive reference ties the style to
+ * the archive the rider also selected; a style that only points at remote
+ * raster tiles would install, then keep drawing the online basemap while
+ * claiming to be offline. The remote-resource ban closes the same hole for
+ * glyphs, sprites and tile URLs: an offline style that pulls any of those
+ * from the network is not offline.
  *
  * The stored style keeps its `pmtiles://` or `mbtiles://` marker. At render
  * time PMTiles is bound to its file URI and MBTiles to the app's loopback
@@ -65,8 +69,8 @@ internal object BasemapStyleValidator {
                 "style must reference the offline archive with a $marker source URL",
             )
         }
-        if (format == BasemapArchiveFormat.MBTILES && REMOTE_RESOURCE.containsMatchIn(normalized)) {
-            return Result.Invalid("MBTiles styles must not contain remote HTTP(S) resources")
+        if (REMOTE_RESOURCE.containsMatchIn(normalized)) {
+            return Result.Invalid("styles must not contain remote HTTP(S) resources")
         }
         return Result.Valid
     }
