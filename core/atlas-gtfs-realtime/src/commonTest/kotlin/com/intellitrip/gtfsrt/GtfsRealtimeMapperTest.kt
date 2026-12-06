@@ -4,6 +4,7 @@ import com.intellitrip.domain.FeedId
 import com.intellitrip.domain.RouteKey
 import com.intellitrip.domain.TripKey
 import com.intellitrip.domain.VehicleKey
+import kotlinx.datetime.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -90,5 +91,56 @@ class GtfsRealtimeMapperTest {
         val mine = mapper.vehicles(RealtimeFixtures.vehiclePositionsFeed())
         val theirs = other.vehicles(RealtimeFixtures.vehiclePositionsFeed())
         assertTrue(mine.first().key != theirs.first().key)
+    }
+
+    /** Trip-updates feed with every update timestamp stripped (the ~47% live case). */
+    private fun timestampLessFeed(headerTimestamp: Long = RealtimeFixtures.FIXTURE_EPOCH_SECONDS) =
+        RealtimeFixtures.tripUpdatesFeed().copy(
+            headerTimestamp = headerTimestamp,
+            entities = RealtimeFixtures.tripUpdatesFeed().entities.map { entity ->
+                RtFeedEntity(entity.id, tripUpdate = entity.tripUpdate?.copy(timestamp = null))
+            },
+        )
+
+    @Test
+    fun timestampLessTripUpdateInheritsFeedHeaderTimestamp() {
+        // M8: only ~53% of live TripUpdates carry a timestamp. The rest
+        // take their age from the feed header — never from the local
+        // fetch instant, which would re-stamp frozen data as fresh.
+        val update = mapper.tripUpdates(timestampLessFeed()).single()
+        assertEquals(
+            Instant.fromEpochSeconds(RealtimeFixtures.FIXTURE_EPOCH_SECONDS),
+            update.timestamp,
+        )
+    }
+
+    @Test
+    fun timestampLessTripUpdateWithNoHeaderStaysNull() {
+        // Neither the update nor the feed carries a timestamp: the age
+        // is unknowable, and DepartureRealtime must reject the update
+        // rather than guess.
+        val update = mapper.tripUpdates(timestampLessFeed(headerTimestamp = 0)).single()
+        assertNull(update.timestamp)
+    }
+
+    @Test
+    fun tripUpdateKeepsItsOwnTimestamp() {
+        // An update that carries its own timestamp keeps it even when
+        // the header says something else; the header is only a fallback.
+        val feed = RealtimeFixtures.tripUpdatesFeed().copy(
+            entities = RealtimeFixtures.tripUpdatesFeed().entities.map { entity ->
+                RtFeedEntity(
+                    entity.id,
+                    tripUpdate = entity.tripUpdate?.copy(
+                        timestamp = RealtimeFixtures.FIXTURE_EPOCH_SECONDS - 30,
+                    ),
+                )
+            },
+        )
+        val update = mapper.tripUpdates(feed).single()
+        assertEquals(
+            Instant.fromEpochSeconds(RealtimeFixtures.FIXTURE_EPOCH_SECONDS - 30),
+            update.timestamp,
+        )
     }
 }

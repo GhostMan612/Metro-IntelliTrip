@@ -22,6 +22,25 @@
 - Every realtime payload carries timestamp/age.
 - UI marks stale data visibly.
 - Do not silently reuse expired realtime positions as current.
+- GTFS-Realtime feeds carry a feed-level TTL of 120 s
+  (`PollingGtfsRealtimeClient.FEED_TTL_SECONDS`, audit M8): a feed whose
+  `FeedMessage.header.timestamp` is older than that — or missing entirely —
+  is emitted as `StaleSuccess`, never as fresh `Success`, however fresh the
+  HTTP 200 that carried it is. The 120 s matches the per-update prediction
+  window (`DepartureRealtime.MAX_PREDICTION_AGE_SECONDS`) and the board's
+  live-vehicle window; the render pipeline dims stale vehicles at 90 s, a
+  render-layer calibration deliberately not unified here.
+- A TripUpdate without its own timestamp takes its age from the feed header,
+  never from the local fetch instant (only ~53% of live TripUpdates carry a
+  timestamp); when neither carries a timestamp the update is rejected as
+  stale. A stale feed therefore stops yielding LIVE predictions after the
+  TTL elapses and the board falls back to Schedule.
+- ETag / `If-None-Match` is still not sent on realtime polls (audit T2-m9):
+  the fetcher returns bare bytes, so a 304 is unrepresentable without an
+  interface change. That is bandwidth-only and is left for a follow-up.
+- The board's visible stale treatment of `StaleSuccess` is Plan O's work:
+  the ViewModel still consumes `StaleSuccess` like `Success`, so until then
+  the TTL's user-visible effect is expiry to Schedule, not a stale badge.
 
 ## Static GTFS refresh
 - Run a lightweight conditional check daily using `If-Modified-Since` / `If-None-Match` validators.

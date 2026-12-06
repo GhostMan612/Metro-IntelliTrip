@@ -116,7 +116,17 @@ class GtfsRealtimeMapper(
                 startTime = trip.startTime.takeIf { it.isNotBlank() }?.let {
                     runCatching { GtfsServiceTime.parse(it) }.getOrNull()
                 },
-                timestamp = update.timestamp?.let { Instant.fromEpochSeconds(it) },
+                // M8: a TripUpdate without its own timestamp inherits the
+                // feed header timestamp, exactly like vehicles() below.
+                // The local fetch instant is NOT provider time: stamping
+                // it here would re-stamp frozen data as fresh (only ~53%
+                // of live TripUpdates carry a timestamp). When the header
+                // is absent too the timestamp stays null and
+                // DepartureRealtime rejects the update: unknown age is
+                // not fresh. A zero wire value counts as absent, as on
+                // the vehicle path.
+                timestamp = update.timestamp?.takeIf { it > 0 }?.let { Instant.fromEpochSeconds(it) }
+                    ?: feed.headerTimestamp.takeIf { it > 0 }?.let { Instant.fromEpochSeconds(it) },
                 scheduleRelationship = tripRelationship(trip.scheduleRelationship),
                 stopTimeUpdates = update.stopTimeUpdates.map { stopUpdate ->
                     StopTimeUpdate(
@@ -234,6 +244,27 @@ class PollingGtfsRealtimeClient(
         val alerts: String,
     )
 
+    companion object {
+        /**
+         * Feed-level TTL (audit M8 / Glenn D4): a GTFS-Realtime feed whose
+         * header timestamp is older than this is stale, however fresh the
+         * HTTP 200 that carried it is. [poll] then emits
+         * `ProviderResult.StaleSuccess` instead of `Success` — the first
+         * time any production provider emits it.
+         *
+         * 120 s deliberately matches the per-update prediction window
+         * (`DepartureRealtime.MAX_PREDICTION_AGE_SECONDS`) and the board's
+         * live-vehicle window (`IntelliTripViewModel.LIVE_VEHICLE_MAX_AGE_SECONDS`):
+         * a frozen feed's predictions expire exactly when they would have
+         * as timestamped updates. The book's 180 s is the D4 alternative
+         * Glenn has not settled; the render pipeline dims stale vehicles
+         * at 90 s (`TransitRenderPipeline.STALE_VEHICLE_THRESHOLD_SECONDS`),
+         * which is a render-layer calibration, not a prediction window,
+         * and is deliberately not unified here.
+         */
+        const val FEED_TTL_SECONDS: Long = 120L
+    }
+
     private val mapper = GtfsRealtimeMapper(feedId)
 
     fun vehiclePositions(): Flow<ProviderResult<List<Vehicle>>> =
@@ -264,15 +295,36 @@ class PollingGtfsRealtimeClient(
                         val feed = decoder.decode(bytes)
                         val sourceTimestamp = feed.headerTimestamp.takeIf { it > 0 }
                             ?.let { Instant.fromEpochSeconds(it) }
-                        ProviderResult.Success(
-                            data = transform(feed),
-                            freshness = FreshnessMetadata(
-                                sourceTimestamp = sourceTimestamp,
-                                fetchedAt = fetchedAt,
-                                age = fetchedAt - (sourceTimestamp ?: fetchedAt),
-                                providerId = providerId,
-                            ),
+                        val freshness = FreshnessMetadata(
+                            sourceTimestamp = sourceTimestamp,
+                            fetchedAt = fetchedAt,
+                            age = fetchedAt - (sourceTimestamp ?: fetchedAt),
+                            providerId = providerId,
                         )
+                        // M8: feed-level TTL. A frozen feed (fixed header
+                        // timestamp, HTTP 200) used to arrive as a plain
+                        // Success and render stale LIVE ETAs indefinitely.
+                        // Past the TTL it is StaleSuccess instead — the
+                        // data is still delivered (consumers keep the last
+                        // snapshot), but it is labelled stale. A feed with
+                        // no header timestamp at all has unknowable age and
+                        // is stale by the same rule the vehicle path uses
+                        // (missing timestamp -> DISTANT_PAST): unknown age
+                        // is not fresh. A header dated in the future
+                        // (provider clock ahead of the device) yields a
+                        // negative age and stays Success.
+                        val feedAge = sourceTimestamp?.let { fetchedAt - it }
+                        if (feedAge == null || feedAge.inWholeSeconds > FEED_TTL_SECONDS) {
+                            ProviderResult.StaleSuccess(
+                                data = transform(feed),
+                                freshness = freshness,
+                            )
+                        } else {
+                            ProviderResult.Success(
+                                data = transform(feed),
+                                freshness = freshness,
+                            )
+                        }
                     }
                 } catch (e: FetchFailure) {
                     ProviderResult.NetworkFailure(ProviderError("Network failure for $url", e.cause))
@@ -282,7 +334,12 @@ class PollingGtfsRealtimeClient(
                     ProviderResult.MalformedResponse(ProviderError("Malformed GTFS-Realtime payload for $url", e))
                 }
                 emit(result)
-                val failed = result !is ProviderResult.Success
+                // A stale feed is still a successful fetch: the server
+                // answered and the payload decoded. Only real failures
+                // (network / malformed) escalate the backoff — backing
+                // off on StaleSuccess would only slow recovery detection.
+                val failed = result !is ProviderResult.Success &&
+                    result !is ProviderResult.StaleSuccess
                 delay(if (failed) backoff else pollIntervalMillis)
                 if (failed) backoff = (backoff * 2).coerceAtMost(maxBackoffMillis)
             }

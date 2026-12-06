@@ -2,8 +2,16 @@ package com.intellitrip.gtfsrt
 
 internal object RealtimeFixtures {
 
+    /**
+     * Epoch seconds of the fixed clock the polling-client tests use
+     * (2026-10-05T00:00:00Z). Fixtures use it for every header and
+     * entity timestamp so they read as fresh against that clock; a
+     * feed built from them with an older header is a frozen feed.
+     */
+    const val FIXTURE_EPOCH_SECONDS = 1_791_158_400L
+
     fun vehiclePositionsFeed(): RtFeedMessage = RtFeedMessage(
-        headerTimestamp = 1_760_000_000,
+        headerTimestamp = FIXTURE_EPOCH_SECONDS,
         entities = listOf(
             RtFeedEntity(
                 id = "vp-1",
@@ -17,7 +25,7 @@ internal object RealtimeFixtures {
                         latitude = 44.892864,
                         longitude = -93.19815,
                     ),
-                    timestamp = 1_760_000_000,
+                    timestamp = FIXTURE_EPOCH_SECONDS,
                     vehicle = RtVehicleDescriptor(id = "bus-4242"),
                 ),
             ),
@@ -35,7 +43,7 @@ internal object RealtimeFixtures {
     )
 
     fun tripUpdatesFeed(): RtFeedMessage = RtFeedMessage(
-        headerTimestamp = 1_760_000_000,
+        headerTimestamp = FIXTURE_EPOCH_SECONDS,
         entities = listOf(
             RtFeedEntity(
                 id = "tu-1",
@@ -48,7 +56,7 @@ internal object RealtimeFixtures {
                         startTime = "25:10:00",
                     ),
                     vehicle = RtVehicleDescriptor(id = "bus-4242"),
-                    timestamp = 1_760_000_000,
+                    timestamp = FIXTURE_EPOCH_SECONDS,
                     stopTimeUpdates = listOf(
                         RtStopTimeUpdate(
                             stopId = "34",
@@ -62,7 +70,7 @@ internal object RealtimeFixtures {
     )
 
     fun loopTripUpdatesFeed(): RtFeedMessage = RtFeedMessage(
-        headerTimestamp = 1_760_000_000,
+        headerTimestamp = FIXTURE_EPOCH_SECONDS,
         entities = listOf(
             RtFeedEntity(
                 id = "tu-loop",
@@ -72,7 +80,7 @@ internal object RealtimeFixtures {
                         routeId = "R1",
                         scheduleRelationship = 3,
                     ),
-                    timestamp = 1_760_000_000,
+                    timestamp = FIXTURE_EPOCH_SECONDS,
                     stopTimeUpdates = listOf(
                         RtStopTimeUpdate(
                             stopId = "S1",
@@ -91,7 +99,7 @@ internal object RealtimeFixtures {
     )
 
     fun alertsFeed(): RtFeedMessage = RtFeedMessage(
-        headerTimestamp = 1_760_000_000,
+        headerTimestamp = FIXTURE_EPOCH_SECONDS,
         entities = listOf(
             RtFeedEntity(
                 id = "alert-1",

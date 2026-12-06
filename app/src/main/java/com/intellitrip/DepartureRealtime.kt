@@ -39,6 +39,22 @@ internal object DepartureRealtime {
         val status: DepartureStatus,
     )
 
+    /**
+     * Resolves a scheduled departure against GTFS-Realtime trip updates.
+     *
+     * @param feedHeaderTimestamp `FeedMessage.header.timestamp` for this
+     * poll, when the caller knows it. A TripUpdate without its own
+     * timestamp takes its age from the feed, never from [fetchedAt]:
+     * stamping the local fetch instant re-stamps frozen data as fresh
+     * (audit M8 — only ~53% of live TripUpdates carry a timestamp). When
+     * neither the update nor the feed carries a timestamp the update's
+     * age is unknowable and it is rejected, mirroring the vehicle path's
+     * `DISTANT_PAST` discipline.
+     * @param fetchedAt retained so the existing call site compiles
+     * unchanged; no longer consulted — the local fetch instant is not
+     * provider time. Plan O (which owns the call site) should pass the
+     * feed header timestamp and drop this parameter.
+     */
     fun resolve(
         updates: List<TripUpdate>,
         tripId: String,
@@ -47,6 +63,7 @@ internal object DepartureRealtime {
         scheduled: Instant,
         now: Instant,
         fetchedAt: Instant?,
+        feedHeaderTimestamp: Instant? = null,
         frequencyRunStartSeconds: Int? = null,
         /**
          * Static `stop_sequence` of the boarded occurrence. When known and
@@ -67,7 +84,12 @@ internal object DepartureRealtime {
                 if (abs(start - frequencyRunStartSeconds) > FREQUENCY_START_TOLERANCE_SECONDS) continue
             }
 
-            val reportedAt = update.timestamp ?: fetchedAt ?: continue
+            // M8: reportedAt must come from provider time — the update's
+            // own timestamp, else the feed header timestamp. The local
+            // fetch instant is never a substitute: a frozen feed re-fetched
+            // every 15 s would otherwise re-stamp every timestamp-less
+            // update as age ~0 forever.
+            val reportedAt = update.timestamp ?: feedHeaderTimestamp ?: continue
             val age = (now - reportedAt).inWholeSeconds
             if (age !in 0..MAX_PREDICTION_AGE_SECONDS) continue
 
