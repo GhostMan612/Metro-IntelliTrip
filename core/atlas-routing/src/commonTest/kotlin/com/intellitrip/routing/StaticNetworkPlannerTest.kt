@@ -1470,9 +1470,15 @@ class StaticNetworkPlannerTest {
                 .none { it.tripKey == RoutingFixtures.tripB1.key },
             "no journey may ride the null-arrival trip, got ${result.data.map { it.id }}",
         )
+        // Transit legs only: the access walk is legitimately zero-length
+        // when the request origin stands exactly at the boarding stop
+        // (this fixture's origin is S1's own coordinates), so a blanket
+        // "no zero-duration leg" check would fail on a real walk, not on
+        // a fabricated transit leg — the thing audit M5 is about.
         assertTrue(
-            result.data.flatMap { it.legs }.none { it.duration == Duration.ZERO },
-            "no zero-duration leg anywhere",
+            result.data.flatMap { it.legs }.filterIsInstance<Leg.Transit>()
+                .none { it.duration == Duration.ZERO },
+            "no zero-duration transit leg anywhere",
         )
         assertTrue(
             reasons.any { it.contains("T2") && it.contains("null stop time") },
