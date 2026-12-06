@@ -24,7 +24,10 @@ class OfflineBasemapStoreSecurityTest {
 
     private fun store(
         minimumBytes: Long = 1024L,
-        maximumBytes: Long = OfflineBasemapStore.MAX_ARCHIVE_BYTES,
+        // Mirrors the store's 2 GiB default ceiling (OfflineBasemapStore.MAX_ARCHIVE_BYTES),
+        // which lives in the store's private companion object; the literal keeps
+        // this test on the public API. Same value BasemapImport uses for its own ceiling.
+        maximumBytes: Long = 2L * 1024 * 1024 * 1024,
         mbtilesValidator: ((String) -> Boolean)? = null,
     ): OfflineBasemapStore =
         OfflineBasemapStore(
