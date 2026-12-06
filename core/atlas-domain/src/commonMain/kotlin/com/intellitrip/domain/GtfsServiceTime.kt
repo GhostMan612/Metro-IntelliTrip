@@ -63,7 +63,7 @@ data class GtfsServiceTime(val secondsSinceServiceDayStart: Int) {
          * service date, minus 12 hours, plus the offset.
          */
         fun instantOn(seconds: Int, date: LocalDate, zone: TimeZone): Instant {
-            val noon = LocalDateTime(date, 12, 0).toInstant(zone)
+            val noon = LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, 12, 0).toInstant(zone)
             return noon - 12.hours + seconds.seconds
         }
 
