@@ -53,6 +53,32 @@ class GtfsStaticParserTest {
     }
 
     @Test
+    fun wheelchairBoardingIsParsedFromStopsTxt() {
+        // Audit M12 / Plan L: GTFS wheelchair_boarding 1 = the stop
+        // can be boarded by a wheelchair user, 2 = it cannot, 0 = no
+        // information. The value must survive the parse so the
+        // step-free planner can refuse the 2s.
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["stops.txt"] = "stop_id,stop_name,stop_lat,stop_lon,wheelchair_boarding\n" +
+                "34,Chicago Ave,44.97,-93.26,1\n" +
+                "39,17th St,44.96,-93.27,2\n" +
+                "40,Third St,44.95,-93.28,0\n"
+        }
+        val feed = parse(files)
+        assertEquals(1, feed.stopsByKey[StopKey(feedId, "34")]?.wheelchairBoarding)
+        assertEquals(2, feed.stopsByKey[StopKey(feedId, "39")]?.wheelchairBoarding)
+        assertEquals(0, feed.stopsByKey[StopKey(feedId, "40")]?.wheelchairBoarding)
+    }
+
+    @Test
+    fun wheelchairBoardingAbsentIsUnknown() {
+        // The minimal feed carries no wheelchair_boarding column:
+        // unknown, not "accessible" and not "banned" — a missing
+        // column must not become either.
+        assertTrue(parse(GtfsFixtures.minimalFeed).stops.all { it.wheelchairBoarding == null })
+    }
+
+    @Test
     fun feedIdRemainsStableAcrossSnapshots() {
         val feed = parse(GtfsFixtures.minimalFeed)
         assertEquals(feedId, feed.routes.first().key.feedId)

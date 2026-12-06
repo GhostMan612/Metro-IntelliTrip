@@ -47,7 +47,10 @@ class GoldenFormatTest {
         assertEquals(expected.toList(), actual.toList(), "binary cache bytes changed")
         // Plan N: v3 adds one byte per trip (null bikes_allowed opt-int).
         // The minimal feed has exactly one trip, so 518 becomes 519.
-        assertEquals(519, actual.size)
+        // Plan L: v4 adds one byte per stop (null wheelchair_boarding
+        // opt-int). The minimal feed has exactly two stops, so 519
+        // becomes 521.
+        assertEquals(521, actual.size)
     }
 
     @Test

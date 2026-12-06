@@ -36,10 +36,13 @@ import kotlinx.datetime.TimeZone
  * deserializing hundreds of thousands of shape points altogether. Version 1
  * caches remain readable for backward compatibility. Version 3 adds
  * `Trip.bikesAllowed` (audit M14 / Plan N); version 2 caches remain
- * readable, with `bikesAllowed` read back as null (unknown).
+ * readable, with `bikesAllowed` read back as null (unknown). Version 4 adds
+ * `Stop.wheelchairBoarding` (audit M12 / Plan L); version 3 caches remain
+ * readable, with `wheelchairBoarding` read back as null (unknown).
  */
 object StaticFeedBinaryCache {
-    const val VERSION = 3
+    const val VERSION = 4
+    const val LEGACY_VERSION_3 = 3
     const val LEGACY_VERSION_2 = 2
     const val LEGACY_VERSION_1 = 1
     const val CACHE_FILE = "static-feed.cache"
@@ -81,14 +84,14 @@ object StaticFeedBinaryCache {
         return try {
             val input = ByteArrayCursor(bytes)
             val version = input.readInt()
-            if (version != VERSION && version != LEGACY_VERSION_2 && version != LEGACY_VERSION_1) {
+            if (version != VERSION && version != LEGACY_VERSION_3 && version != LEGACY_VERSION_2 && version != LEGACY_VERSION_1) {
                 throw IllegalArgumentException("cache version $version")
             }
             val feedId = FeedId(input.readUtf8String())
             val metadata = readMetadata(input, feedId)
             val agencies = List(input.readInt()) { readAgency(input, feedId) }
             val routes = List(input.readInt()) { readRoute(input, feedId) }
-            val stops = List(input.readInt()) { readStop(input, feedId) }
+            val stops = List(input.readInt()) { readStop(input, feedId, version) }
             val trips = List(input.readInt()) { readTrip(input, feedId, version) }
             val calendars = List(input.readInt()) { readCalendar(input, feedId) }
             val calendarDates = List(input.readInt()) { readCalendarDate(input, feedId) }
@@ -177,11 +180,15 @@ object StaticFeedBinaryCache {
         o.writeUtf8String(s.key.stopId); o.writeOptStr(s.code); o.writeUtf8String(s.name); o.writeOptStr(s.description)
         o.writeDouble(s.location.lat); o.writeDouble(s.location.lon); o.writeOptStr(s.url)
         o.writeOptInt(s.locationType); o.writeOptStr(s.parentStation?.stopId); o.writeOptStr(s.zoneId)
+        o.writeOptInt(s.wheelchairBoarding)
     }
-    private fun readStop(i: ByteArrayCursor, feedId: FeedId): Stop = Stop(
+    private fun readStop(i: ByteArrayCursor, feedId: FeedId, version: Int): Stop = Stop(
         key = StopKey(feedId, i.readUtf8String()), code = i.readOptStr(), name = i.readUtf8String(), description = i.readOptStr(),
         location = GeoPoint(i.readDouble(), i.readDouble()), url = i.readOptStr(), locationType = i.readOptInt(),
         parentStation = i.readOptStr()?.let { StopKey(feedId, it) }, zoneId = i.readOptStr(),
+        // v4 added wheelchair_boarding at the tail of the stop record;
+        // v1/v2/v3 caches carry no such byte, so they read back as unknown.
+        wheelchairBoarding = if (version >= VERSION) i.readOptInt() else null,
     )
 
     private fun writeTrip(o: GrowableBytes, t: Trip) {
@@ -197,7 +204,9 @@ object StaticFeedBinaryCache {
         wheelchairAccessible = i.readOptInt(),
         // v3 added bikes_allowed at the tail of the trip record; v1/v2
         // caches carry no such byte, so they read back as unknown.
-        bikesAllowed = if (version >= VERSION) i.readOptInt() else null,
+        // (Checked against LEGACY_VERSION_3, not VERSION: a v3 cache
+        // carries the field even though the current version is v4.)
+        bikesAllowed = if (version >= LEGACY_VERSION_3) i.readOptInt() else null,
     )
 
     private fun writeCalendar(o: GrowableBytes, c: Calendar) {

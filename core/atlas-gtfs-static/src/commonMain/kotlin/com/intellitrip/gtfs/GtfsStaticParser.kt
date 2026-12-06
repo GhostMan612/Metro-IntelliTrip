@@ -384,6 +384,10 @@ object GtfsStaticParser {
                 locationType = GtfsCsv.int(values, columns, "location_type"),
                 parentStation = GtfsCsv.value(values, columns, "parent_station")?.let { StopKey(feedId, it) },
                 zoneId = GtfsCsv.value(values, columns, "zone_id"),
+                // Audit M12 / Plan L: the stop-level boarding flag the
+                // rider actually needs. Absent column reads as unknown
+                // (null), never as accessible and never as a ban.
+                wheelchairBoarding = GtfsCsv.int(values, columns, "wheelchair_boarding"),
             )
         })
         return result

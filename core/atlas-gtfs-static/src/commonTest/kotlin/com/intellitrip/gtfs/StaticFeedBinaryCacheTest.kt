@@ -2,6 +2,7 @@ package com.intellitrip.gtfs
 
 import com.intellitrip.domain.FeedId
 import com.intellitrip.domain.FeedMetadata
+import com.intellitrip.domain.StopKey
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlin.test.Test
@@ -34,6 +35,8 @@ class StaticFeedBinaryCacheTest {
         // Audit M14 / Plan N: the binary cache is v3 because Trip gained
         // bikes_allowed; a parsed value must survive write -> read, or a
         // cold start would silently lose the bike-permission data.
+        // (Plan L bumped the cache to v4 for Stop.wheelchairBoarding;
+        // the version assertions below track the current version.)
         val feedId = FeedId("metro-transit-regional")
         val metadata = FeedMetadata(feedId, null, null, null, "1", "hash", Clock.System.now(), null, null, null)
         val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
@@ -47,11 +50,39 @@ class StaticFeedBinaryCacheTest {
         )
         assertEquals(2, feed.trips.single().bikesAllowed)
         val bytes = StaticFeedBinaryCache.write(feed)
-        assertEquals(3, StaticFeedBinaryCache.VERSION)
-        assertEquals(3, StaticFeedBinaryCache.versionOf(bytes))
+        assertEquals(4, StaticFeedBinaryCache.VERSION)
+        assertEquals(4, StaticFeedBinaryCache.versionOf(bytes))
         val read = StaticFeedBinaryCache.read(bytes)
         assertNotNull(read)
         assertEquals(feed.trips, read.trips)
+    }
+
+    @Test
+    fun wheelchairBoardingSurvivesBinaryCacheRoundTrip() {
+        // Audit M12 / Plan L: the binary cache is v4 because Stop gained
+        // wheelchair_boarding; a parsed value must survive write -> read,
+        // or a cold start would silently lose the stop-access data the
+        // step-free planner and the board badge depend on.
+        val feedId = FeedId("metro-transit-regional")
+        val metadata = FeedMetadata(feedId, null, null, null, "1", "hash", Clock.System.now(), null, null, null)
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["stops.txt"] = "stop_id,stop_name,stop_lat,stop_lon,wheelchair_boarding\n" +
+                "34,Chicago Ave,44.97,-93.26,1\n" +
+                "39,17th St,44.96,-93.27,2\n"
+        }
+        val feed = GtfsStaticParser.parse(
+            feedId,
+            files.mapValues { it.value.toByteArray() }.toMutableMap(),
+            metadata,
+        )
+        assertEquals(1, feed.stopsByKey[StopKey(feedId, "34")]?.wheelchairBoarding)
+        assertEquals(2, feed.stopsByKey[StopKey(feedId, "39")]?.wheelchairBoarding)
+        val bytes = StaticFeedBinaryCache.write(feed)
+        assertEquals(4, StaticFeedBinaryCache.VERSION)
+        assertEquals(4, StaticFeedBinaryCache.versionOf(bytes))
+        val read = StaticFeedBinaryCache.read(bytes)
+        assertNotNull(read)
+        assertEquals(feed.stops, read.stops)
     }
 
     @Test

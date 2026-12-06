@@ -27,6 +27,24 @@ data class Stop(
     val locationType: Int?,
     val parentStation: StopKey?,
     val zoneId: String?,
+    /**
+     * GTFS `wheelchair_boarding` (audit M12 / Plan L): 0 = no
+     * accessibility information, 1 = the stop can be boarded by a
+     * wheelchair user (some accessible path exists), 2 = the stop
+     * cannot be boarded by a wheelchair user. Null when the feed
+     * omits the column.
+     *
+     * This is the field the rider actually needs — the trip-level
+     * `Trip.wheelchairAccessible` says nothing about whether the
+     * platform itself can be reached. A step-free plan refuses
+     * boarding/alighting/transfer at a stop with this value `2`
+     * (never `0`/unknown: unknown is not a ban, and never a badge:
+     * only `1` on the trip, with no `2` veto from the stop, badges
+     * a departure). Station-internal step-free routing still needs
+     * `pathways.txt`/`levels.txt`, which this fix deliberately does
+     * not parse — a stop flag alone cannot promise it.
+     */
+    val wheelchairBoarding: Int? = null,
 )
 
 data class Trip(

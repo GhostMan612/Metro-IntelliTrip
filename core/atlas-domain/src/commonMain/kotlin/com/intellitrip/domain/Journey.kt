@@ -12,6 +12,19 @@ data class TripPlanRequest(
     val maxTransfers: Int?,
     val walkSpeedMetersPerSecond: Double = 1.35,
     val maxWalkMeters: Double = 2_000.0,
+    /**
+     * Step-free mode (audit M12 / Plan L): when true, the static
+     * planner never offers a trip with `wheelchairAccessible == 2`
+     * and never boards, alights, or transfers at a stop with
+     * `wheelchairBoarding == 2`. `0`/unknown is never a ban — most
+     * feeds publish no accessibility data at all, and banning the
+     * unknown would ban the network — and never a badge: only `1`
+     * is positive evidence. False by default: existing behaviour
+     * is unchanged until a caller (a future step-free toggle) opts
+     * in. The OTP provider does not honour this flag yet — the
+     * static planner is the offline path this flag governs.
+     */
+    val stepFree: Boolean = false,
 )
 
 /**
