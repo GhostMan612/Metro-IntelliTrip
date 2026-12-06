@@ -42,4 +42,16 @@ class WalkEstimateTest {
             WalkEstimator.estimate(b, a),
         )
     }
+
+    @Test
+    fun cyclingIsNotOfferedAsATravelMode() {
+        // Audit M14 / Plan N: no BIKE value exists — cycling is
+        // unsupported, recorded here so adding a bike mode is a
+        // deliberate decision, not an accidental enum value. A cyclist
+        // must never silently receive walk legs at 1.35 m/s.
+        assertEquals(
+            listOf(TravelMode.TRANSIT, TravelMode.WALK_ONLY),
+            TravelMode.values().toList(),
+        )
+    }
 }

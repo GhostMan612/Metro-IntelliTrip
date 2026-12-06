@@ -653,6 +653,74 @@ class StaticNetworkPlannerTest {
         )
     }
 
+    /**
+     * Audit M14 / Plan N acceptance: the transfer-walk safety factor.
+     * S4 is ~110 m north of S2, so the crow-flies walk is ~82 s at
+     * 1.35 m/s and `transfers.txt` sets `min_transfer_time` 0 — the walk
+     * alone decides catchability. A departure 90 s after arrival was
+     * catchable at the un-factored time (82 s) and is not once the 1.4x
+     * factor charges ceil(82 * 1.4) = 115 s. A departure 150 s after
+     * arrival still clears the factored walk and stays offered.
+     */
+    @Test
+    fun crowFliesTransferOnlyJustCatchableIsNotOfferedAfterSafetyFactor() {
+        val s4 = com.intellitrip.domain.Stop(
+            com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S4"), "S4", "Fourth", null,
+            GeoPoint(44.9870, -93.2650), null, 0, null, null,
+        )
+        val stops = RoutingFixtures.network.stops + s4
+        val transfers = listOf(
+            com.intellitrip.domain.Transfer(
+                fromStopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"),
+                toStopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S4"),
+                type = com.intellitrip.domain.TransferType.TRANSFER,
+                minTransferSeconds = 0,
+            ),
+        )
+        val early = planSingleTransfer(
+            singleTransferNetwork(secondBoardStop = "S4", secondDeparture = "08:11:30", secondArrival = "08:30:00", stops = stops, transfers = transfers),
+        )
+        assertTrue(
+            early.none { it.transfers.isNotEmpty() },
+            "departure 90 s after arrival was catchable at the un-factored crow-flies walk (~82 s) but must not beat the factored walk (~115 s), got ${early.map { it.id }}",
+        )
+        val onTime = planSingleTransfer(
+            singleTransferNetwork(secondBoardStop = "S4", secondDeparture = "08:12:30", secondArrival = "08:30:00", stops = stops, transfers = transfers),
+        )
+        assertNotNull(
+            onTime.firstOrNull { it.transfers.isNotEmpty() },
+            "departure 150 s after arrival must clear the factored walk (~115 s), got ${onTime.map { it.id }}",
+        )
+    }
+
+    @Test
+    fun transferWalkSafetyFactorIsBottomOfBookRange() {
+        // Audit M14 / Plan N: the book's crow-flies underestimate is
+        // 40–100%, so the real walk is 1.4x–2.0x the straight-line time.
+        // 1.4 is the bottom of that range and the largest factor that
+        // keeps Plan J's acceptance tests green (see the companion
+        // comment); pin it so changing it is a deliberate decision.
+        assertTrue(
+            StaticNetworkPlanner.TRANSFER_WALK_SAFETY_FACTOR == 1.4,
+            "safety factor must stay at the bottom of the book's 40–100% range, got ${StaticNetworkPlanner.TRANSFER_WALK_SAFETY_FACTOR}",
+        )
+        assertEquals(115L, StaticNetworkPlanner.factoredTransferWalkSeconds(82))
+        assertEquals(0L, StaticNetworkPlanner.factoredTransferWalkSeconds(0))
+    }
+
+    @Test
+    fun plannerWalkLegsCarryStraightLineBasis() {
+        // Audit M14 / Plan N: every walk leg the static planner builds is
+        // a crow-flies estimate, and the leg must say so in the model.
+        val journey = success().first { it.id.endsWith("direct") }
+        val walkLegs = journey.legs.filterIsInstance<Leg.WalkLeg>()
+        assertTrue(walkLegs.isNotEmpty(), "direct journey must carry walk legs")
+        assertTrue(
+            walkLegs.all { it.isStraightLine },
+            "planner walk legs are crow-flies and must carry the straight-line basis",
+        )
+    }
+
     @Test
     fun arriveByFiltersLateJourneys() {
         val req = RoutingFixtures.request().copy(

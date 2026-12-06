@@ -17,7 +17,9 @@ fun journeyHeadline(departure: Instant, arrival: Instant, minutes: Long): String
     "${formatterTime(departure)} → ${formatterTime(arrival)} · ${minutes} min"
 
 fun legSummary(leg: Leg): String = when (leg) {
-    is Leg.WalkLeg -> "Walk ${leg.meters.toInt()} m"
+    // Audit M14 / Plan N: a straight-line walk is labelled as one — the
+    // metres are crow-flies, not a routed street walk.
+    is Leg.WalkLeg -> "Walk ${leg.meters.toInt()} m" + if (leg.isStraightLine) " (straight-line)" else ""
     is Leg.Transit -> buildString {
         append("Route ${leg.routeKey.routeId}")
         leg.delaySeconds?.let { append(" (+${it}s)") }

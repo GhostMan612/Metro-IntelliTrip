@@ -45,7 +45,9 @@ class GoldenFormatTest {
         }
         val actual = StaticFeedBinaryCache.write(feed())
         assertEquals(expected.toList(), actual.toList(), "binary cache bytes changed")
-        assertEquals(518, actual.size)
+        // Plan N: v3 adds one byte per trip (null bikes_allowed opt-int).
+        // The minimal feed has exactly one trip, so 518 becomes 519.
+        assertEquals(519, actual.size)
     }
 
     @Test

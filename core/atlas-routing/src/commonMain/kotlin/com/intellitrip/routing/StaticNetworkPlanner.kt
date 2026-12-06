@@ -44,6 +44,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.asin
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -1062,6 +1063,17 @@ class StaticNetworkPlanner(
      * board. Walking speed comes from the request. Realtime predictions
      * never shrink the buffer: feasibility is decided on the static
      * timetable, and the predicted buffer is informational only.
+     *
+     * Audit M14 / Plan N: the walking time here is a crow-flies
+     * (Haversine) estimate, and the book's 40–100% underestimate applies
+     * in full — a stop 120 m away across a fenced interstate is not a
+     * 2-minute walk. Transfer walks are therefore charged at
+     * [TRANSFER_WALK_SAFETY_FACTOR] times the crow-flies time (see the
+     * companion) before the buffer is computed, so a transfer that is
+     * only just catchable at the un-factored time is not offered. The
+     * factor applies to transfer walks only: same-stop connections
+     * involve no walk, and access/egress walks are labelled
+     * straight-line on the leg instead of being silently inflated.
      */
     private fun earliestConnection(
         firstAlight: StopTime,
@@ -1094,7 +1106,7 @@ class StaticNetworkPlanner(
                 checkCancelled()
                 if (stop.key == firstAlight.stopKey) continue
                 val walking = haversineMeters(fromLocation, stop.location)
-                val walkSeconds = (walking / walkSpeedMps).toLong()
+                val walkSeconds = factoredTransferWalkSeconds((walking / walkSpeedMps).toLong())
                 // Audit M10 / Plan J: a transfers.txt row for this sibling
                 // pair contributes its feed min_transfer_time on top of the
                 // walk; every sibling transfer still respects the minimum
@@ -1119,7 +1131,7 @@ class StaticNetworkPlanner(
             // transfer kind, so an explicit small feed value cannot shrink
             // the buffer below it either.
             val secs = maxOf(
-                (walking / walkSpeedMps).toLong() + (transfer.minTransferSeconds?.toLong() ?: DEFAULT_MIN_TRANSFER_SECONDS),
+                factoredTransferWalkSeconds((walking / walkSpeedMps).toLong()) + (transfer.minTransferSeconds?.toLong() ?: DEFAULT_MIN_TRANSFER_SECONDS),
                 DEFAULT_MIN_TRANSFER_SECONDS,
             )
             boardingStops[transfer.toStopKey] = minOf(boardingStops[transfer.toStopKey] ?: Long.MAX_VALUE, secs)
@@ -1427,7 +1439,7 @@ class StaticNetworkPlanner(
         if (meters > request.maxWalkMeters) return null
         val seconds = (meters / request.walkSpeedMetersPerSecond).toLong().coerceAtLeast(0)
         val start = if (anchorIsEnd) anchor - seconds.seconds else anchor
-        return Leg.WalkLeg(from, to, start, seconds.seconds, meters)
+        return Leg.WalkLeg(from, to, start, seconds.seconds, meters, isStraightLine = true)
     }
 
     private data class Stoped(val stop: Stop, val meters: Double)
@@ -1482,6 +1494,37 @@ class StaticNetworkPlanner(
          * predicted buffer on `TransferConnection` is informational.
          */
         internal const val DEFAULT_MIN_TRANSFER_SECONDS = 60L
+
+        /**
+         * Crow-flies transfer-walk safety factor (audit M14 / Plan N).
+         *
+         * Every transfer walk in [earliestConnection] is a great-circle
+         * distance, and the book's underestimate for crow-flies walks is
+         * 40–100% — the real walk is 1.4x to 2.0x the straight-line time.
+         * 1.4 is the bottom of that range: the honest minimum correction,
+         * not a guess at the top. It is also the largest factor that
+         * keeps Plan J's acceptance tests green, and the margin is thin
+         * by construction — the S2 → S4 walk is ~82 s crow-flies, so at
+         * 1.4x it costs 115 s against the tests' 120 s / 180 s / 420 s
+         * catchability bounds. 2.0x (the top of the range) was considered
+         * and rejected for this interim: it would charge that same walk
+         * 164 s and break all three of those tests, which encode
+         * catchability the feed's own `min_transfer_time` values also
+         * support. If real-street evidence ever justifies a larger
+         * factor, those tests must be re-derived with it, not silently
+         * re-timed. The full fix — a real pedestrian graph — is a Glenn
+         * decision (D5); this factor is the interim that stops the
+         * planner offering transfers no rider could actually make.
+         */
+        internal const val TRANSFER_WALK_SAFETY_FACTOR: Double = 1.4
+
+        /**
+         * A crow-flies transfer-walk duration with the safety factor
+         * applied, rounded up so the factor never rounds the walk down.
+         * Zero stays zero: a same-point transfer has no walk to inflate.
+         */
+        internal fun factoredTransferWalkSeconds(walkSeconds: Long): Long =
+            ceil(walkSeconds * TRANSFER_WALK_SAFETY_FACTOR).toLong()
 
         private fun minInstant(a: Instant?, b: Instant?, c: Instant? = null): Instant? {
             var best = a

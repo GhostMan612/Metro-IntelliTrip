@@ -30,6 +30,31 @@ class StaticFeedBinaryCacheTest {
     }
 
     @Test
+    fun bikesAllowedSurvivesBinaryCacheRoundTrip() {
+        // Audit M14 / Plan N: the binary cache is v3 because Trip gained
+        // bikes_allowed; a parsed value must survive write -> read, or a
+        // cold start would silently lose the bike-permission data.
+        val feedId = FeedId("metro-transit-regional")
+        val metadata = FeedMetadata(feedId, null, null, null, "1", "hash", Clock.System.now(), null, null, null)
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["trips.txt"] = "route_id,service_id,trip_id,trip_headsign,direction_id,shape_id,bikes_allowed\n" +
+                "901,S1,1001,Northbound,0,SH1,2\n"
+        }
+        val feed = GtfsStaticParser.parse(
+            feedId,
+            files.mapValues { it.value.toByteArray() }.toMutableMap(),
+            metadata,
+        )
+        assertEquals(2, feed.trips.single().bikesAllowed)
+        val bytes = StaticFeedBinaryCache.write(feed)
+        assertEquals(3, StaticFeedBinaryCache.VERSION)
+        assertEquals(3, StaticFeedBinaryCache.versionOf(bytes))
+        val read = StaticFeedBinaryCache.read(bytes)
+        assertNotNull(read)
+        assertEquals(feed.trips, read.trips)
+    }
+
+    @Test
     fun corruptCacheReadsAsNull() {
         assertNotNull(StaticFeedBinaryCache.read(StaticFeedBinaryCache.write(
             GtfsStaticParser.parse(

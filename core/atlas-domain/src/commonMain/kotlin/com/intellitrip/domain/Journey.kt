@@ -38,6 +38,17 @@ sealed interface Leg {
         val start: Instant,
         override val duration: Duration,
         val meters: Double,
+        /**
+         * Audit M14 / Plan N: true when [meters] is a great-circle
+         * (Haversine) straight-line distance, not a routed street walk.
+         * The static planner's legs are always straight-line — the app
+         * has no pedestrian graph — so a rider shown this leg must be
+         * told the basis (see `legSummary`). OTP legs set this false:
+         * they come from OTP's street router. The full fix (on-device
+         * pedestrian graph or OTP street-leg delegation) is a Glenn
+         * decision (D5), not this interim.
+         */
+        val isStraightLine: Boolean = true,
     ) : Leg {
         val end: Instant get() = start + duration
     }
