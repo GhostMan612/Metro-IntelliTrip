@@ -33,8 +33,8 @@ internal object MbtilesValidator {
             // archive is installed and served tile-by-tile. This is a whole-file
             // scan, so it runs at import/bind time on a background thread, never
             // per tile request.
-            val integrityProblems = try {
-                database.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+            val integrityProblems: List<String> = try {
+                val problems = database.rawQuery("PRAGMA integrity_check", null).use { cursor ->
                     buildList<String> {
                         while (cursor.moveToNext()) {
                             val row = cursor.getString(0)
@@ -42,6 +42,12 @@ internal object MbtilesValidator {
                         }
                     }
                 }
+                // A corrupt rootpage can pass integrity_check yet leave the tiles
+                // b-tree unreadable; probe the table so the failure is reported here,
+                // as an integrity failure, instead of surfacing later with a generic
+                // "database disk image is malformed" reason.
+                database.rawQuery("SELECT COUNT(*) FROM tiles", null).use { it.moveToFirst() }
+                problems
             } catch (error: Exception) {
                 throw IllegalStateException("MBTiles integrity_check failed: ${error.message}", error)
             }
