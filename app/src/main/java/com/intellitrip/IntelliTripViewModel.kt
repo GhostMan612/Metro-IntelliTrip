@@ -970,6 +970,27 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                             stopSequence = stopTime.stopSequence,
                         ).map { occurrence ->
                             val date = occurrence.serviceDate ?: return@map occurrence
+                            // M9: the trip's ordered static stops, so resolve()
+                            // can carry a delay forward from earlier stops when
+                            // this occurrence has no update of its own. Each
+                            // row's scheduled departure is shifted by this
+                            // run's offset from the template, so a delay
+                            // derived from an upstream absolute time is right
+                            // for frequency runs too.
+                            val boardTemplate = date.atStartOfDayIn(agencyZone) +
+                                scheduled.secondsSinceServiceDayStart.seconds
+                            val runShift = occurrence.departure - boardTemplate
+                            val tripStops = index.stopTimesFor(stopTime.tripKey) { stopId ->
+                                com.intellitrip.domain.StopKey(feed.feedId, stopId)
+                            }.map { row ->
+                                val template = (row.departureTime ?: row.arrivalTime)
+                                    ?.let { date.atStartOfDayIn(agencyZone) + it.secondsSinceServiceDayStart.seconds }
+                                DepartureRealtime.TripStop(
+                                    stopId = row.stopKey.stopId,
+                                    stopSequence = row.stopSequence,
+                                    scheduledDeparture = template?.plus(runShift),
+                                )
+                            }
                             val prediction = DepartureRealtime.resolve(
                                 updates = current.tripUpdates,
                                 tripId = occurrence.tripId,
@@ -980,6 +1001,7 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                                 fetchedAt = current.tripUpdatesFetchedAt,
                                 frequencyRunStartSeconds = occurrence.frequencyRunStartSeconds,
                                 stopSequence = occurrence.stopSequence,
+                                tripStops = tripStops,
                             )
                             occurrence.copy(
                                 reportedTime = prediction?.time,

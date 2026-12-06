@@ -125,6 +125,59 @@ class StaticNetworkPlannerTest {
     }
 
     @Test
+    fun boardStopInheritsUpstreamDelay() {
+        // M9: T1 gains an earlier stop S0 (07:55) before the S1 board stop,
+        // and the feed reports a delay only at S0. The S1 leg must carry
+        // that delay. S0 sits ~4 km south of the origin, outside the 2 km
+        // walk limit, so the journey can only board at S1 — the delay on
+        // the S1 leg is propagated, never the board stop's own.
+        val s0 = com.intellitrip.domain.Stop(
+            com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S0"), "S0", "Zeroth", null,
+            GeoPoint(44.9400, -93.2650), null, 0, null, null,
+        )
+        val stops = RoutingFixtures.network.stops + s0
+        val times = RoutingFixtures.stopTimes.filter { it.tripKey != RoutingFixtures.tripA1.key } +
+            listOf(
+                com.intellitrip.domain.StopTime(RoutingFixtures.tripA1.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S0"), 1, com.intellitrip.domain.GtfsServiceTime.parse("07:55:00"), com.intellitrip.domain.GtfsServiceTime.parse("07:55:00"), null, null, null, null),
+                com.intellitrip.domain.StopTime(RoutingFixtures.tripA1.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S1"), 2, com.intellitrip.domain.GtfsServiceTime.parse("08:00:00"), com.intellitrip.domain.GtfsServiceTime.parse("08:00:00"), null, null, null, null),
+                com.intellitrip.domain.StopTime(RoutingFixtures.tripA1.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"), 3, com.intellitrip.domain.GtfsServiceTime.parse("08:10:00"), com.intellitrip.domain.GtfsServiceTime.parse("08:10:00"), null, null, null, null),
+            )
+        val net = RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = stops,
+            trips = RoutingFixtures.network.trips,
+            stopTimes = times,
+        )
+        val p = StaticNetworkPlanner(net, RoutingFixtures.zone)
+        val delayed = TripUpdate(
+            tripKey = RoutingFixtures.tripA1.key,
+            routeKey = RoutingFixtures.routeA.key,
+            vehicleKey = null,
+            directionId = 0,
+            startDate = null,
+            startTime = null,
+            timestamp = Instant.DISTANT_PAST,
+            scheduleRelationship = com.intellitrip.domain.ScheduleRelationship.SCHEDULED,
+            stopTimeUpdates = listOf(
+                StopTimeUpdate(StopKey(RoutingFixtures.feedId, "S0"), null, 600, stopSequence = 1),
+            ),
+        )
+        val result = p.planWithRealtime(RoutingFixtures.request(), listOf(delayed))
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        val transit = result.data
+            .flatMap { it.legs }
+            .filterIsInstance<Leg.Transit>()
+            .first { it.tripKey == RoutingFixtures.tripA1.key }
+        assertEquals(StopKey(RoutingFixtures.feedId, "S1"), transit.fromStopKey)
+        assertEquals(600, transit.delaySeconds)
+        assertEquals(RealtimeStatus.DELAYED, transit.realtimeStatus)
+        // Propagation annotates the leg only: the schedule never moves.
+        assertNotNull(transit.scheduledDeparture)
+    }
+
+    @Test
     fun noRealtimeLeavesStatusUnknown() {
         val transit = success().flatMap { it.legs }.filterIsInstance<Leg.Transit>().first()
         assertEquals(RealtimeStatus.NO_DATA, transit.realtimeStatus)

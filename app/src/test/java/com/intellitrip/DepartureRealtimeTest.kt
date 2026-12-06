@@ -284,4 +284,191 @@ class DepartureRealtimeTest {
         assertEquals(DepartureStatus.LIVE, result.status)
         assertEquals(now - 10.seconds, result.reportedAt)
     }
+
+    // ---- Audit M9 / Plan I: downstream delay propagation ----
+
+    private val scheduled2 = now + 1200.seconds
+    private val scheduled3 = now + 1800.seconds
+
+    private val tripStops = listOf(
+        DepartureRealtime.TripStop("S1", 1, scheduled),
+        DepartureRealtime.TripStop("S2", 2, scheduled2),
+        DepartureRealtime.TripStop("S3", 3, scheduled3),
+    )
+
+    private fun stopTimeUpdate(
+        stopId: String,
+        sequence: Int,
+        departureDelay: Int? = null,
+        departureTime: Instant? = null,
+        relationship: StopTimeRelationship = StopTimeRelationship.SCHEDULED,
+    ) = StopTimeUpdate(
+        stopKey = StopKey(feedId, stopId),
+        arrivalDelaySeconds = null,
+        departureDelaySeconds = departureDelay,
+        departureTime = departureTime,
+        scheduleRelationship = relationship,
+        stopSequence = sequence,
+    )
+
+    private fun tripUpdateWith(
+        stops: List<StopTimeUpdate>,
+        tripId: String = "T1",
+    ) = TripUpdate(
+        tripKey = TripKey(feedId, tripId),
+        routeKey = RouteKey(feedId, "R1"),
+        vehicleKey = null,
+        directionId = null,
+        startDate = serviceDate,
+        startTime = null,
+        timestamp = now - 10.seconds,
+        scheduleRelationship = ScheduleRelationship.SCHEDULED,
+        stopTimeUpdates = stops,
+    )
+
+    private fun resolveDownstream(
+        updates: List<TripUpdate>,
+        tripId: String = "T1",
+        stopId: String = "S2",
+        scheduledAt: Instant = scheduled2,
+        stopSequence: Int = 2,
+        stops: List<DepartureRealtime.TripStop> = tripStops,
+    ) = DepartureRealtime.resolve(
+        updates = updates,
+        tripId = tripId,
+        stopId = stopId,
+        serviceDate = serviceDate,
+        scheduled = scheduledAt,
+        now = now,
+        fetchedAt = now - 5.seconds,
+        stopSequence = stopSequence,
+        tripStops = stops,
+    )
+
+    @Test
+    fun downstreamStopInheritsUpstreamDelay() {
+        // M9: the feed reports a delay only at S1; S2 has no update at
+        // all, so it inherits the carried delay and renders LIVE (D3).
+        val result = resolveDownstream(
+            listOf(tripUpdateWith(listOf(stopTimeUpdate("S1", 1, departureDelay = 300)))),
+        )!!
+        assertEquals(DepartureStatus.LIVE, result.status)
+        assertEquals(scheduled2 + 300.seconds, result.time)
+        assertEquals(now - 10.seconds, result.reportedAt)
+    }
+
+    @Test
+    fun downstreamStopInheritsUpstreamAbsoluteTime() {
+        // The upstream delay is derived from its absolute time against
+        // its scheduled departure: S1 due at `scheduled`, reported 300 s
+        // later, carries 300 s to S2.
+        val result = resolveDownstream(
+            listOf(tripUpdateWith(listOf(stopTimeUpdate("S1", 1, departureTime = scheduled + 300.seconds)))),
+        )!!
+        assertEquals(DepartureStatus.LIVE, result.status)
+        assertEquals(scheduled2 + 300.seconds, result.time)
+    }
+
+    @Test
+    fun explicitLaterDelayOverridesCarriedDelay() {
+        val result = resolveDownstream(
+            listOf(tripUpdateWith(listOf(
+                stopTimeUpdate("S1", 1, departureDelay = 300),
+                stopTimeUpdate("S2", 2, departureDelay = 60),
+            ))),
+        )!!
+        assertEquals(DepartureStatus.LIVE, result.status)
+        assertEquals(scheduled2 + 60.seconds, result.time)
+    }
+
+    @Test
+    fun explicitLaterAbsoluteTimeOverridesCarriedDelay() {
+        val result = resolveDownstream(
+            listOf(tripUpdateWith(listOf(
+                stopTimeUpdate("S1", 1, departureDelay = 300),
+                stopTimeUpdate("S2", 2, departureTime = now + 130.seconds),
+            ))),
+        )!!
+        assertEquals(DepartureStatus.LIVE, result.status)
+        assertEquals(now + 130.seconds, result.time)
+    }
+
+    @Test
+    fun skippedDownstreamStopStaysSkippedDespiteUpstreamDelay() {
+        val result = resolveDownstream(
+            listOf(tripUpdateWith(listOf(
+                stopTimeUpdate("S1", 1, departureDelay = 300),
+                stopTimeUpdate("S2", 2, relationship = StopTimeRelationship.SKIPPED),
+            ))),
+        )!!
+        assertEquals(DepartureStatus.SKIPPED, result.status)
+    }
+
+    @Test
+    fun noDataDownstreamStopStaysScheduledDespiteUpstreamDelay() {
+        // An explicit NO_DATA statement at the target wins over propagation.
+        assertNull(
+            resolveDownstream(
+                listOf(tripUpdateWith(listOf(
+                    stopTimeUpdate("S1", 1, departureDelay = 300),
+                    stopTimeUpdate("S2", 2, relationship = StopTimeRelationship.NO_DATA),
+                ))),
+            ),
+        )
+    }
+
+    @Test
+    fun scheduledButEmptyDownstreamStopInheritsUpstreamDelay() {
+        // A SCHEDULED update carrying neither a time nor a delay says
+        // nothing about the stop, so the carried delay applies — same as
+        // no update at all.
+        val result = resolveDownstream(
+            listOf(tripUpdateWith(listOf(
+                stopTimeUpdate("S1", 1, departureDelay = 300),
+                stopTimeUpdate("S2", 2),
+            ))),
+        )!!
+        assertEquals(DepartureStatus.LIVE, result.status)
+        assertEquals(scheduled2 + 300.seconds, result.time)
+    }
+
+    @Test
+    fun skippedUpstreamStopDoesNotClearCarriedDelay() {
+        // S1 is 300 s late and S2 is skipped (no delay of its own): the
+        // carried delay still reaches S3.
+        val result = resolveDownstream(
+            updates = listOf(tripUpdateWith(listOf(
+                stopTimeUpdate("S1", 1, departureDelay = 300),
+                stopTimeUpdate("S2", 2, relationship = StopTimeRelationship.SKIPPED),
+            ))),
+            stopId = "S3",
+            scheduledAt = scheduled3,
+            stopSequence = 3,
+        )!!
+        assertEquals(DepartureStatus.LIVE, result.status)
+        assertEquals(scheduled3 + 300.seconds, result.time)
+    }
+
+    @Test
+    fun noCrossTripPropagation() {
+        // A delay on T1 never leaks into T2's board: with no T2 update
+        // at all, T2's downstream stop stays on the printed schedule.
+        assertNull(
+            resolveDownstream(
+                updates = listOf(tripUpdateWith(listOf(stopTimeUpdate("S1", 1, departureDelay = 300)))),
+                tripId = "T2",
+            ),
+        )
+        // And when T2 carries its own upstream delay, that is the one
+        // that propagates — not T1's.
+        val result = resolveDownstream(
+            updates = listOf(
+                tripUpdateWith(listOf(stopTimeUpdate("S1", 1, departureDelay = 300)), tripId = "T1"),
+                tripUpdateWith(listOf(stopTimeUpdate("S1", 1, departureDelay = 900)), tripId = "T2"),
+            ),
+            tripId = "T2",
+        )!!
+        assertEquals(DepartureStatus.LIVE, result.status)
+        assertEquals(scheduled2 + 900.seconds, result.time)
+    }
 }

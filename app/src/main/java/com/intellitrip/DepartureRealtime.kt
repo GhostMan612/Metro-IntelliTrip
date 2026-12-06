@@ -3,6 +3,7 @@ package com.intellitrip
 import com.intellitrip.domain.ScheduleRelationship
 import com.intellitrip.domain.StopTimeRelationship
 import com.intellitrip.domain.TripUpdate
+import com.intellitrip.domain.StopTimeUpdate
 import com.intellitrip.ui.DepartureStatus
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.seconds
@@ -19,6 +20,15 @@ import kotlinx.datetime.LocalDate
  * - the provider timestamp must be fresh;
  * - a vehicle-position-only feed never produces a prediction;
  * - skipped/canceled stops are explicit states, not a fabricated ETA.
+ *
+ * A stop the provider says nothing about inherits the delay carried
+ * forward from earlier stops on the same trip (audit M9 / Plan I):
+ * the delay of the latest earlier stop that carries one applies to
+ * the silent stop's scheduled time, and the propagated prediction
+ * renders LIVE per the book's `is_live` rule (D3, Plan I). An
+ * explicit statement at the target stop — its own time/delay, SKIPPED,
+ * or NO_DATA/UNSCHEDULED — always wins over propagation, and no
+ * propagation ever crosses a trip boundary.
  *
  * Every rejection returns null, which the board renders as Schedule.
  */
@@ -40,6 +50,20 @@ internal object DepartureRealtime {
     )
 
     /**
+     * One static stop on the trip being resolved, in stop order.
+     *
+     * Deliberately a small local shape rather than a coupling to another
+     * module's `StopTime`: the board only needs the stop identity, its
+     * sequence, and its scheduled departure (for deriving a delay from
+     * an upstream absolute time).
+     */
+    data class TripStop(
+        val stopId: String,
+        val stopSequence: Int?,
+        val scheduledDeparture: Instant?,
+    )
+
+    /**
      * Resolves a scheduled departure against GTFS-Realtime trip updates.
      *
      * @param feedHeaderTimestamp `FeedMessage.header.timestamp` for this
@@ -54,6 +78,16 @@ internal object DepartureRealtime {
      * unchanged; no longer consulted — the local fetch instant is not
      * provider time. Plan O (which owns the call site) should pass the
      * feed header timestamp and drop this parameter.
+     * @param stopSequence Static `stop_sequence` of the boarded occurrence. When known and
+     * the feed sends sequences, the update is joined by sequence first:
+     * a loop/circulator trip serves one `stopId` twice, and the first
+     * `stopId` match is the wrong occurrence's ETA.
+     * @param tripStops The trip's ordered static stops, when the caller
+     * holds them. A stop the provider says nothing about — no update at
+     * all, or a SCHEDULED-but-empty one — inherits the delay carried
+     * forward from earlier stops (audit M9); the propagated prediction
+     * renders LIVE per the book's `is_live` rule (D3, Plan I). Null
+     * disables propagation: the occurrence stays on the printed schedule.
      */
     fun resolve(
         updates: List<TripUpdate>,
@@ -65,14 +99,13 @@ internal object DepartureRealtime {
         fetchedAt: Instant?,
         feedHeaderTimestamp: Instant? = null,
         frequencyRunStartSeconds: Int? = null,
-        /**
-         * Static `stop_sequence` of the boarded occurrence. When known and
-         * the feed sends sequences, the update is joined by sequence first:
-         * a loop/circulator trip serves one `stopId` twice, and the first
-         * `stopId` match is the wrong occurrence's ETA.
-         */
         stopSequence: Int? = null,
+        tripStops: List<TripStop>? = null,
     ): Prediction? {
+        // A propagated prediction is only a fallback: an explicit update
+        // for this occurrence in a later TripUpdate for the same trip
+        // still wins, so it is recorded here and returned after the loop.
+        var propagated: Prediction? = null
         for (update in updates) {
             if (update.tripKey.tripId != tripId) continue
             // A provider that supplies a service date is authoritative. An
@@ -110,19 +143,20 @@ internal object DepartureRealtime {
             // serves this stop twice, so it is only a fallback for feeds
             // that omit the field entirely: when the feed sends sequences
             // for this trip but none matches this occurrence, the occurrence
-            // has no update and stays on the printed schedule.
-            val bySequence = if (stopSequence != null) {
-                update.stopTimeUpdates.firstOrNull { it.stopSequence == stopSequence }
-            } else {
-                null
-            }
-            val stopUpdate = bySequence
-                ?: if (stopSequence != null && update.stopTimeUpdates.any { it.stopSequence != null }) {
-                    continue
-                } else {
-                    update.stopTimeUpdates.firstOrNull { it.stopKey.stopId == stopId }
+            // has no update of its own.
+            val stopUpdate = updateForStop(update, stopId, stopSequence)
+            if (stopUpdate == null) {
+                // No update for this occurrence: carry the delay forward
+                // from earlier stops on the same trip (audit M9), recorded
+                // as a fallback — an explicit update in a later TripUpdate
+                // for this trip still wins.
+                if (propagated == null) {
+                    propagated = propagatedPrediction(
+                        update, tripStops, stopId, stopSequence, scheduled, reportedAt,
+                    )
                 }
-                ?: continue
+                continue
+            }
 
             when (stopUpdate.scheduleRelationship) {
                 StopTimeRelationship.SKIPPED ->
@@ -138,12 +172,114 @@ internal object DepartureRealtime {
             // this occurrence. Never use the vehicle timestamp as an ETA.
             val absolute = stopUpdate.departureTime ?: stopUpdate.arrivalTime
             val delay = stopUpdate.departureDelaySeconds ?: stopUpdate.arrivalDelaySeconds
-            val predicted = absolute ?: delay?.let { scheduled + it.seconds } ?: continue
+            val predicted = absolute ?: delay?.let { scheduled + it.seconds }
+            if (predicted == null) {
+                // SCHEDULED but empty: the provider said nothing about this
+                // occurrence, so a delay carried from upstream applies —
+                // the same fallback as the no-update case.
+                if (propagated == null) {
+                    propagated = propagatedPrediction(
+                        update, tripStops, stopId, stopSequence, scheduled, reportedAt,
+                    )
+                }
+                continue
+            }
 
             if (abs((predicted - scheduled).inWholeSeconds) > MAX_DEVIATION_SECONDS) continue
 
             return Prediction(predicted, reportedAt, DepartureStatus.LIVE)
         }
-        return null
+        return propagated
+    }
+
+    /**
+     * Finds the update for one stop occurrence inside [update], joining by
+     * stop_sequence first and falling back to stopId only when the feed
+     * omits sequences entirely — the same rule [resolve] applies to its
+     * target. Returns null when the occurrence has no update, including
+     * the M6 case: the feed sends sequences but none matches.
+     */
+    private fun updateForStop(
+        update: TripUpdate,
+        stopId: String,
+        stopSequence: Int?,
+    ): StopTimeUpdate? {
+        val bySequence = if (stopSequence != null) {
+            update.stopTimeUpdates.firstOrNull { it.stopSequence == stopSequence }
+        } else {
+            null
+        }
+        return bySequence
+            ?: if (stopSequence != null && update.stopTimeUpdates.any { it.stopSequence != null }) {
+                null
+            } else {
+                update.stopTimeUpdates.firstOrNull { it.stopKey.stopId == stopId }
+            }
+    }
+
+    /**
+     * The delay one stop's update carries, in seconds, or null when it
+     * carries none. Prefers the provider's absolute time — derived
+     * against the stop's scheduled departure when known — over its
+     * delay fields, mirroring the target path in [resolve].
+     */
+    private fun delayOf(update: StopTimeUpdate, scheduledDeparture: Instant?): Int? {
+        val absolute = update.departureTime ?: update.arrivalTime
+        if (absolute != null && scheduledDeparture != null) {
+            return (absolute - scheduledDeparture).inWholeSeconds.toInt()
+        }
+        return update.departureDelaySeconds ?: update.arrivalDelaySeconds
+    }
+
+    /**
+     * Carries the delay forward along the trip's static stop order up to
+     * (excluding) the target occurrence (audit M9). Each earlier stop's
+     * update — joined by sequence first, stopId fallback — overrides the
+     * carried delay when it carries one; stops the provider says nothing
+     * about, or marks SKIPPED/NO_DATA/UNSCHEDULED, leave it unchanged.
+     * Never crosses a trip boundary: the walk runs inside the one
+     * matched [update]. Returns null when the target is not in
+     * [tripStops] or nothing upstream carries a delay.
+     */
+    private fun carriedDelay(
+        update: TripUpdate,
+        tripStops: List<TripStop>,
+        stopId: String,
+        stopSequence: Int?,
+    ): Int? {
+        val ordered = tripStops.sortedBy { it.stopSequence ?: Int.MAX_VALUE }
+        val targetIndex = ordered.indexOfFirst { row ->
+            if (stopSequence != null) row.stopSequence == stopSequence
+            else row.stopId == stopId
+        }
+        if (targetIndex < 0) return null
+        var carried: Int? = null
+        for (row in ordered.subList(0, targetIndex)) {
+            val stopUpdate = updateForStop(update, row.stopId, row.stopSequence) ?: continue
+            if (stopUpdate.scheduleRelationship != StopTimeRelationship.SCHEDULED) continue
+            delayOf(stopUpdate, row.scheduledDeparture)?.let { carried = it }
+        }
+        return carried
+    }
+
+    /**
+     * The propagated prediction for the target occurrence, if any: the
+     * delay carried forward from earlier stops on this trip, applied to
+     * the target's scheduled time. Null when nothing upstream carries a
+     * delay, or the carried delay would move the departure by more than
+     * the deviation guard allows.
+     */
+    private fun propagatedPrediction(
+        update: TripUpdate,
+        tripStops: List<TripStop>?,
+        stopId: String,
+        stopSequence: Int?,
+        scheduled: Instant,
+        reportedAt: Instant,
+    ): Prediction? {
+        val carried = tripStops?.let { carriedDelay(update, it, stopId, stopSequence) } ?: return null
+        val predicted = scheduled + carried.seconds
+        if (abs((predicted - scheduled).inWholeSeconds) > MAX_DEVIATION_SECONDS) return null
+        return Prediction(predicted, reportedAt, DepartureStatus.LIVE)
     }
 }
