@@ -407,6 +407,7 @@ object GtfsStaticParser {
                 blockId = GtfsCsv.value(values, columns, "block_id"),
                 shapeKey = GtfsCsv.value(values, columns, "shape_id")?.let { ShapeKey(feedId, it) },
                 wheelchairAccessible = GtfsCsv.int(values, columns, "wheelchair_accessible"),
+                bikesAllowed = GtfsCsv.int(values, columns, "bikes_allowed"),
             )
         })
         return result

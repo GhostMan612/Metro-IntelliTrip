@@ -34,10 +34,13 @@ import kotlinx.datetime.TimeZone
  * Version 2 writes `shapes` last so callers that only need routing/stops (such
  * as transit journey planning) can pass `includeShapes = false` and skip
  * deserializing hundreds of thousands of shape points altogether. Version 1
- * caches remain readable for backward compatibility.
+ * caches remain readable for backward compatibility. Version 3 adds
+ * `Trip.bikesAllowed` (audit M14 / Plan N); version 2 caches remain
+ * readable, with `bikesAllowed` read back as null (unknown).
  */
 object StaticFeedBinaryCache {
-    const val VERSION = 2
+    const val VERSION = 3
+    const val LEGACY_VERSION_2 = 2
     const val LEGACY_VERSION_1 = 1
     const val CACHE_FILE = "static-feed.cache"
 
@@ -78,7 +81,7 @@ object StaticFeedBinaryCache {
         return try {
             val input = ByteArrayCursor(bytes)
             val version = input.readInt()
-            if (version != VERSION && version != LEGACY_VERSION_1) {
+            if (version != VERSION && version != LEGACY_VERSION_2 && version != LEGACY_VERSION_1) {
                 throw IllegalArgumentException("cache version $version")
             }
             val feedId = FeedId(input.readUtf8String())
@@ -86,7 +89,7 @@ object StaticFeedBinaryCache {
             val agencies = List(input.readInt()) { readAgency(input, feedId) }
             val routes = List(input.readInt()) { readRoute(input, feedId) }
             val stops = List(input.readInt()) { readStop(input, feedId) }
-            val trips = List(input.readInt()) { readTrip(input, feedId) }
+            val trips = List(input.readInt()) { readTrip(input, feedId, version) }
             val calendars = List(input.readInt()) { readCalendar(input, feedId) }
             val calendarDates = List(input.readInt()) { readCalendarDate(input, feedId) }
             val shapes: List<Shape>
@@ -185,12 +188,16 @@ object StaticFeedBinaryCache {
         o.writeUtf8String(t.key.tripId); o.writeUtf8String(t.routeKey.routeId); o.writeUtf8String(t.serviceKey.serviceId)
         o.writeOptStr(t.headsign); o.writeOptInt(t.directionId); o.writeOptStr(t.blockId)
         o.writeOptStr(t.shapeKey?.shapeId); o.writeOptInt(t.wheelchairAccessible)
+        o.writeOptInt(t.bikesAllowed)
     }
-    private fun readTrip(i: ByteArrayCursor, feedId: FeedId): Trip = Trip(
+    private fun readTrip(i: ByteArrayCursor, feedId: FeedId, version: Int): Trip = Trip(
         key = TripKey(feedId, i.readUtf8String()), routeKey = RouteKey(feedId, i.readUtf8String()),
         serviceKey = ServiceKey(feedId, i.readUtf8String()), headsign = i.readOptStr(), directionId = i.readOptInt(),
         blockId = i.readOptStr(), shapeKey = i.readOptStr()?.let { ShapeKey(feedId, it) },
         wheelchairAccessible = i.readOptInt(),
+        // v3 added bikes_allowed at the tail of the trip record; v1/v2
+        // caches carry no such byte, so they read back as unknown.
+        bikesAllowed = if (version >= VERSION) i.readOptInt() else null,
     )
 
     private fun writeCalendar(o: GrowableBytes, c: Calendar) {

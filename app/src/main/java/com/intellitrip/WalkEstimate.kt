@@ -9,6 +9,13 @@ import com.intellitrip.domain.GeoPoint
  * Walking is a first-class answer, not a planner failure. The app has no street
  * network, so it must never draw a made-up walking route: the estimate below is
  * explicitly straight-line and the UI says so.
+ *
+ * There is deliberately no `BIKE` value (audit M14 / Plan N): cycling is
+ * not offered. No bike mode, no bike speed, no bike-permission check —
+ * a cyclist gets no cycling option here, rather than silently receiving
+ * walk legs at 1.35 m/s. `Trip.bikesAllowed` is parsed and stored for a
+ * future bike-mode decision; until one is offered, this enum is the
+ * explicit record that cycling is unsupported.
  */
 enum class TravelMode { TRANSIT, WALK_ONLY }
 

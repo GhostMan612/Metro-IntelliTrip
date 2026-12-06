@@ -192,12 +192,15 @@ class OpenTripPlannerRoutingProvider(
 
             if (!isTransit) {
                 val meters = leg.obj("distance")?.number("value")?.toDouble() ?: 0.0
+                // Audit M14 / Plan N: OTP legs are street-routed, not
+                // crow-flies, so they do not carry the straight-line basis.
                 return Leg.WalkLeg(
                     from = fromPoint,
                     to = toPoint,
                     start = departure,
                     duration = duration,
                     meters = meters,
+                    isStraightLine = false,
                 )
             }
 

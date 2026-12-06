@@ -45,6 +45,22 @@ class FormattingTest {
             duration = 300.seconds,
             meters = 412.7,
         )
+        // Audit M14 / Plan N: a crow-flies walk is labelled as one.
+        assertEquals("Walk 412 m (straight-line)", legSummary(leg))
+    }
+
+    @Test
+    fun routedWalkSummaryHasNoStraightLineLabel() {
+        // OTP legs are street-routed (isStraightLine = false) and must
+        // not carry the straight-line label.
+        val leg = Leg.WalkLeg(
+            from = GeoPoint(44.9, -93.2),
+            to = GeoPoint(44.91, -93.21),
+            start = t,
+            duration = 300.seconds,
+            meters = 412.7,
+            isStraightLine = false,
+        )
         assertEquals("Walk 412 m", legSummary(leg))
     }
 

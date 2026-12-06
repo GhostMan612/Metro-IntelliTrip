@@ -38,6 +38,19 @@ data class Trip(
     val blockId: String?,
     val shapeKey: ShapeKey?,
     val wheelchairAccessible: Int?,
+    /**
+     * GTFS `bikes_allowed` (audit M14 / Plan N): 0 = no bicycle
+     * information, 1 = the vehicle can carry at least one bicycle,
+     * 2 = no bicycles allowed. Null when the feed omits the column.
+     *
+     * Parsed and stored (including in the binary cache, v3) so the value
+     * survives a cold start, but consumed by nothing yet: the app offers
+     * no cycling mode (TravelMode is transit or walk-only), so there is
+     * no bike-mode routing to refuse a banning trip onto. When a bike
+     * mode is ever offered, it must refuse trips with this value `2`
+     * instead of silently handing the rider walk legs at 1.35 m/s.
+     */
+    val bikesAllowed: Int? = null,
 )
 
 data class StopTime(

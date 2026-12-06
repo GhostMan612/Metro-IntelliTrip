@@ -31,6 +31,28 @@ class GtfsStaticParserTest {
     }
 
     @Test
+    fun bikesAllowedIsParsedFromTripsTxt() {
+        // Audit M14 / Plan N: GTFS bikes_allowed 1 = the vehicle can
+        // carry at least one bicycle. The value must survive the parse
+        // (and the binary cache) so a future bike mode can refuse trips
+        // that ban bikes (2) instead of silently handing the rider walk
+        // legs at 1.35 m/s.
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["trips.txt"] = "route_id,service_id,trip_id,trip_headsign,direction_id,shape_id,bikes_allowed\n" +
+                "901,S1,1001,Northbound,0,SH1,1\n"
+        }
+        val feed = parse(files)
+        assertEquals(1, feed.trips.single().bikesAllowed)
+    }
+
+    @Test
+    fun bikesAllowedAbsentIsUnknown() {
+        // The minimal feed carries no bikes_allowed column: unknown, not
+        // "no bikes" — a missing column must not become a ban.
+        assertTrue(parse(GtfsFixtures.minimalFeed).trips.single().bikesAllowed == null)
+    }
+
+    @Test
     fun feedIdRemainsStableAcrossSnapshots() {
         val feed = parse(GtfsFixtures.minimalFeed)
         assertEquals(feedId, feed.routes.first().key.feedId)
