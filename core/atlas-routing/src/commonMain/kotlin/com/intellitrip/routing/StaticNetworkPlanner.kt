@@ -292,9 +292,9 @@ class StaticNetworkPlanner(
                     freshness = freshness(),
                 )
             }
-            return ProviderResult.Success(feasible.take(maxJourneys), freshness())
+            return ProviderResult.Success(selectParetoOptimal(feasible, maxJourneys), freshness())
         }
-        return ProviderResult.Success(sorted.take(maxJourneys), freshness())
+        return ProviderResult.Success(selectParetoOptimal(sorted, maxJourneys), freshness())
     }
 
     private fun freshness(): FreshnessMetadata = FreshnessMetadata(
@@ -1491,6 +1491,72 @@ class StaticNetworkPlanner(
         }
     }
 }
+
+/**
+ * Pareto-optimal result selection (audit M13 / Plan M).
+ *
+ * Replaces earliest-arrival-only ranking (`sortedBy { arrival }.take(maxJourneys)`),
+ * under which five faster 1-transfer journeys crowded a slower 0-transfer
+ * direct bus out of the result set entirely.
+ *
+ * A journey is dominated — and pruned — only when another journey beats it
+ * on the trade-off the plan protects: strictly fewer transfers, arriving no
+ * later, and walking no more. The two refinements over the audit's two-axis
+ * wording are deliberate, and both are pinned by tests:
+ *
+ * - Strictly fewer transfers, not fewer-or-equal: same-transfer-count
+ *   journeys never dominate each other, so later departures of one trip
+ *   stay in the results. The planner's contract is next-departure results,
+ *   not a RAPTOR earliest-arrival set — the audit's two-axis wording would
+ *   prune every run but the earliest of each trip, and Plan D's frequency
+ *   tests assert all three runs of one trip are returned.
+ * - Walking is a third axis: a rider who walks 900 m to board a direct
+ *   bus has not taken the same journey as a rider who boards at the
+ *   origin and transfers. Without it, every transfer journey would be
+ *   pruned whenever the connecting stop is walkable from the origin,
+ *   which is most of the time inside a 2 km walk area.
+ *
+ * The search-time top-N cutoff (`journeyCutoff`, `maxCandidates`) is
+ * untouched: dominance runs at selection time only, over whatever the
+ * search found. The result is capped at [maxJourneys] with at least one
+ * representative per transfer count present, so a slower 0-transfer
+ * direct always survives when one exists.
+ */
+internal fun selectParetoOptimal(
+    journeys: List<JourneyOption>,
+    maxJourneys: Int,
+): List<JourneyOption> {
+    if (journeys.isEmpty() || maxJourneys <= 0) return emptyList()
+    val nonDominated = journeys.filter { candidate ->
+        journeys.none { other ->
+            other !== candidate &&
+                other.transferCount < candidate.transferCount &&
+                other.arrival <= candidate.arrival &&
+                other.walkMeters <= candidate.walkMeters
+        }
+    }.sortedBy { it.arrival }
+    if (nonDominated.size <= maxJourneys) return nonDominated
+    // Cap: reserve the earliest journey of each transfer count first, then
+    // fill the remaining slots by arrival. (When maxJourneys is smaller
+    // than the number of transfer counts present the cap wins — there are
+    // not enough slots for every count — so the earliest arrivals fill it.)
+    val representatives = mutableListOf<JourneyOption>()
+    val seenCounts = mutableSetOf<Int>()
+    for (journey in nonDominated) {
+        if (seenCounts.add(journey.transferCount)) representatives += journey
+    }
+    val rest = nonDominated.filter { journey -> representatives.none { it === journey } }
+    val chosen = if (representatives.size > maxJourneys) {
+        nonDominated.take(maxJourneys)
+    } else {
+        representatives + rest.take(maxJourneys - representatives.size)
+    }
+    return chosen.sortedBy { it.arrival }
+}
+
+/** Total walked metres across a journey's walk legs (access + egress). */
+private val JourneyOption.walkMeters: Double
+    get() = legs.filterIsInstance<Leg.WalkLeg>().sumOf { it.meters }
 
 fun haversineMeters(a: GeoPoint, b: GeoPoint): Double = GeoMath.distanceMeters(a, b)
 
