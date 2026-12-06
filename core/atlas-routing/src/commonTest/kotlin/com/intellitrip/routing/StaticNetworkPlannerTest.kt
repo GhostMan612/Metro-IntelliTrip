@@ -953,6 +953,180 @@ class StaticNetworkPlannerTest {
         }
         assertIs<TimeoutCancellationException>(outcome.exceptionOrNull())
     }
+
+    @Test
+    fun negativeDeltaFrequencyRunIsSkipped() {
+        // Audit M4 / Plan D acceptance: the template's first stop arrives
+        // 07:55 but departs 08:02, and the frequency window starts at
+        // 00:00 — so the midnight-anchored run shifts that arrival to
+        // -00:07:00 (-420 s) and GtfsServiceTime.ofSeconds throws before the old
+        // post-hoc "< 0" guard could ever fire. The run must be skipped,
+        // not throw, and later runs must still plan.
+        val net = RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = RoutingFixtures.network.stops,
+            // C1 only: the fixture's T1/T2 trips would add three
+            // earlier-arriving journeys (T1 direct to S2, T1 -> T2, T2
+            // direct from S2 — S2 is inside the 2 km walk area at both
+            // ends), filling the planner's 5-journey cap and crowding out
+            // the 09:00 run, which is a maxJourneys artifact, not a Plan D
+            // behavior. Same shape as overMaxFrequencyRunIsSkipped below.
+            trips = listOf(RoutingFixtures.tripC1),
+            stopTimes = RoutingFixtures.stopTimes.filter { it.tripKey != RoutingFixtures.tripC1.key } +
+                listOf(
+                    com.intellitrip.domain.StopTime(RoutingFixtures.tripC1.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S1"), 1, com.intellitrip.domain.GtfsServiceTime.parse("07:55:00"), com.intellitrip.domain.GtfsServiceTime.parse("08:02:00"), null, null, null, null),
+                    com.intellitrip.domain.StopTime(RoutingFixtures.tripC1.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S3"), 2, com.intellitrip.domain.GtfsServiceTime.parse("08:30:00"), com.intellitrip.domain.GtfsServiceTime.parse("08:30:00"), null, null, null, null),
+                ),
+            frequencies = listOf(
+                com.intellitrip.domain.Frequency(
+                    tripKey = RoutingFixtures.tripC1.key,
+                    startTime = com.intellitrip.domain.GtfsServiceTime.parse("00:00:00"),
+                    endTime = com.intellitrip.domain.GtfsServiceTime.parse("09:00:00"),
+                    headwaySeconds = 3600,
+                    exactTimes = 0,
+                ),
+            ),
+        )
+        val p = StaticNetworkPlanner(net, RoutingFixtures.zone)
+        val depart = LocalDateTime(RoutingFixtures.serviceDate.year, RoutingFixtures.serviceDate.monthNumber, RoutingFixtures.serviceDate.dayOfMonth, 6, 50, 0)
+            .toInstant(RoutingFixtures.zone)
+        val result = kotlinx.coroutines.runBlocking { p.plan(RoutingFixtures.request(departAt = depart)) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        val t3Legs = result.data
+            .flatMap { it.legs }
+            .filterIsInstance<Leg.Transit>()
+            .filter { it.tripKey == RoutingFixtures.tripC1.key }
+        // Runs at 07:00, 08:00 and 09:00 survive; the 00:00 run (arrival
+        // -07:00) is skipped, not fatal.
+        assertEquals(
+            listOf(7, 8, 9).map { hour ->
+                LocalDateTime(RoutingFixtures.serviceDate.year, RoutingFixtures.serviceDate.monthNumber, RoutingFixtures.serviceDate.dayOfMonth, hour, 0, 0)
+                    .toInstant(RoutingFixtures.zone)
+            },
+            t3Legs.map { it.departure }.sorted(),
+            "negative-delta run must be skipped and later runs kept, got ${t3Legs.map { it.departure }}",
+        )
+        val earliest = t3Legs.minBy { it.departure }
+        assertEquals(
+            LocalDateTime(RoutingFixtures.serviceDate.year, RoutingFixtures.serviceDate.monthNumber, RoutingFixtures.serviceDate.dayOfMonth, 7, 28, 0)
+                .toInstant(RoutingFixtures.zone),
+            earliest.arrival,
+            "28 min duration preserved on the shifted run",
+        )
+    }
+
+    @Test
+    fun overMaxFrequencyRunIsSkipped() {
+        // Audit M4 / Plan D acceptance: the template runs 25:00 -> 26:00
+        // and the frequency window runs to the 99:59:59 GTFS cap, so the
+        // 99:00 run shifts the 26:00 alighting to 100:00:00 — past
+        // MAX_SECONDS — and ofSeconds throws. The run must be skipped, not
+        // throw, and the in-range runs must still plan. MAX_SECONDS itself
+        // is not widened: 99:59:59 stays the cap.
+        val net = RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = RoutingFixtures.network.stops,
+            trips = listOf(RoutingFixtures.tripC1),
+            stopTimes = listOf(
+                com.intellitrip.domain.StopTime(RoutingFixtures.tripC1.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S1"), 1, com.intellitrip.domain.GtfsServiceTime.parse("25:00:00"), com.intellitrip.domain.GtfsServiceTime.parse("25:00:00"), null, null, null, null),
+                com.intellitrip.domain.StopTime(RoutingFixtures.tripC1.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S3"), 2, com.intellitrip.domain.GtfsServiceTime.parse("26:00:00"), com.intellitrip.domain.GtfsServiceTime.parse("26:00:00"), null, null, null, null),
+            ),
+            frequencies = listOf(
+                com.intellitrip.domain.Frequency(
+                    tripKey = RoutingFixtures.tripC1.key,
+                    startTime = com.intellitrip.domain.GtfsServiceTime.parse("24:00:00"),
+                    endTime = com.intellitrip.domain.GtfsServiceTime.parse("99:59:59"),
+                    headwaySeconds = 3600,
+                    exactTimes = 0,
+                ),
+            ),
+        )
+        val p = StaticNetworkPlanner(net, RoutingFixtures.zone)
+        // 25:00 on the Monday service date is Tuesday 01:00; plan from
+        // 00:50 so the 25:00 run is the earliest catchable one.
+        val depart = LocalDateTime(2026, 10, 6, 0, 50, 0).toInstant(RoutingFixtures.zone)
+        val result = kotlinx.coroutines.runBlocking { p.plan(RoutingFixtures.request(departAt = depart)) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        val t3Legs = result.data
+            .flatMap { it.legs }
+            .filterIsInstance<Leg.Transit>()
+            .filter { it.tripKey == RoutingFixtures.tripC1.key }
+        assertEquals(
+            listOf(1, 2, 3).map { hour ->
+                LocalDateTime(2026, 10, 6, hour, 0, 0).toInstant(RoutingFixtures.zone)
+            },
+            t3Legs.map { it.departure }.sorted(),
+            "over-cap runs must be skipped and in-range runs kept, got ${t3Legs.map { it.departure }}",
+        )
+        val earliest = t3Legs.minBy { it.departure }
+        assertEquals(LocalDateTime(2026, 10, 6, 2, 0, 0).toInstant(RoutingFixtures.zone), earliest.arrival)
+    }
+
+    @Test
+    fun earliestCatchableRunSkipsNegativeShift() {
+        // Audit M4 / Plan D acceptance, second ofSeconds site: the onward
+        // leg of a transfer goes through earliestCatchableRun, not
+        // expandedRuns. T1 arrives at S2 at 00:05; the onward frequency
+        // trip's template arrives 07:55 but departs 08:02, and the
+        // closed-form delta for the earliest catchable run (-07:57:00)
+        // shifts that arrival to -00:02:00 — ofSeconds throws. The run must
+        // not throw and must not vanish either: the next headway step
+        // (1 min headway) shifts the arrival back to 00:00:00, so the
+        // earliest catchable run departs 00:07 and arrives 00:35.
+        val t2Times = listOf(
+            com.intellitrip.domain.StopTime(RoutingFixtures.tripB1.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"), 1, com.intellitrip.domain.GtfsServiceTime.parse("07:55:00"), com.intellitrip.domain.GtfsServiceTime.parse("08:02:00"), null, null, null, null),
+            com.intellitrip.domain.StopTime(RoutingFixtures.tripB1.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S3"), 2, com.intellitrip.domain.GtfsServiceTime.parse("08:30:00"), com.intellitrip.domain.GtfsServiceTime.parse("08:30:00"), null, null, null, null),
+        )
+        val t1Times = listOf(
+            com.intellitrip.domain.StopTime(RoutingFixtures.tripA1.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S1"), 1, com.intellitrip.domain.GtfsServiceTime.parse("00:02:00"), com.intellitrip.domain.GtfsServiceTime.parse("00:02:00"), null, null, null, null),
+            com.intellitrip.domain.StopTime(RoutingFixtures.tripA1.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"), 2, com.intellitrip.domain.GtfsServiceTime.parse("00:05:00"), com.intellitrip.domain.GtfsServiceTime.parse("00:05:00"), null, null, null, null),
+        )
+        val net = RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = RoutingFixtures.network.stops,
+            trips = listOf(RoutingFixtures.tripA1, RoutingFixtures.tripB1),
+            stopTimes = t1Times + t2Times,
+            frequencies = listOf(
+                com.intellitrip.domain.Frequency(
+                    tripKey = RoutingFixtures.tripB1.key,
+                    startTime = com.intellitrip.domain.GtfsServiceTime.parse("00:00:00"),
+                    endTime = com.intellitrip.domain.GtfsServiceTime.parse("09:00:00"),
+                    headwaySeconds = 60,
+                    exactTimes = 0,
+                ),
+            ),
+        )
+        val p = StaticNetworkPlanner(net, RoutingFixtures.zone)
+        val depart = LocalDateTime(RoutingFixtures.serviceDate.year, RoutingFixtures.serviceDate.monthNumber, RoutingFixtures.serviceDate.dayOfMonth, 0, 0, 0)
+            .toInstant(RoutingFixtures.zone)
+        val result = kotlinx.coroutines.runBlocking { p.plan(RoutingFixtures.request(departAt = depart)) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        val transfer = result.data.firstOrNull { journey ->
+            val transits = journey.legs.filterIsInstance<Leg.Transit>()
+            transits.size == 2 &&
+                transits[0].tripKey == RoutingFixtures.tripA1.key &&
+                transits[1].tripKey == RoutingFixtures.tripB1.key
+        }
+        assertNotNull(transfer, "expected a T1 -> T2 transfer journey, got ${result.data.map { it.id }}")
+        val onward = transfer.legs.filterIsInstance<Leg.Transit>().last()
+        assertEquals(
+            LocalDateTime(RoutingFixtures.serviceDate.year, RoutingFixtures.serviceDate.monthNumber, RoutingFixtures.serviceDate.dayOfMonth, 0, 7, 0)
+                .toInstant(RoutingFixtures.zone),
+            onward.departure,
+            "earliest catchable run is the first in-range headway step, got ${onward.departure}",
+        )
+        assertEquals(
+            LocalDateTime(RoutingFixtures.serviceDate.year, RoutingFixtures.serviceDate.monthNumber, RoutingFixtures.serviceDate.dayOfMonth, 0, 35, 0)
+                .toInstant(RoutingFixtures.zone),
+            onward.arrival,
+        )
+    }
 }
 
 /**

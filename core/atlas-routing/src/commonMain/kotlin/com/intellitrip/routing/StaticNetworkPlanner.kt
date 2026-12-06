@@ -719,6 +719,27 @@ class StaticNetworkPlanner(
     }
 
     /**
+     * Earliest and latest schedule seconds across all arrival/departure
+     * times in [times], or null when the trip carries no times at all.
+     * Frequency expansion shifts every stop time by one delta, so a whole
+     * run is inside the GTFS `0..MAX_SECONDS` domain exactly when both
+     * extremes are — which lets both expansion sites validate the shifted
+     * range *before* calling `GtfsServiceTime.ofSeconds` (audit M4).
+     */
+    private fun timeRangeSeconds(times: List<StopTime>): Pair<Int, Int>? {
+        var min: Int? = null
+        var max: Int? = null
+        for (st in times) {
+            for (time in listOfNotNull(st.arrivalTime, st.departureTime)) {
+                val seconds = time.secondsSinceServiceDayStart
+                if (min == null || seconds < min) min = seconds
+                if (max == null || seconds > max) max = seconds
+            }
+        }
+        return if (min == null || max == null) null else min to max
+    }
+
+    /**
      * Expands a template trip into its actual runs.
      *
      * Frequency-based trips (`exact_times=0` or absent) repeat their
@@ -745,6 +766,11 @@ class StaticNetworkPlanner(
         if (freqs.isNullOrEmpty()) return listOf(times[boardIndex] to times)
         val firstDepSec = times.firstOrNull()?.departureTime?.secondsSinceServiceDayStart ?: return listOf(times[boardIndex] to times)
         val out = mutableListOf<Pair<StopTime, List<StopTime>>>()
+        // The whole run shifts by one delta, so the run is in range exactly
+        // when its earliest and latest stop times are (see timeRangeSeconds).
+        // Null when the trip carries no times at all; then no ofSeconds call
+        // below can throw and the guard is vacuous.
+        val timeRange = timeRangeSeconds(times)
         // Schedule-based rows run at the template's published times; only
         // frequency-based rows expand into headway runs (see Frequency).
         val hasScheduleBasedRow = freqs.any { it.isScheduleBased }
@@ -759,15 +785,29 @@ class StaticNetworkPlanner(
             while (runStart <= freq.endTime.secondsSinceServiceDayStart && count < 300) {
                 checkCancelled()
                 val delta = runStart - firstDepSec
+                // Audit M4: validate the shifted range *before* constructing
+                // any time. GtfsServiceTime.ofSeconds throws outside
+                // 0..MAX_SECONDS, so the old post-hoc "< 0" check after the
+                // map could never fire — the "skip negative runs" guard was
+                // dead code. Skip runs whose shifted times would go negative
+                // (bad template alignment: a frequency window starting before
+                // the template's first departure) or past the 99:59:59 GTFS
+                // domain cap, matching the board's `seconds >= 0` guard
+                // (DepartureBoard.kt). Do not widen MAX_SECONDS. Later runs
+                // shift further forward, so a skipped negative run can still
+                // be followed by valid ones; a run past the cap can only be
+                // followed by runs further past it, but skipping per run
+                // keeps the rule uniform and obviously correct.
+                if (timeRange != null &&
+                    (timeRange.first + delta < 0 || timeRange.second + delta > GtfsServiceTime.MAX_SECONDS)
+                ) {
+                    runStart += headway; count++; continue
+                }
                 val shifted = times.map { st ->
                     st.copy(
                         arrivalTime = st.arrivalTime?.let { GtfsServiceTime.ofSeconds(it.secondsSinceServiceDayStart + delta) },
                         departureTime = st.departureTime?.let { GtfsServiceTime.ofSeconds(it.secondsSinceServiceDayStart + delta) },
                     )
-                }
-                // Skip runs whose shifted times go negative (bad template alignment).
-                if (shifted.any { (it.departureTime?.secondsSinceServiceDayStart ?: 0) < 0 }) {
-                    runStart += headway; count++; continue
                 }
                 out += shifted[boardIndex] to shifted
                 runStart += headway
@@ -1095,6 +1135,8 @@ class StaticNetworkPlanner(
         val firstDeparture =
             times.firstOrNull()?.departureTime?.secondsSinceServiceDayStart?.toLong() ?: return null
         val minDeparture = times.mapNotNull { it.departureTime?.secondsSinceServiceDayStart }.minOrNull() ?: 0
+        // See timeRangeSeconds: the whole run shifts by one delta.
+        val timeRange = timeRangeSeconds(times)
         var bestDelta: Long? = null
         // Schedule-based rows contribute only the published template run
         // (delta 0), never a synthetic headway run.
@@ -1118,8 +1160,28 @@ class StaticNetworkPlanner(
             )
             var steps = ceilDiv(lowerBound - base, headway)
             if (steps < 0) steps = 0
-            val delta = base + steps * headway
+            var delta = base + steps * headway
             if (firstDeparture + delta > windowEnd) continue
+            // Audit M4: same guard as expandedRuns, applied per frequency
+            // before any time is constructed — ofSeconds throws outside
+            // 0..MAX_SECONDS. The lower bound above keeps departures
+            // non-negative, but an arrival earlier than the template's first
+            // departure (dwell at the board stop) can still go negative, and
+            // a late run can shift a stop past the 99:59:59 cap. A run whose
+            // earliest time would go negative is advanced to the next headway
+            // step — a later run shifts the same template forward, so it can
+            // still be the earliest catchable one; returning null here would
+            // wrongly drop a catchable run. A run already past the cap can
+            // only get worse with a larger delta, so that frequency yields
+            // nothing. The schedule-based delta 0 set above needs no guard:
+            // template times are valid by construction.
+            if (timeRange != null) {
+                if (timeRange.first + delta < 0) {
+                    delta += ceilDiv((-(timeRange.first + delta)).toLong(), headway) * headway
+                    if (firstDeparture + delta > windowEnd) continue
+                }
+                if (timeRange.second + delta > GtfsServiceTime.MAX_SECONDS) continue
+            }
             if (bestDelta == null || delta < bestDelta!!) bestDelta = delta
         }
         val delta = bestDelta ?: return null
