@@ -1027,7 +1027,12 @@ class StaticNetworkPlanner(
      * - `transfers.txt` pairs from the arrival stop (excluding NO_TRANSFER).
      *
      * A connection is only catchable if its buffer covers walking time plus
-     * the feed's `min_transfer_time`. Walking speed comes from the request.
+     * the feed's `min_transfer_time`, floored at
+     * `DEFAULT_MIN_TRANSFER_SECONDS` for every transfer kind — including a
+     * same-stop transfer, where the rider still needs time to alight and
+     * board. Walking speed comes from the request. Realtime predictions
+     * never shrink the buffer: feasibility is decided on the static
+     * timetable, and the predicted buffer is informational only.
      */
     private fun earliestConnection(
         firstAlight: StopTime,
@@ -1043,7 +1048,10 @@ class StaticNetworkPlanner(
         val fromLocation = fromStop?.location
         // Candidate boarding stops with their required pre-departure buffer.
         val boardingStops = LinkedHashMap<StopKey, Long>()
-        boardingStops[firstAlight.stopKey] = 0L
+        // Audit M10 / Plan J: a same-stop transfer is never a 0-second
+        // connection. No walking is involved, but the rider still needs
+        // time to alight and board, so the minimum boarding buffer applies.
+        boardingStops[firstAlight.stopKey] = DEFAULT_MIN_TRANSFER_SECONDS
         // Same-station siblings: platforms within one station complex. The
         // sibling list is indexed on the network; scanning every stop here was
         // an O(stops) cost inside the hottest loop in the search.
@@ -1057,7 +1065,16 @@ class StaticNetworkPlanner(
                 checkCancelled()
                 if (stop.key == firstAlight.stopKey) continue
                 val walking = haversineMeters(fromLocation, stop.location)
-                val secs = (walking / walkSpeedMps).toLong()
+                val walkSeconds = (walking / walkSpeedMps).toLong()
+                // Audit M10 / Plan J: a transfers.txt row for this sibling
+                // pair contributes its feed min_transfer_time on top of the
+                // walk; every sibling transfer still respects the minimum
+                // boarding buffer.
+                val feedMinSeconds = network.transfersByFromStop[firstAlight.stopKey]
+                    .orEmpty()
+                    .firstOrNull { it.toStopKey == stop.key && it.type != com.intellitrip.domain.TransferType.NO_TRANSFER }
+                    ?.minTransferSeconds?.toLong()
+                val secs = maxOf(walkSeconds + (feedMinSeconds ?: 0L), DEFAULT_MIN_TRANSFER_SECONDS)
                 boardingStops[stop.key] = minOf(boardingStops[stop.key] ?: Long.MAX_VALUE, secs)
             }
         }
@@ -1067,8 +1084,16 @@ class StaticNetworkPlanner(
             if (transfer.type == com.intellitrip.domain.TransferType.NO_TRANSFER) continue
             val toStop = network.stopsByKey[transfer.toStopKey] ?: continue
             val walking = if (fromLocation != null) haversineMeters(fromLocation, toStop.location) else 0.0
-            val secs = (walking / walkSpeedMps).toLong() + (transfer.minTransferSeconds ?: 0)
-            boardingStops[transfer.toStopKey] = minOf(boardingStops[transfer.toStopKey] ?: Long.MAX_VALUE, secs.toLong())
+            // Audit M10 / Plan J: no min_transfer_time in the feed means the
+            // default buffer, not zero; a larger feed value wins over the
+            // default. The minimum boarding buffer is a floor on every
+            // transfer kind, so an explicit small feed value cannot shrink
+            // the buffer below it either.
+            val secs = maxOf(
+                (walking / walkSpeedMps).toLong() + (transfer.minTransferSeconds?.toLong() ?: DEFAULT_MIN_TRANSFER_SECONDS),
+                DEFAULT_MIN_TRANSFER_SECONDS,
+            )
+            boardingStops[transfer.toStopKey] = minOf(boardingStops[transfer.toStopKey] ?: Long.MAX_VALUE, secs)
         }
         var best: Quad<Trip, StopTime, Duration, List<StopTime>>? = null
         var bestDepartureSeconds: Long? = null
@@ -1356,6 +1381,27 @@ class StaticNetworkPlanner(
 
     companion object {
         private const val MAX_TWO_TRANSFER_CANDIDATES = 120
+
+        /**
+         * Minimum boarding buffer, in seconds, applied to every transfer kind
+         * in `earliestConnection` (audit M10 / Plan J). A departing trip is
+         * never offered until at least this long after the rider alights,
+         * even for a same-stop transfer where no walking is involved:
+         * alighting and boarding still take time, and a 0-second connection
+         * is not catchable.
+         *
+         * The book's default is 180 s; the smaller same-platform value
+         * (60 s) is used here because the same-stop case this floor binds on
+         * is a same-platform alight-and-board move, while the book's 180 s
+         * covers general inter-station transfers, which already exceed 60 s
+         * through their walking time. A feed `min_transfer_time` larger
+         * than this floor still wins (it is added to the walking time).
+         *
+         * Realtime predictions never shrink this buffer: connection
+         * feasibility is decided on the static timetable only, and the
+         * predicted buffer on `TransferConnection` is informational.
+         */
+        internal const val DEFAULT_MIN_TRANSFER_SECONDS = 60L
 
         private fun minInstant(a: Instant?, b: Instant?, c: Instant? = null): Instant? {
             var best = a

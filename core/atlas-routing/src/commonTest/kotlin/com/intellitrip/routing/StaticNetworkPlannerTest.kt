@@ -467,6 +467,192 @@ class StaticNetworkPlannerTest {
         assertTrue(walking.inWholeSeconds > 0, "walking transfer must carry walking time, got $walking")
     }
 
+    /**
+     * Audit M10 / Plan J acceptance tests. Each builds an isolated network
+     * with only T1 (S1 -> S2, arriving 08:10) and T2 (onward to S3), so the
+     * transfer journey under test can never be crowded out by fixture trips
+     * (the planner caps results at maxJourneys = 5).
+     */
+    private fun singleTransferNetwork(
+        secondBoardStop: String = "S2",
+        secondDeparture: String,
+        secondArrival: String = "08:25:00",
+        stops: List<com.intellitrip.domain.Stop> = RoutingFixtures.network.stops,
+        transfers: List<com.intellitrip.domain.Transfer> = emptyList(),
+    ): RoutingNetwork {
+        val times = RoutingFixtures.stopTimes.filter { it.tripKey == RoutingFixtures.tripA1.key } +
+            listOf(
+                com.intellitrip.domain.StopTime(
+                    tripKey = RoutingFixtures.tripB1.key,
+                    stopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, secondBoardStop),
+                    stopSequence = 1,
+                    arrivalTime = com.intellitrip.domain.GtfsServiceTime.parse(secondDeparture),
+                    departureTime = com.intellitrip.domain.GtfsServiceTime.parse(secondDeparture),
+                    pickupType = null, dropOffType = null, timepoint = null, shapeDistTraveled = null,
+                ),
+                com.intellitrip.domain.StopTime(
+                    tripKey = RoutingFixtures.tripB1.key,
+                    stopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S3"),
+                    stopSequence = 2,
+                    arrivalTime = com.intellitrip.domain.GtfsServiceTime.parse(secondArrival),
+                    departureTime = com.intellitrip.domain.GtfsServiceTime.parse(secondArrival),
+                    pickupType = null, dropOffType = null, timepoint = null, shapeDistTraveled = null,
+                ),
+            )
+        return RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = stops,
+            trips = listOf(RoutingFixtures.tripA1, RoutingFixtures.tripB1),
+            stopTimes = times,
+            transfers = transfers,
+        )
+    }
+
+    private fun planSingleTransfer(network: RoutingNetwork): List<com.intellitrip.domain.JourneyOption> {
+        val planner = StaticNetworkPlanner(network, RoutingFixtures.zone)
+        val result = runBlocking { planner.plan(RoutingFixtures.request()) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        return result.data
+    }
+
+    @Test
+    fun sameStopDepartureAtArrivalIsNotOffered() {
+        // Audit M10 / Plan J: T1 arrives at S2 at 08:10; T2 leaving S2 in
+        // the same second was "catchable" under the old 0 s same-stop buffer.
+        val journeys = planSingleTransfer(singleTransferNetwork(secondDeparture = "08:10:00"))
+        assertTrue(
+            journeys.none { it.transfers.isNotEmpty() },
+            "a departure at arrival + 0 s must never be offered, got ${journeys.map { it.id }}",
+        )
+    }
+
+    @Test
+    fun sameStopDepartureAtDefaultBufferIsOffered() {
+        // Departure exactly DEFAULT_MIN_TRANSFER_SECONDS after arrival is the
+        // earliest catchable one (earliestCatchableRun admits departures at
+        // or after the earliest boarding second).
+        val journeys = planSingleTransfer(singleTransferNetwork(secondDeparture = "08:11:00"))
+        val journey = journeys.firstOrNull { it.transfers.isNotEmpty() }
+        assertNotNull(journey, "departure at arrival + default buffer must be offered, got ${journeys.map { it.id }}")
+        assertEquals(
+            StaticNetworkPlanner.DEFAULT_MIN_TRANSFER_SECONDS.seconds,
+            journey.transfers.single().scheduledBuffer,
+        )
+    }
+
+    @Test
+    fun largerFeedMinTransferTimeWins() {
+        // S4 is ~110 m north of S2 (walk ~82 s at 1.35 m/s). transfers.txt
+        // S2 -> S4 sets min_transfer_time 300 s, so the buffer is
+        // walk + 300 s (~382 s) — a departure 180 s after arrival is past
+        // the default buffer but still not catchable.
+        val s4 = com.intellitrip.domain.Stop(
+            com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S4"), "S4", "Fourth", null,
+            GeoPoint(44.9870, -93.2650), null, 0, null, null,
+        )
+        val stops = RoutingFixtures.network.stops + s4
+        val transfers = listOf(
+            com.intellitrip.domain.Transfer(
+                fromStopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"),
+                toStopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S4"),
+                type = com.intellitrip.domain.TransferType.TRANSFER,
+                minTransferSeconds = 300,
+            ),
+        )
+        val early = planSingleTransfer(
+            singleTransferNetwork(secondBoardStop = "S4", secondDeparture = "08:13:00", secondArrival = "08:30:00", stops = stops, transfers = transfers),
+        )
+        assertTrue(
+            early.none { it.transfers.isNotEmpty() },
+            "departure 180 s after arrival must not beat a 300 s feed min_transfer_time, got ${early.map { it.id }}",
+        )
+        val onTime = planSingleTransfer(
+            singleTransferNetwork(secondBoardStop = "S4", secondDeparture = "08:17:00", secondArrival = "08:30:00", stops = stops, transfers = transfers),
+        )
+        assertNotNull(
+            onTime.firstOrNull { it.transfers.isNotEmpty() },
+            "departure 420 s after arrival must clear walk (~82 s) + 300 s feed buffer, got ${onTime.map { it.id }}",
+        )
+    }
+
+    @Test
+    fun siblingStationFeedMinTransferTimeIsHonoured() {
+        // S2 and S2B share parent station ST at the same coordinates, so the
+        // walk is 0 s; transfers.txt S2 -> S2B sets min_transfer_time 120 s.
+        // A departure at +60 s clears the default buffer but not the feed value.
+        val station = com.intellitrip.domain.Stop(
+            com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "ST"), "ST", "Central", null,
+            GeoPoint(44.9860, -93.2650), null, 1, null, null,
+        )
+        val s2 = com.intellitrip.domain.Stop(
+            com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"), "S2", "Second", null,
+            GeoPoint(44.9860, -93.2650), null, 0, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "ST"), null,
+        )
+        val s2b = com.intellitrip.domain.Stop(
+            com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2B"), "S2B", "Second B", null,
+            GeoPoint(44.9860, -93.2650), null, 0, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "ST"), null,
+        )
+        val stops = listOf(RoutingFixtures.network.stops[0], s2, RoutingFixtures.network.stops[2], station, s2b)
+        val transfers = listOf(
+            com.intellitrip.domain.Transfer(
+                fromStopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"),
+                toStopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2B"),
+                type = com.intellitrip.domain.TransferType.TRANSFER,
+                minTransferSeconds = 120,
+            ),
+        )
+        val early = planSingleTransfer(
+            singleTransferNetwork(secondBoardStop = "S2B", secondDeparture = "08:11:00", stops = stops, transfers = transfers),
+        )
+        assertTrue(
+            early.none { it.transfers.isNotEmpty() },
+            "departure 60 s after arrival must not beat the sibling feed min_transfer_time of 120 s, got ${early.map { it.id }}",
+        )
+        val onTime = planSingleTransfer(
+            singleTransferNetwork(secondBoardStop = "S2B", secondDeparture = "08:12:00", stops = stops, transfers = transfers),
+        )
+        assertNotNull(
+            onTime.firstOrNull { it.transfers.isNotEmpty() },
+            "departure 120 s after arrival must clear the sibling feed min_transfer_time, got ${onTime.map { it.id }}",
+        )
+    }
+
+    @Test
+    fun transfersPairWithoutMinTransferTimeUsesDefaultBuffer() {
+        // S2 -> S4 with no min_transfer_time in the feed: the buffer is
+        // walk (~82 s) + the default, not walk alone. A departure 120 s
+        // after arrival clears the walk but not walk + default (~142 s).
+        val s4 = com.intellitrip.domain.Stop(
+            com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S4"), "S4", "Fourth", null,
+            GeoPoint(44.9870, -93.2650), null, 0, null, null,
+        )
+        val stops = RoutingFixtures.network.stops + s4
+        val transfers = listOf(
+            com.intellitrip.domain.Transfer(
+                fromStopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"),
+                toStopKey = com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S4"),
+                type = com.intellitrip.domain.TransferType.TRANSFER,
+                minTransferSeconds = null,
+            ),
+        )
+        val early = planSingleTransfer(
+            singleTransferNetwork(secondBoardStop = "S4", secondDeparture = "08:12:00", stops = stops, transfers = transfers),
+        )
+        assertTrue(
+            early.none { it.transfers.isNotEmpty() },
+            "departure 120 s after arrival must not beat walk (~82 s) + default buffer, got ${early.map { it.id }}",
+        )
+        val onTime = planSingleTransfer(
+            singleTransferNetwork(secondBoardStop = "S4", secondDeparture = "08:13:00", stops = stops, transfers = transfers),
+        )
+        assertNotNull(
+            onTime.firstOrNull { it.transfers.isNotEmpty() },
+            "departure 180 s after arrival must clear walk (~82 s) + default buffer, got ${onTime.map { it.id }}",
+        )
+    }
+
     @Test
     fun arriveByFiltersLateJourneys() {
         val req = RoutingFixtures.request().copy(
