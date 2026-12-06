@@ -136,6 +136,48 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
     private var alertsRefreshJob: Job? = null
     private var planningJob: Job? = null
 
+    /**
+     * True while the activity is at least STARTED (audit M15/M16, Plan O).
+     *
+     * Driven by MainActivity's lifecycle observer. The refresh and location jobs
+     * run only while this is true: [autoRefresh] is the rider's intent and
+     * survives backgrounding, while the jobs themselves are cancelled on stop
+     * and (for refresh) restarted on start. Defaults true because the ViewModel
+     * is created while the activity is in the foreground; the observer corrects
+     * it on the first lifecycle event.
+     */
+    private var isForeground = true
+
+    /** Test observation points: whether the background jobs are currently running. */
+    internal val isRefreshActive: Boolean get() = refreshJob?.isActive == true
+    internal val isLocationActive: Boolean get() = locationJob?.isActive == true
+
+    /**
+     * Activity entered STARTED: restart the refresh poll if the rider left it on.
+     *
+     * Location following deliberately does NOT resume here: following is an
+     * explicit tap, and backgrounding ends it (see [onBackground]). The rider
+     * taps Locate Me again to resume; the last known dot stays on the map.
+     */
+    fun onForeground() {
+        isForeground = true
+        if (_state.value.autoRefresh && refreshJob == null) startRefreshJob()
+    }
+
+    /**
+     * Activity left STARTED: stop all background work within one poll interval.
+     *
+     * The refresh job is cancelled but [AppState.autoRefresh] keeps the rider's
+     * intent, so [onForeground] restarts polling without user action. Location
+     * following ends outright via [stopFollowing] — its first real caller — so
+     * GPS updates stop when the app backgrounds.
+     */
+    fun onBackground() {
+        isForeground = false
+        cancelRefreshJob()
+        stopFollowing()
+    }
+
     init {
         // Saved places are rider-owned, so they load before anything touches the
         // network and are never gated on a feed being present.
@@ -638,12 +680,22 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
     fun toggleAutoRefresh() {
         val enabled = !_state.value.autoRefresh
         if (!enabled) {
-            refreshJob?.cancel()
-            refreshJob = null
+            cancelRefreshJob()
             update { it.copy(autoRefresh = false, status = "Auto refresh off") }
             return
         }
         update { it.copy(autoRefresh = true, status = "Auto refresh on (every 15s)") }
+        // Toggling on while backgrounded records the intent only; the poll
+        // starts when the activity foregrounds (see onForeground).
+        if (isForeground) startRefreshJob()
+    }
+
+    /**
+     * Starts the 15 s realtime poll. Only called while foreground: the loop
+     * itself has no lifecycle awareness, so every start site is gated by the
+     * caller ([toggleAutoRefresh], [onForeground]).
+     */
+    private fun startRefreshJob() {
         refreshJob = viewModelScope.launch {
             var failures = 0
             while (isActive) {
@@ -673,6 +725,11 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                 }
             }
         }
+    }
+
+    private fun cancelRefreshJob() {
+        refreshJob?.cancel()
+        refreshJob = null
     }
 
     /** The selected journey as map geometry; empty when there is nothing to draw. */
@@ -1055,6 +1112,18 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
             return
         }
         update { it.copy(locationDenied = false, status = "Locating…") }
+        startLocationCollection()
+    }
+
+    /**
+     * Collects GPS fixes until [stopFollowing] cancels the job.
+     *
+     * Split out of [onLocateMe] so the collection body has one start site.
+     * The job is cancelled on background via [onBackground] → [stopFollowing]
+     * and is not restarted on foreground: following ends when the app
+     * backgrounds, and the rider taps Locate Me again to resume.
+     */
+    private fun startLocationCollection() {
         // Tapping locate means "show me where I am", so it always re-centers on the
         // first fix regardless of the current scope. Only *subsequent* fixes respect
         // the follow limits below.
@@ -1099,6 +1168,11 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
     /** Says what the fix actually is, rather than implying it is live. */
     private fun locationStatus(fix: UserLocation): String = fix.describe()
 
+    /**
+     * Stops location following. Called when the activity backgrounds
+     * ([onBackground]) so GPS updates end when the app leaves the foreground;
+     * the rider re-taps Locate Me to resume.
+     */
     fun stopFollowing() {
         locationJob?.cancel()
         locationJob = null
