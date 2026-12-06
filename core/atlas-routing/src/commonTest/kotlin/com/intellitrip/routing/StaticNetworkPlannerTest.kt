@@ -27,7 +27,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** Test-only transport failure, standing in for any throwable the network layer reports. */
 class RoutingTransportException(message: String) : Exception(message)
@@ -229,6 +231,158 @@ class StaticNetworkPlannerTest {
             Instant.parse("2026-11-02T07:30:00Z"),
             com.intellitrip.domain.GtfsServiceTime.parse("25:30:00").instantOn(fallBack, RoutingFixtures.zone),
         )
+    }
+
+    // Audit M2 / Plan B fixtures: 2026-10-02 is a Friday, 2026-10-03 a
+    // Saturday (RoutingFixtures.serviceDate, 2026-10-05, is the Monday).
+    private val friday = LocalDate(2026, 10, 2)
+    private val saturday = LocalDate(2026, 10, 3)
+    private val fridayService = com.intellitrip.domain.ServiceKey(RoutingFixtures.feedId, "FRI")
+    private val nightTrip = com.intellitrip.domain.Trip(
+        key = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "N1"),
+        routeKey = RoutingFixtures.routeA.key,
+        serviceKey = fridayService,
+        headsign = null, directionId = 0, blockId = null, shapeKey = null, wheelchairAccessible = null,
+    )
+    private val nightTimes = listOf(
+        com.intellitrip.domain.StopTime(nightTrip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S1"), 1, com.intellitrip.domain.GtfsServiceTime.parse("25:15:00"), com.intellitrip.domain.GtfsServiceTime.parse("25:15:00"), null, null, null, null),
+        com.intellitrip.domain.StopTime(nightTrip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S3"), 2, com.intellitrip.domain.GtfsServiceTime.parse("25:45:00"), com.intellitrip.domain.GtfsServiceTime.parse("25:45:00"), null, null, null, null),
+    )
+
+    /** Friday-only network carrying the 25:15 overnight trip S1 -> S3. */
+    private fun fridayNightNetwork() = RoutingNetwork(
+        feedId = RoutingFixtures.feedId,
+        metadata = RoutingFixtures.network.metadata,
+        routes = RoutingFixtures.network.routes,
+        stops = RoutingFixtures.network.stops,
+        trips = listOf(nightTrip),
+        stopTimes = nightTimes,
+        calendars = listOf(
+            com.intellitrip.domain.Calendar(
+                serviceKey = fridayService,
+                daysOfWeek = setOf(DayOfWeek.FRIDAY),
+                startDate = friday.minus(1, DateTimeUnit.YEAR),
+                endDate = friday.plus(1, DateTimeUnit.YEAR),
+            ),
+        ),
+    )
+
+    private fun saturdayAt(hour: Int, minute: Int): Instant =
+        LocalDateTime(saturday.year, saturday.monthNumber, saturday.dayOfMonth, hour, minute).toInstant(RoutingFixtures.zone)
+
+    @Test
+    fun yesterdayServiceDayOvernightTripPlansAfterMidnight() {
+        // Audit M2 / Plan B acceptance: the Friday-only 25:15 trip planned
+        // at Sat 01:15 returns a journey with serviceDate Friday. Before
+        // the fix the planner derived one service date (Saturday) from
+        // departAt and the trip was invisible.
+        val p = StaticNetworkPlanner(fridayNightNetwork(), RoutingFixtures.zone)
+        val result = kotlinx.coroutines.runBlocking { p.plan(RoutingFixtures.request(departAt = saturdayAt(1, 15))) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        assertEquals(1, result.data.size, "expected the one overnight journey, got ${result.data.map { it.id }}")
+        val transit = result.data.single().legs.filterIsInstance<Leg.Transit>().single()
+        assertEquals(nightTrip.key, transit.tripKey)
+        assertEquals(friday, transit.serviceDate)
+        assertEquals(saturdayAt(1, 15), transit.departure)
+        assertEquals(saturdayAt(1, 45), transit.arrival)
+        assertTrue(result.data.single().id.contains("2026-10-02"), "journey id must carry the Friday service date, got ${result.data.single().id}")
+    }
+
+    @Test
+    fun yesterdayServiceDayOvernightTripGoneAfterDeparture() {
+        // Same trip planned at Sat 03:00, after its 01:15 departure,
+        // returns none: yesterday's service day is a candidate, not a
+        // free pass past the departure window.
+        val p = StaticNetworkPlanner(fridayNightNetwork(), RoutingFixtures.zone)
+        val result = kotlinx.coroutines.runBlocking { p.plan(RoutingFixtures.request(departAt = saturdayAt(3, 0))) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        assertTrue(result.data.isEmpty(), "departed overnight trip must not plan, got ${result.data.map { it.id }}")
+    }
+
+    @Test
+    fun overnightFrequencyRunIsNotDuplicatedAcrossServiceDates() {
+        // Audit M2 / Plan B acceptance: a frequency trip active on both
+        // dates produces the same physical departure twice — 26:00 on
+        // Friday service and 02:00 on Saturday service are one bus at
+        // Sat 02:00. The planner must return it once.
+        val freqTrip = com.intellitrip.domain.Trip(
+            key = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "F1"),
+            routeKey = RoutingFixtures.routeA.key,
+            serviceKey = RoutingFixtures.tripA1.serviceKey,
+            headsign = null, directionId = 0, blockId = null, shapeKey = null, wheelchairAccessible = null,
+        )
+        val freqTimes = listOf(
+            com.intellitrip.domain.StopTime(freqTrip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S1"), 1, com.intellitrip.domain.GtfsServiceTime.parse("00:30:00"), com.intellitrip.domain.GtfsServiceTime.parse("00:30:00"), null, null, null, null),
+            com.intellitrip.domain.StopTime(freqTrip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S3"), 2, com.intellitrip.domain.GtfsServiceTime.parse("01:00:00"), com.intellitrip.domain.GtfsServiceTime.parse("01:00:00"), null, null, null, null),
+        )
+        val net = RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = RoutingFixtures.network.stops,
+            trips = listOf(freqTrip),
+            stopTimes = freqTimes,
+            frequencies = listOf(
+                com.intellitrip.domain.Frequency(
+                    tripKey = freqTrip.key,
+                    startTime = com.intellitrip.domain.GtfsServiceTime.parse("00:00:00"),
+                    endTime = com.intellitrip.domain.GtfsServiceTime.parse("27:00:00"),
+                    headwaySeconds = 3600,
+                    exactTimes = 0,
+                ),
+            ),
+        )
+        val p = StaticNetworkPlanner(net, RoutingFixtures.zone)
+        val result = kotlinx.coroutines.runBlocking { p.plan(RoutingFixtures.request(departAt = saturdayAt(1, 15))) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        // Friday-service runs at Sat 02:00 + 03:00, Saturday-service runs
+        // at Sat 02:00 + 03:00 + 04:00: five candidates, three buses.
+        val departures = result.data
+            .flatMap { it.legs }
+            .filterIsInstance<Leg.Transit>()
+            .map { it.departure }
+        assertEquals(
+            listOf(saturdayAt(2, 0), saturdayAt(3, 0), saturdayAt(4, 0)),
+            departures.sorted(),
+            "each physical departure exactly once, got $departures",
+        )
+        // On a tie the surviving journey keeps yesterday's service date.
+        val twoAm = result.data.single { it.legs.filterIsInstance<Leg.Transit>().single().departure == saturdayAt(2, 0) }
+        assertEquals(friday, twoAm.legs.filterIsInstance<Leg.Transit>().single().serviceDate)
+        val fourAm = result.data.single { it.legs.filterIsInstance<Leg.Transit>().single().departure == saturdayAt(4, 0) }
+        assertEquals(saturday, fourAm.legs.filterIsInstance<Leg.Transit>().single().serviceDate)
+    }
+
+    @Test
+    fun plannerAgreesWithBoardOnOvernightDeparture() {
+        // Audit M2 / Plan B acceptance: board/planner agreement. The board
+        // lists departures from the surrounding service dates
+        // (DepartureBoard.occurrences); the app module is not visible from
+        // this test module, so the board rule is replicated here — one
+        // occurrence per active date whose instant falls in the board
+        // window — and the planner's journeys must match it exactly.
+        val net = fridayNightNetwork()
+        val now = saturdayAt(1, 15)
+        val boardOccurrences = (-1..1)
+            .map { saturday.plus(it, DateTimeUnit.DAY) }
+            .filter { net.isActive(fridayService, it) }
+            .map { date ->
+                com.intellitrip.domain.GtfsServiceTime.parse("25:15:00").instantOn(date, RoutingFixtures.zone) to date
+            }
+            .filter { (instant, _) -> instant >= now - 60.seconds && instant <= now + 2.hours }
+        assertEquals(
+            listOf(now to friday),
+            boardOccurrences,
+            "board fixture must show exactly the Friday 25:15 departure",
+        )
+        val p = StaticNetworkPlanner(net, RoutingFixtures.zone)
+        val result = kotlinx.coroutines.runBlocking { p.plan(RoutingFixtures.request(departAt = now)) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        val plannerDepartures = result.data
+            .flatMap { it.legs }
+            .filterIsInstance<Leg.Transit>()
+            .map { it.departure to it.serviceDate }
+        assertEquals(boardOccurrences, plannerDepartures, "planner must return exactly what the board shows")
     }
 
     @Test
