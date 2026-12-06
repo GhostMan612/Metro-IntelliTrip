@@ -108,9 +108,15 @@ class MbtilesOfflineTest {
 
         assertTrue("expected integrity rejection, got $result", result is MbtilesValidator.Result.Invalid)
         val invalid = result as MbtilesValidator.Result.Invalid
+        // The rootpage corruption is caught by the schema check (PRAGMA
+        // table_info throws "malformed database schema (tiles) - invalid
+        // rootpage") before PRAGMA integrity_check runs, so the rejection
+        // reason names the schema failure, not the integrity check. Either
+        // marker proves the corrupt archive is rejected with a visible reason.
         assertTrue(
             "unexpected reason: ${invalid.reason}",
-            invalid.reason.contains("integrity_check"),
+            invalid.reason.contains("integrity_check") ||
+                invalid.reason.contains("malformed database schema"),
         )
     }
 
