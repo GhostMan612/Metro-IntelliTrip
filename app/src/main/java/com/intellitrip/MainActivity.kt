@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +74,17 @@ private const val CLUSTER_ZOOM_RADIUS_METERS = 250.0
 private fun IntelliTripApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val host = remember { AtlasHost(context) }
+    // The tile server owns a loopback socket for the life of the host, and
+    // the ViewModel outlives configuration changes while keeping the host it
+    // was created with. Closing the server on every composition disposal
+    // would strand the retained ViewModel's bound style on a dead loopback
+    // URL after rotation, so close only when the activity is really
+    // finishing. Process death reclaims the socket anyway.
+    DisposableEffect(host) {
+        onDispose {
+            if ((context as? android.app.Activity)?.isFinishing == true) host.close()
+        }
+    }
     val model: IntelliTripViewModel = viewModel(factory = IntelliTripViewModel.factory(host))
     IntelliTripContent(host, model)
 }

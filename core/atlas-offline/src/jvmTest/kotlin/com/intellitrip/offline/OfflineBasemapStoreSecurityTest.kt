@@ -22,10 +22,16 @@ import kotlin.test.assertTrue
  */
 class OfflineBasemapStoreSecurityTest {
 
-    private fun store(minimumBytes: Long = 1024L): OfflineBasemapStore =
+    private fun store(
+        minimumBytes: Long = 1024L,
+        maximumBytes: Long = OfflineBasemapStore.MAX_ARCHIVE_BYTES,
+        mbtilesValidator: ((String) -> Boolean)? = null,
+    ): OfflineBasemapStore =
         OfflineBasemapStore(
             Files.createTempDirectory("basemap-sec").toString(),
             minimumBytes = minimumBytes,
+            maximumBytes = maximumBytes,
+            mbtilesValidator = mbtilesValidator,
         )
 
     private fun staged(size: Int = 4096): Path =
@@ -200,6 +206,74 @@ class OfflineBasemapStoreSecurityTest {
         val bound = assertNotNull(reloaded.styleFor(pkg, tileJsonUrl))
         assertTrue(bound.contains(tileJsonUrl), "style was not bound to local TileJSON: $bound")
         assertFalse(bound.contains("mbtiles://"), "the MBTiles placeholder survived binding")
+    }
+
+    @Test
+    fun oversizedPackageIsRejectedAtTheStoreLevel() {
+        val store = store(maximumBytes = 2048L)
+        val rejected = store.install("metro", "Oversized", staged().toString(), style)
+        assertTrue(rejected is InstallResult.Rejected)
+        assertTrue(rejected.reason.contains("larger than"), rejected.reason)
+        assertTrue(!store.hasPackage())
+    }
+
+    @Test
+    fun pmtilesStylesRejectRemoteResourcesButAllowAttributionLinks() {
+        val remoteResources = listOf(
+            """"url":"https://tiles.example.test/tiles.json"""",
+            """"tiles":["https:\/\/tiles.example.test\/{z}/{x}/{y}.pbf"]""",
+            """"sprite":"https://tiles.example.test/sprite"""",
+            """"glyphs":"https://tiles.example.test/fonts/{fontstack}/{range}.pbf"""",
+        )
+        remoteResources.forEach { resource ->
+            val styleJson =
+                """{"version":8,"sources":{"offline":{"type":"vector","url":"pmtiles://archive"}},"layers":[],$resource}"""
+            val result = BasemapStyleValidator.validate(styleJson, BasemapArchiveFormat.PMTILES)
+            assertTrue(
+                result is BasemapStyleValidator.Result.Invalid,
+                "remote resource was accepted: $resource",
+            )
+        }
+
+        val attributionOnly =
+            """{"version":8,"sources":{"offline":{"type":"vector","url":"pmtiles://archive","attribution":"https://tiles.example.test/license"}},"layers":[]}"""
+        assertEquals(
+            BasemapStyleValidator.Result.Valid,
+            BasemapStyleValidator.validate(attributionOnly, BasemapArchiveFormat.PMTILES),
+        )
+    }
+
+    @Test
+    fun mbtilesStyleForHonoursTheHostRevalidationHook() {
+        val mbtiles = PmtilesFixture.write(
+            Files.createTempFile("stage", ".mbtiles"),
+            PmtilesFixture.mbtiles(),
+        )
+        val mbtilesStyle = style.replace("pmtiles://", "mbtiles://")
+        val metadata = MbtilesMetadata(
+            minZoom = 2,
+            maxZoom = 12,
+            bounds = BasemapBounds(44.8, -93.4, 45.1, -92.9),
+            tileFormat = "pbf",
+        )
+        val tileJsonUrl = "http://127.0.0.1:12345/${"a".repeat(32)}/tilejson.json"
+        val rejecting = store(mbtilesValidator = { false })
+        val installed = rejecting.install(
+            "metro",
+            "Twin Cities",
+            mbtiles.toString(),
+            mbtilesStyle,
+            metadata,
+        )
+        assertTrue(installed is InstallResult.Installed, "install failed: $installed")
+        val pkg = (installed as InstallResult.Installed).pkg
+        assertNull(
+            rejecting.styleFor(pkg, tileJsonUrl),
+            "a host validator rejection must not bind the package",
+        )
+
+        val accepting = OfflineBasemapStore(rejecting.rootForTest(), mbtilesValidator = { true })
+        assertNotNull(accepting.styleFor(pkg, tileJsonUrl))
     }
 
     @Test

@@ -127,8 +127,28 @@ class AtlasHost(val context: Context) {
     val offlineRegistry = OfflineRegistry(JvmOfflineSnapshotPort(snapshotStore))
     val basemapStore = com.intellitrip.offline.OfflineBasemapStore(
         context.filesDir.toPath().resolve("basemaps").toString(),
+        // The store itself cannot open SQLite (it is platform-neutral), so
+        // the host supplies the full MBTiles revalidation for bind time: a
+        // package whose archive was tampered with after install must not be
+        // bound for rendering. See OfflineBasemapStore.styleFor.
+        mbtilesValidator = { path ->
+            MbtilesValidator.validate(java.io.File(path)) is MbtilesValidator.Result.Valid
+        },
     )
     private val mbtilesTileServer = MbtilesTileServer()
+
+    /**
+     * Releases the loopback tile server: its socket, worker pool and pooled
+     * archive connections.
+     *
+     * The host is effectively process-lifetime — the ViewModel outlives
+     * configuration changes and keeps the host it was created with — so this
+     * is only called when the activity is really finishing, never on
+     * rotation. See MainActivity.
+     */
+    fun close() {
+        mbtilesTileServer.close()
+    }
 
     fun basemapStyle(pkg: com.intellitrip.offline.BasemapPackage): String? {
         val tileJsonUrl = if (pkg.archiveFormat == com.intellitrip.offline.BasemapArchiveFormat.MBTILES) {
