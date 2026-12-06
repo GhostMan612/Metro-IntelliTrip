@@ -7,21 +7,24 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `f83691caa7335494922215fa3f6b75ce51a36b91`
-  (`f83691c` — fix(planner): Pareto-optimal result selection,
-  audit M13 Plan M, #42). The Atlas 0.4.0 release bump is the
-  child change carrying this snapshot.
-- CI on `f83691c`: **success** (run 47692947837, Build and verify +
+- **master:** `4abcad5b023b5bbefc0d4dabf1e37922028d83d5`
+  (`4abcad5b` — fix(cue): arrival-cue latch, audit T4-m1 Plan R,
+  #48). This snapshot is the Wave 2 reconciliation update to the
+  new master head; the Atlas 0.4.0 release bump (#43) and the CI
+  actions v5 bump (#46) have both merged since the previous
+  snapshot.
+- CI on `4abcad5b`: **success** (run 47698095276, Build and verify +
   Instrumented tests). Local `gradlew.bat test` passes at
   `48fccf7`; this bump changes no code.
 
 ## Open pull requests and issues
 
-- **None** apart from this Atlas 0.4.0 release-bump PR. Zero open
-  issues at snapshot time.
+- **None.** Zero open pull requests and zero open issues at
+  snapshot time.
 - PRs #24 (MBTiles offline basemap) and #25 (handbook masterbook)
-  merged 2026-12-06; audit fixes #35–#40 (M9, M1, M2, M4, M10, M5)
-  and #42 (M13) merged the same day.
+  merged 2026-12-06; audit fixes #35–#40 (M9, M1, M2, M4, M10, M5),
+  #42 (M13), #44 (M14), #45 (M12), #47 (M15–M17) and #48 (T4-m1)
+  merged the same day.
 
 ## Branches and tags
 
@@ -31,7 +34,7 @@ verified parent head below; the snapshot commit itself is its child.
   No stale remote branches remain.
 - Tags (local == remote): `archive/android-legacy-2026-11-08`,
   `atlas-v0.2.0`, `atlas-v0.3.0`, `atlas-v0.3.1`, `atlas-v0.3.2`,
-  `atlas-v0.3.3`.
+  `atlas-v0.3.3`, `atlas-v0.4.0`.
 - Local branches: `master` only. Two worktrees, both clean at the
   head above: this checkout on `master`, `C:\Metro IntelliTrip`
   detached at the same sha. No stashes. Lightweight GitHub
@@ -42,9 +45,11 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Atlas SDK publication state
 
-- `atlasVersion=0.4.0` on master (this bump); previous release
+- `atlasVersion=0.4.0` on master (bump #43, merged); previous release
   0.3.3: tag `atlas-v0.3.3` → `55eb754`, `atlas-maven` tip
   `8a0e2ae` published from `55eb754`.
+- **0.4.0 published:** tag `atlas-v0.4.0` exists and `atlas-maven`
+  tip is `eebd4ec` ("Atlas SDK 0.4.0 from `12aaeb1e`").
 - **Why 0.4.0, not 0.3.4:** public-API diff of `core/` between
   `55eb754` and the parent head is additive-with-defaults or
   internal throughout (new trailing constructor params all carry
@@ -54,12 +59,11 @@ verified parent head below; the snapshot commit itself is its child.
   replaced it with a domain member returning `Instant`. That is
   a binary signature change, so per the release rule this is a
   minor bump.
-- Publication: merging this bump and pushing tag `atlas-v0.4.0`
-  triggers `atlas-publish.yml`, after which `atlas-maven`
-  contains `com.intellitrip.atlas` 0.4.0 — including the C1
-  `stop_sequence` fix (#31) and the #35–#42 planner/time fixes
-  missing from 0.3.3. Per the immutable contract, 0.3.3 is not
-  republished.
+- Publication: tag `atlas-v0.4.0` triggered `atlas-publish.yml`,
+  and `atlas-maven` now contains `com.intellitrip.atlas` 0.4.0 —
+  including the C1 `stop_sequence` fix (#31) and the #35–#48
+  planner/time fixes missing from 0.3.3. Per the immutable
+  contract, 0.3.3 is not republished.
 
 ## Landed since the previous snapshot (`55eb754`)
 
@@ -74,7 +78,12 @@ verified parent head below; the snapshot commit itself is its child.
   noon-anchored service-day clock (#36, M1), yesterday service-day
   planning (#37, M2), frequency-expansion guard (#38, M4),
   transfer buffers (#39, M10), null stop-time legs (#40, M5),
-  Pareto-optimal selection (#42, M13).
+  Pareto-optimal selection (#42, M13), honest crow-flies walks
+  (#44, M14 — 1.4x transfer safety factor, straight-line label,
+  `bikes_allowed`), wheelchair step-free path (#45, M12),
+  lifecycle gate (#47, M15–M17), arrival-cue latch (#48, T4-m1).
+  Binary cache format is v4 (`bikes_allowed` in v3,
+  `wheelchair_boarding` in v4).
 
 ## Key open decisions
 
