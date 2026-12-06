@@ -126,9 +126,10 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
     /**
      * One audible arrival cue per selected journey, not per GPS callback.
      *
-     * Reset only when the rider starts or selects a different journey. The
-     * geofence can be entered repeatedly during one trip without ringing
-     * repeatedly.
+     * Read in the location loop via [ArrivalGate.shouldCue] and set to the
+     * journey id on the first cue. Reset only when the rider starts or
+     * selects a different journey. The geofence can be entered repeatedly
+     * during one trip without ringing repeatedly.
      */
     private var arrivalCuedJourneyId: String? = null
 
@@ -1132,9 +1133,28 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
         locationJob = viewModelScope.launch {
             host.location.positions().collect { fix ->
                 update { it.copy(userLocation = fix, status = locationStatus(fix)) }
-                // Arrival cue (V2): within 100m of the active journey's alight.
+                // Arrival cue (V2): one tone+vibrate per journey, within 100 m of
+                // the active journey's alight (audit T4-m1, Plan R).
+                //
+                // The latch is [arrivalCuedJourneyId], read here through
+                // [ArrivalGate.shouldCue] and set to the journey id on the first
+                // cue, so standing inside the radius cannot re-ring on every GPS
+                // fix. Previously the field was written but never read, and the
+                // cue fired per fix. The latch is cleared only by [planJourney]
+                // (re-plan) and [selectJourney] (a different journey), which
+                // re-arms the cue. Silent mode still suppresses the tone inside
+                // [ArrivalCue.playIfAllowed].
+                //
+                // The gate also requires a fresh, high-accuracy fix (<= 50 m): a
+                // coarse fix inside the radius is not evidence of arrival. The
+                // 100 m radius is unchanged (the book's 250 m is calibration,
+                // not a bug). The cue only runs while location following is
+                // active, i.e. after an explicit Locate Me tap ([onLocateMe]);
+                // it never starts itself. The cued journey is the drawn journey
+                // ([AppState.activeJourney]), so no separate UI-visibility gate
+                // is needed.
                 val journey = _state.value.activeJourney()
-                if (journey != null && fix.isFresh(Clock.System.now())) {
+                if (journey != null) {
                     journey.legs.lastOrNull()?.let { last ->
                         val dest = when (last) {
                             is com.intellitrip.domain.Leg.Transit -> _state.value.staticFeed?.stops?.firstOrNull { it.key == last.toStopKey }?.location
@@ -1142,8 +1162,13 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                             is com.intellitrip.domain.Leg.Other -> null
                         }
                         if (dest != null) {
-                            val dist = com.intellitrip.ui.DepartureBoard.metersBetween(fix.position, dest)
-                            if (dist < 100) com.intellitrip.ui.ArrivalCue.playIfAllowed(host.context, true)
+                            val shouldCue = ArrivalGate.shouldCue(
+                                fix, dest, journey.id, arrivalCuedJourneyId, Clock.System.now(),
+                            )
+                            if (shouldCue) {
+                                arrivalCuedJourneyId = journey.id
+                                com.intellitrip.ui.ArrivalCue.playIfAllowed(host.context, true)
+                            }
                         }
                     }
                 }
