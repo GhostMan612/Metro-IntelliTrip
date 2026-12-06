@@ -261,7 +261,14 @@ object DepartureBoard {
         val latest = now + horizon
         val out = mutableListOf<ScheduledDeparture>()
 
-        if (frequencies.isEmpty()) {
+        // Schedule-based rows (`exact_times=1`) run exactly at the published
+        // stop times: they are never expanded into headway runs. Only
+        // frequency-based rows expand (see Frequency.isScheduleBased).
+        val headwayFrequencies = frequencies.filter { !it.isScheduleBased }
+        val hasScheduleBasedRow = frequencies.any { it.isScheduleBased }
+        val first = firstDepartureSeconds ?: serviceTime.secondsSinceServiceDayStart
+
+        if (headwayFrequencies.isEmpty()) {
             activeDates.forEach { date ->
                 val instant = onServiceDate(serviceTime, date, zone)
                 if (instant >= earliest && instant <= latest) {
@@ -271,18 +278,41 @@ object DepartureBoard {
                         serviceDate = date,
                         stopId = stopId,
                         stopSequence = stopSequence,
+                        // A schedule-based trip runs once at its published
+                        // times; its realtime run start is the trip's first
+                        // departure, so predictions still join to it.
+                        frequencyRunStartSeconds = if (hasScheduleBasedRow) first else null,
                     )
                 }
             }
             return out
         }
 
+        // A schedule-based row also contributes its published template
+        // occurrence; the headway rows expand below. distinctBy at the end
+        // drops the duplicate when a headway run lands exactly on the
+        // template time.
+        if (hasScheduleBasedRow) {
+            activeDates.forEach { date ->
+                val instant = onServiceDate(serviceTime, date, zone)
+                if (instant >= earliest && instant <= latest) {
+                    out += ScheduledDeparture(
+                        tripId = tripId,
+                        departure = instant,
+                        serviceDate = date,
+                        stopId = stopId,
+                        stopSequence = stopSequence,
+                        frequencyRunStartSeconds = first,
+                    )
+                }
+            }
+        }
+
         // Expand each frequency window on its own service date. The template
         // stop time is shifted by the offset from the trip's first departure,
         // exactly as the planner does.
-        val first = firstDepartureSeconds ?: serviceTime.secondsSinceServiceDayStart
         for (date in activeDates) {
-            for (frequency in frequencies) {
+            for (frequency in headwayFrequencies) {
                 if (frequency.headwaySeconds <= 0) continue
                 var runStart = frequency.startTime.secondsSinceServiceDayStart
                 var count = 0

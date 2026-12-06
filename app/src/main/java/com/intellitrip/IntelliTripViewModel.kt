@@ -994,8 +994,11 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                 routesByKey = routesByKey,
                 tripsByKey = tripsByKey,
                 zone = agencyZone,
+                // Schedule-based trips (`exact_times=1`) run at published
+                // times, not every N minutes: only frequency-based rows earn
+                // a headway pill on the Explore screen.
                 headwayMinutesByTrip = frequenciesByTrip.mapValues { (_, v) ->
-                    v.firstOrNull()?.let { it.headwaySeconds / 60 } ?: 0
+                    v.firstOrNull { !it.isScheduleBased }?.let { it.headwaySeconds / 60 } ?: 0
                 }.filterValues { it > 0 },
             )
         }

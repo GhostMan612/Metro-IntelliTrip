@@ -365,6 +365,72 @@ class DepartureBoardTest {
     }
 
     @Test
+    fun exactTimesOccurrencesUsePublishedTimesNotHeadwayRuns() {
+        // `exact_times=1` is schedule-based: the trip runs once at its
+        // published 07:10 stop time, never at synthetic 07:20/07:30
+        // headway runs. The realtime run start stays the trip's first
+        // departure, so predictions still join to this occurrence.
+        val serviceDate = LocalDate(2026, 10, 5)
+        val occurrences = DepartureBoard.occurrences(
+            tripId = "T1",
+            stopId = "S1",
+            serviceTime = GtfsServiceTime.parse("07:10:00"),
+            activeDates = listOf(serviceDate),
+            zone = zone,
+            now = now,
+            frequencies = listOf(
+                com.intellitrip.domain.Frequency(
+                    tripKey = TripKey(feedId, "T1"),
+                    startTime = GtfsServiceTime.parse("07:00:00"),
+                    endTime = GtfsServiceTime.parse("07:30:00"),
+                    headwaySeconds = 600,
+                    exactTimes = 1,
+                ),
+            ),
+            firstDepartureSeconds = GtfsServiceTime.parse("07:00:00").secondsSinceServiceDayStart,
+        )
+
+        assertEquals(1, occurrences.size)
+        val occurrence = occurrences.single()
+        assertEquals(10, occurrence.departure.toLocalDateTime(zone).minute)
+        assertEquals(7, occurrence.departure.toLocalDateTime(zone).hour)
+        assertEquals(7 * 3600, occurrence.frequencyRunStartSeconds)
+        assertEquals(serviceDate, occurrence.serviceDate)
+    }
+
+    @Test
+    fun exactTimesZeroOccurrencesStillExpandAtHeadway() {
+        // Same fixture with `exact_times=0`: frequency-based, so the
+        // template expands to a run every 10 minutes. The `=1` and `=0`
+        // rows must behave differently — that difference is the fix.
+        val serviceDate = LocalDate(2026, 10, 5)
+        val occurrences = DepartureBoard.occurrences(
+            tripId = "T1",
+            stopId = "S1",
+            serviceTime = GtfsServiceTime.parse("07:10:00"),
+            activeDates = listOf(serviceDate),
+            zone = zone,
+            now = now,
+            frequencies = listOf(
+                com.intellitrip.domain.Frequency(
+                    tripKey = TripKey(feedId, "T1"),
+                    startTime = GtfsServiceTime.parse("07:00:00"),
+                    endTime = GtfsServiceTime.parse("07:30:00"),
+                    headwaySeconds = 600,
+                    exactTimes = 0,
+                ),
+            ),
+            firstDepartureSeconds = GtfsServiceTime.parse("07:00:00").secondsSinceServiceDayStart,
+        )
+
+        assertEquals(4, occurrences.size)
+        assertEquals(
+            listOf(10, 20, 30, 40),
+            occurrences.map { it.departure.toLocalDateTime(zone).minute },
+        )
+    }
+
+    @Test
     fun boardableRowsAreLimitedToTheExactStopAndExcludeNoPickupRows() {
         val queriedStop = StopKey(feedId, "S1")
         val downstreamStop = StopKey(feedId, "S2")

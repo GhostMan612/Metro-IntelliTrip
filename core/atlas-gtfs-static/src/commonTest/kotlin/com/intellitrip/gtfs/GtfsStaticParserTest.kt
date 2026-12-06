@@ -92,6 +92,39 @@ class GtfsStaticParserTest {
     }
 
     @Test
+    fun frequenciesPreserveExactTimes() {
+        // `exact_times` decides the semantics downstream: 1 means the trip
+        // runs at its published stop times, 0 means it repeats at the
+        // headway. Both values — and the absent column — must survive the
+        // parse so the planner and board can tell them apart.
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["frequencies.txt"] = "trip_id,start_time,end_time,headway_secs,exact_times\n" +
+                "1001,08:00:00,09:00:00,600,1\n" +
+                "1001,10:00:00,11:00:00,900,0\n"
+        }
+        val feed = parse(files)
+        assertEquals(2, feed.frequencies.size)
+        val exact = feed.frequencies.first { it.headwaySeconds == 600 }
+        val inexact = feed.frequencies.first { it.headwaySeconds == 900 }
+        assertEquals(1, exact.exactTimes)
+        assertTrue(exact.isScheduleBased)
+        assertEquals(0, inexact.exactTimes)
+        assertTrue(!inexact.isScheduleBased)
+    }
+
+    @Test
+    fun frequenciesWithoutExactTimesAreFrequencyBased() {
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["frequencies.txt"] = "trip_id,start_time,end_time,headway_secs\n" +
+                "1001,08:00:00,09:00:00,600\n"
+        }
+        val feed = parse(files)
+        assertEquals(1, feed.frequencies.size)
+        assertEquals(null, feed.frequencies.single().exactTimes)
+        assertTrue(!feed.frequencies.single().isScheduleBased)
+    }
+
+    @Test
     fun calendarDatesAreParsed() {
         val feed = parse(GtfsFixtures.minimalFeed)
         assertEquals(1, feed.calendarDates.size)

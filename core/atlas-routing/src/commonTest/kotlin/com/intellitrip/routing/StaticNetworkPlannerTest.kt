@@ -300,7 +300,10 @@ class StaticNetworkPlannerTest {
     fun frequencyTripRepeatsAtHeadway() {
         // T3 template departs S1 at 08:02. Frequency window 08:00-09:00 every
         // 10 min means runs at 08:00, 08:10, 08:20 ... Boarding at 08:07 must
-        // get the 08:10 run, not miss the 08:02 template run.
+        // get the 08:10 run, not miss the 08:02 template run. This is a
+        // frequency-based trip (`exact_times=0`); the old fixture said `1`
+        // while asserting expansion, i.e. it asserted the bug. The
+        // schedule-based twin is exactTimesTripKeepsPublishedTimes below.
         val net = RoutingNetwork(
             feedId = RoutingFixtures.feedId,
             metadata = RoutingFixtures.network.metadata,
@@ -314,7 +317,7 @@ class StaticNetworkPlannerTest {
                     startTime = com.intellitrip.domain.GtfsServiceTime.parse("08:00:00"),
                     endTime = com.intellitrip.domain.GtfsServiceTime.parse("09:00:00"),
                     headwaySeconds = 600,
-                    exactTimes = 1,
+                    exactTimes = 0,
                 ),
             ),
         )
@@ -333,6 +336,64 @@ class StaticNetworkPlannerTest {
         assertEquals(10, dep.minute)
         // Alighting must shift with the same run (28 min duration preserved).
         assertEquals(38, transit.arrival.toLocalDateTime(RoutingFixtures.zone).minute)
+    }
+
+    @Test
+    fun exactTimesTripKeepsPublishedTimes() {
+        // Same T3 fixture as frequencyTripRepeatsAtHeadway, but
+        // `exact_times=1`: schedule-based, so the trip runs once at its
+        // published 08:02 departure, never at synthetic 08:10/08:20
+        // headway runs. Boarding at 07:50 catches the 08:02 run; boarding
+        // at 08:07 finds no T3 run at all — the 08:02 run has gone and
+        // there is no 08:10 run to invent.
+        val net = RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = RoutingFixtures.network.stops,
+            trips = listOf(RoutingFixtures.tripA1, RoutingFixtures.tripB1, RoutingFixtures.tripC1),
+            stopTimes = RoutingFixtures.stopTimes,
+            frequencies = listOf(
+                com.intellitrip.domain.Frequency(
+                    tripKey = RoutingFixtures.tripC1.key,
+                    startTime = com.intellitrip.domain.GtfsServiceTime.parse("08:00:00"),
+                    endTime = com.intellitrip.domain.GtfsServiceTime.parse("09:00:00"),
+                    headwaySeconds = 600,
+                    exactTimes = 1,
+                ),
+            ),
+        )
+        val p = StaticNetworkPlanner(net, RoutingFixtures.zone)
+        val depart = LocalDateTime(RoutingFixtures.serviceDate.year, RoutingFixtures.serviceDate.monthNumber, RoutingFixtures.serviceDate.dayOfMonth, 7, 50, 0)
+            .toInstant(RoutingFixtures.zone)
+        val result = kotlinx.coroutines.runBlocking { p.plan(RoutingFixtures.request(departAt = depart)) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        val t3Legs = result.data
+            .flatMap { it.legs }
+            .filterIsInstance<Leg.Transit>()
+            .filter { it.tripKey == RoutingFixtures.tripC1.key }
+        assertTrue(t3Legs.isNotEmpty(), "expected the published 08:02 run")
+        assertTrue(
+            t3Legs.all { it.departure.toLocalDateTime(RoutingFixtures.zone).hour == 8 && it.departure.toLocalDateTime(RoutingFixtures.zone).minute == 2 },
+            "exact_times=1 must depart at the published 08:02, got ${t3Legs.map { it.departure }}",
+        )
+        assertTrue(
+            t3Legs.all { it.arrival.toLocalDateTime(RoutingFixtures.zone).minute == 30 },
+            "28 min duration preserved on the published run",
+        )
+
+        val lateDepart = LocalDateTime(RoutingFixtures.serviceDate.year, RoutingFixtures.serviceDate.monthNumber, RoutingFixtures.serviceDate.dayOfMonth, 8, 7, 0)
+            .toInstant(RoutingFixtures.zone)
+        val lateResult = kotlinx.coroutines.runBlocking { p.plan(RoutingFixtures.request(departAt = lateDepart)) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(lateResult)
+        val lateT3Legs = lateResult.data
+            .flatMap { it.legs }
+            .filterIsInstance<Leg.Transit>()
+            .filter { it.tripKey == RoutingFixtures.tripC1.key }
+        assertTrue(
+            lateT3Legs.isEmpty(),
+            "exact_times=1 must not invent an 08:10 run, got ${lateT3Legs.map { it.departure }}",
+        )
     }
 
     @Test
