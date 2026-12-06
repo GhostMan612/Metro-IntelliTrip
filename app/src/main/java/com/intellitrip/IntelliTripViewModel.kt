@@ -27,12 +27,10 @@ import com.intellitrip.offline.loadStaticFeed
 import com.intellitrip.routing.RoutingNetwork
 import com.intellitrip.routing.TransferIntelligenceService
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.Dispatchers
@@ -977,14 +975,13 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                             // run's offset from the template, so a delay
                             // derived from an upstream absolute time is right
                             // for frequency runs too.
-                            val boardTemplate = date.atStartOfDayIn(agencyZone) +
-                                scheduled.secondsSinceServiceDayStart.seconds
+                            val boardTemplate = scheduled.instantOn(date, agencyZone)
                             val runShift = occurrence.departure - boardTemplate
                             val tripStops = index.stopTimesFor(stopTime.tripKey) { stopId ->
                                 com.intellitrip.domain.StopKey(feed.feedId, stopId)
                             }.map { row ->
                                 val template = (row.departureTime ?: row.arrivalTime)
-                                    ?.let { date.atStartOfDayIn(agencyZone) + it.secondsSinceServiceDayStart.seconds }
+                                    ?.let { it.instantOn(date, agencyZone) }
                                 DepartureRealtime.TripStop(
                                     stopId = row.stopKey.stopId,
                                     stopSequence = row.stopSequence,

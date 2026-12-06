@@ -206,6 +206,32 @@ class StaticNetworkPlannerTest {
     }
 
     @Test
+    fun serviceTimesAnchorAtNoonMinusTwelveHoursOnDstSundays() {
+        // Audit M1 / Plan A, planner surface of the same anchor. On the
+        // spring-forward Sunday noon is CDT (17:00 UTC); on the fall-back
+        // Sunday noon is CST (18:00 UTC). A midnight anchor would put every
+        // post-transition departure one hour off.
+        val springForward = LocalDate(2026, 3, 8)
+        assertEquals(
+            Instant.parse("2026-03-08T15:00:00Z"),
+            com.intellitrip.domain.GtfsServiceTime.parse("10:00:00").instantOn(springForward, RoutingFixtures.zone),
+        )
+        assertEquals(
+            Instant.parse("2026-03-09T06:30:00Z"),
+            com.intellitrip.domain.GtfsServiceTime.parse("25:30:00").instantOn(springForward, RoutingFixtures.zone),
+        )
+        val fallBack = LocalDate(2026, 11, 1)
+        assertEquals(
+            Instant.parse("2026-11-01T16:00:00Z"),
+            com.intellitrip.domain.GtfsServiceTime.parse("10:00:00").instantOn(fallBack, RoutingFixtures.zone),
+        )
+        assertEquals(
+            Instant.parse("2026-11-02T07:30:00Z"),
+            com.intellitrip.domain.GtfsServiceTime.parse("25:30:00").instantOn(fallBack, RoutingFixtures.zone),
+        )
+    }
+
+    @Test
     fun walkOutEndsAtBoarding() {
         val journey = success().first { it.id.endsWith("direct") }
         val walkOut = journey.legs.first() as Leg.WalkLeg

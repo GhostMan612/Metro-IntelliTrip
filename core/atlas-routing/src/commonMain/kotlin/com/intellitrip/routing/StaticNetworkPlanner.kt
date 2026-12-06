@@ -38,7 +38,6 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.PI
 import kotlin.math.abs
@@ -1254,17 +1253,6 @@ class StaticNetworkPlanner(
             return best
         }
     }
-}
-
-/**
- * Converts a GTFS service-day-relative time into an instant for a service date in
- * the agency timezone. Times past 24:00:00 correctly land on the following day.
- */
-fun GtfsServiceTime.instantOn(date: LocalDate, zone: TimeZone = TimeZone.of("America/Chicago")): Instant? {
-    val seconds = secondsSinceServiceDayStart
-    if (seconds < 0) return null
-    val startOfDay = date.atStartOfDayIn(zone)
-    return startOfDay + seconds.seconds
 }
 
 fun haversineMeters(a: GeoPoint, b: GeoPoint): Double = GeoMath.distanceMeters(a, b)

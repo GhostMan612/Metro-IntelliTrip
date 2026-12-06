@@ -540,4 +540,116 @@ class DepartureBoardTest {
         )
         assertEquals("Due", result.single().wait)
     }
+
+    @Test
+    fun onServiceDateAnchorsAtNoonMinusTwelveHoursOnSpringForwardSunday() {
+        // Audit M1 / Plan A: on Sun 8 Mar 2026 clocks jump 02:00 CST -> 03:00 CDT.
+        // A midnight + Duration anchor puts every post-transition departure one
+        // hour late; noon is CDT (17:00 UTC), so noon minus 12h is 05:00 UTC.
+        val date = LocalDate(2026, 3, 8)
+        assertEquals(
+            Instant.parse("2026-03-08T15:00:00Z"),
+            DepartureBoard.onServiceDate(GtfsServiceTime.parse("10:00:00"), date, zone),
+        )
+        assertEquals(
+            Instant.parse("2026-03-09T06:30:00Z"),
+            DepartureBoard.onServiceDate(GtfsServiceTime.parse("25:30:00"), date, zone),
+        )
+    }
+
+    @Test
+    fun onServiceDateAnchorsAtNoonMinusTwelveHoursOnFallBackSunday() {
+        // Sun 1 Nov 2026: clocks fall back 02:00 CDT -> 01:00 CST. Noon is CST
+        // (18:00 UTC), so noon minus 12h is 06:00 UTC.
+        val date = LocalDate(2026, 11, 1)
+        assertEquals(
+            Instant.parse("2026-11-01T16:00:00Z"),
+            DepartureBoard.onServiceDate(GtfsServiceTime.parse("10:00:00"), date, zone),
+        )
+        assertEquals(
+            Instant.parse("2026-11-02T07:30:00Z"),
+            DepartureBoard.onServiceDate(GtfsServiceTime.parse("25:30:00"), date, zone),
+        )
+    }
+
+    @Test
+    fun frequencyOccurrencesUseNoonAnchorOnSpringForwardSunday() {
+        // The frequency-expansion path holds raw seconds, not a GtfsServiceTime;
+        // it must use the same noon anchor or headway runs land an hour off.
+        val serviceDate = LocalDate(2026, 3, 8)
+        val occurrences = DepartureBoard.occurrences(
+            tripId = "T1",
+            stopId = "S1",
+            serviceTime = GtfsServiceTime.parse("10:10:00"),
+            activeDates = listOf(serviceDate),
+            zone = zone,
+            now = LocalDateTime(2026, 3, 8, 9, 0, 0).toInstant(zone),
+            frequencies = listOf(
+                com.intellitrip.domain.Frequency(
+                    tripKey = TripKey(feedId, "T1"),
+                    startTime = GtfsServiceTime.parse("10:00:00"),
+                    endTime = GtfsServiceTime.parse("10:30:00"),
+                    headwaySeconds = 600,
+                    exactTimes = null,
+                ),
+            ),
+            firstDepartureSeconds = GtfsServiceTime.parse("10:00:00").secondsSinceServiceDayStart,
+        )
+        assertEquals(4, occurrences.size)
+        assertEquals(
+            listOf("15:10:00", "15:20:00", "15:30:00", "15:40:00")
+                .map { Instant.parse("2026-03-08T${it}Z") },
+            occurrences.map { it.departure },
+        )
+    }
+
+    @Test
+    fun resolveServiceTimeUsesNoonAnchorAcrossDstSundays() {
+        // 10:00 on the spring-forward Sunday is 15:00 UTC, not 16:00 UTC as a
+        // midnight anchor would give; 25:30 lands the next morning at 06:30 UTC.
+        val springMorning = LocalDateTime(2026, 3, 8, 9, 0, 0).toInstant(zone)
+        assertEquals(
+            Instant.parse("2026-03-08T15:00:00Z"),
+            DepartureBoard.resolveServiceTime(GtfsServiceTime.parse("10:00:00"), springMorning, zone),
+        )
+        assertEquals(
+            Instant.parse("2026-03-09T06:30:00Z"),
+            DepartureBoard.resolveServiceTime(GtfsServiceTime.parse("25:30:00"), springMorning, zone),
+        )
+        val fallMorning = LocalDateTime(2026, 11, 1, 9, 0, 0).toInstant(zone)
+        assertEquals(
+            Instant.parse("2026-11-01T16:00:00Z"),
+            DepartureBoard.resolveServiceTime(GtfsServiceTime.parse("10:00:00"), fallMorning, zone),
+        )
+    }
+
+    @Test
+    fun boardAndPlannerAgreeOnTheSameTripAndTime() {
+        // The planner resolves a trip/time through GtfsServiceTime.instantOn;
+        // the board resolves it through onServiceDate and occurrences. Both
+        // surfaces must land on the same instant or one of them shows the
+        // departure an hour off on a DST Sunday.
+        for (date in listOf(LocalDate(2026, 3, 8), LocalDate(2026, 11, 1))) {
+            for (time in listOf("10:00:00", "25:30:00")) {
+                val serviceTime = GtfsServiceTime.parse(time)
+                assertEquals(
+                    serviceTime.instantOn(date, zone),
+                    DepartureBoard.onServiceDate(serviceTime, date, zone),
+                )
+            }
+        }
+        val serviceDate = LocalDate(2026, 3, 8)
+        val occurrence = DepartureBoard.occurrences(
+            tripId = "T1",
+            stopId = "S1",
+            serviceTime = GtfsServiceTime.parse("10:00:00"),
+            activeDates = listOf(serviceDate),
+            zone = zone,
+            now = LocalDateTime(2026, 3, 8, 9, 0, 0).toInstant(zone),
+        ).single()
+        assertEquals(
+            GtfsServiceTime.parse("10:00:00").instantOn(serviceDate, zone),
+            occurrence.departure,
+        )
+    }
 }
