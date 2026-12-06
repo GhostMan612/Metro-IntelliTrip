@@ -33,13 +33,17 @@ internal object MbtilesValidator {
             // archive is installed and served tile-by-tile. This is a whole-file
             // scan, so it runs at import/bind time on a background thread, never
             // per tile request.
-            val integrityProblems = database.rawQuery("PRAGMA integrity_check", null).use { cursor ->
-                buildList {
-                    while (cursor.moveToNext()) {
-                        val row = cursor.getString(0)
-                        if (row != "ok") add(row)
+            val integrityProblems = try {
+                database.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                    buildList {
+                        while (cursor.moveToNext()) {
+                            val row = cursor.getString(0)
+                            if (row != "ok") add(row)
+                        }
                     }
                 }
+            } catch (error: Exception) {
+                throw IllegalStateException("MBTiles integrity_check failed: ${error.message}", error)
             }
             require(integrityProblems.isEmpty()) {
                 "MBTiles integrity_check failed: ${integrityProblems.take(3).joinToString("; ")}"
