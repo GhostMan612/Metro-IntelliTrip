@@ -154,6 +154,17 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
     internal val isLocationActive: Boolean get() = locationJob?.isActive == true
 
     /**
+     * Test observation point: the journey the arrival cue has fired for, if any.
+     *
+     * The cue itself has no state-visible effect — it only rings/vibrates via
+     * [com.intellitrip.ui.ArrivalCue] (device-only) — so the latch is the only
+     * thing a ViewModel-level test can observe. Added for the Plan R wiring test
+     * ([ArrivalCueWiringTest]); same `internal` probe precedent as
+     * [isRefreshActive] / [isLocationActive] (Plan O).
+     */
+    internal val cuedArrivalJourneyId: String? get() = arrivalCuedJourneyId
+
+    /**
      * Activity entered STARTED: restart the refresh poll if the rider left it on.
      *
      * Location following deliberately does NOT resume here: following is an
@@ -1224,7 +1235,13 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
 
     /** Selects a journey, draws it on the map, and frames it. */
     fun selectJourney(id: String) {
-        if (_state.value.selectedJourneyId != id) arrivalCuedJourneyId = null
+        // Compare against the journey actually drawn, not the raw
+        // selectedJourneyId field: after planning, no journey is explicitly
+        // selected (selectedJourneyId is null) and the drawn journey is the
+        // earliest-arrival fallback, so selecting that same journey would
+        // otherwise clear the latch and re-arm a cue that already fired once
+        // for it. Only a real change of the drawn journey re-arms the cue.
+        if (_state.value.activeJourney()?.id != id) arrivalCuedJourneyId = null
         _state.update { it.copy(selectedJourneyId = id) }
         val focus = focusJourney(id) ?: return
         setScope("Selected journey", focus)
