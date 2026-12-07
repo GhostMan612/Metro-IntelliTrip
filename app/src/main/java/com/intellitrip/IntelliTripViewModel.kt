@@ -78,6 +78,20 @@ data class AppState(
     val serviceAlerts: List<com.intellitrip.domain.ServiceAlert> = emptyList(),
     val serviceAlertsFetchedAt: Instant? = null,
     val staticFeed: StaticFeed? = null,
+    /**
+     * True while a static-feed load is in flight ([loadStaticNetwork]).
+     * Drives the board's Loading state, cold-start only: MainActivity
+     * passes it through only while no feed is loaded, so a refresh never
+     * blanks a board that already has departures.
+     */
+    val feedLoading: Boolean = false,
+    /**
+     * Why the last static-feed load failed, or null when no load has
+     * failed (or the latest load succeeded). Drives the board's Error
+     * state with a retry, cold-start only — a failed refresh with a feed
+     * already loaded keeps showing the feed, per the R1 stale rule.
+     */
+    val feedError: String? = null,
     val radarFrame: RadarFrame? = null,
     val radarEnabled: Boolean = false,
     val weatherAlerts: List<WeatherAlert> = emptyList(),
@@ -355,13 +369,15 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
     }
 
     fun loadStaticNetwork() {
-        update { it.copy(status = "Downloading static GTFS…") }
+        update { it.copy(status = "Downloading static GTFS…", feedLoading = true, feedError = null) }
         viewModelScope.launch {
             when (val outcome = host.staticRefresher.refresh()) {
                 is RefreshOutcome.Activated -> {
                     update {
                         it.copy(
                             staticFeed = outcome.feed,
+                            feedLoading = false,
+                            feedError = null,
                             scope = host.scopeEngine.currentScope(it.focus),
                             status = "Static network: ${outcome.feed.routes.size} routes, " +
                                 "${outcome.feed.stops.size} stops, ${outcome.feed.trips.size} trips",
@@ -370,10 +386,16 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                     adoptLegacySavedStops(host.feedId.value, outcome.feed.stops)
                 }
 
-                is RefreshOutcome.NotModified -> update { it.copy(status = "Static GTFS already current") }
+                is RefreshOutcome.NotModified -> update {
+                    it.copy(status = "Static GTFS already current", feedLoading = false)
+                }
 
                 is RefreshOutcome.Rejected -> update {
-                    it.copy(status = "Static GTFS unavailable: ${outcome.reason}")
+                    it.copy(
+                        status = "Static GTFS unavailable: ${outcome.reason}",
+                        feedLoading = false,
+                        feedError = outcome.reason,
+                    )
                 }
             }
         }

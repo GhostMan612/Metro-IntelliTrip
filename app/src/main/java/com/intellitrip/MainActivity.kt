@@ -366,6 +366,11 @@ private fun MapPane(
                     state.departuresLastGoodAt,
                     now,
                 ),
+                // LCE (R11): cold-start only — a feed already loaded keeps
+                // its board through any later load or failure (R1 rule).
+                isLoading = state.feedLoading && !hasFeed(state),
+                errorMessage = if (!hasFeed(state)) state.feedError else null,
+                onRetry = model::loadStaticNetwork,
             )
         }
 

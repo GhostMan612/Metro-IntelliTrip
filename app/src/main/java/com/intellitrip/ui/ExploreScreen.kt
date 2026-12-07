@@ -75,6 +75,17 @@ fun NearbyDeparturesSheet(
      * rider sees last-good departures WITH the badge, never silently.
      */
     staleBadgeText: String? = null,
+    /**
+     * LCE state for the board (see [LceState]): true while the static feed
+     * the board reads is still loading with nothing on screen yet, and the
+     * failure reason when that load failed with no feed to show. Both are
+     * cold-start only — once a feed is loaded the board stays in Content
+     * and refresh failures surface via the stale badge, never by blanking
+     * the board (R1 rule). Defaults keep existing call sites unchanged.
+     */
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onRetry: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     // Ticker: recompute waits every 30s without refetching. Sheet dismissal
@@ -100,33 +111,45 @@ fun NearbyDeparturesSheet(
         Column(modifier = Modifier.padding(horizontal = Space.lg)) {
             SheetHeaderRow(title = "Nearby departures")
 
-            if (staleBadgeText != null) {
-                StaleBadge(text = staleBadgeText)
+            // LCE: Loading shows instantly (no animation — the fast path),
+            // Error fades in with a retry, Content fades + rises in only
+            // when it arrives from Loading or Error. The stale badge lives
+            // inside the Content slot: it describes departures on screen,
+            // so it must not outlive them into Loading or Error.
+            val boardState: LceState<List<Departure>> = when {
+                isLoading -> LceState.Loading
+                errorMessage != null -> LceState.Error(errorMessage)
+                else -> LceState.Content(display)
             }
+            Lce(state = boardState, onRetry = onRetry) { shown ->
+                if (staleBadgeText != null) {
+                    StaleBadge(text = staleBadgeText)
+                }
 
-            if (!hasFeed) {
-                EmptyPanel(
-                    title = "Download schedules to see departures",
-                    body = "Departures come from the transit agency's published " +
-                        "timetable. Nothing is estimated or invented on this screen.",
-                    actionLabel = "Download schedules",
-                    onAction = onDownloadSchedules,
-                )
-            } else if (display.isEmpty()) {
-                EmptyPanel(
-                    title = "No departures nearby",
-                    body = "No scheduled service was found near the current map area. " +
-                        "Pan the map or zoom out to include more stops.",
-                    actionLabel = null,
-                    onAction = {},
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 380.dp),
-                    verticalArrangement = Arrangement.spacedBy(Space.sm),
-                ) {
-                    items(display, key = { "${it.stopKey.feedId.value}/${it.stopKey.stopId}-${it.scheduledTime}-${it.routeShortName}" }) { d ->
-                        DepartureRow(departure = d, onClick = { onSelectDeparture(d) })
+                if (!hasFeed) {
+                    EmptyPanel(
+                        title = "Download schedules to see departures",
+                        body = "Departures come from the transit agency's published " +
+                            "timetable. Nothing is estimated or invented on this screen.",
+                        actionLabel = "Download schedules",
+                        onAction = onDownloadSchedules,
+                    )
+                } else if (shown.isEmpty()) {
+                    EmptyPanel(
+                        title = "No departures nearby",
+                        body = "No scheduled service was found near the current map area. " +
+                            "Pan the map or zoom out to include more stops.",
+                        actionLabel = null,
+                        onAction = {},
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 380.dp),
+                        verticalArrangement = Arrangement.spacedBy(Space.sm),
+                    ) {
+                        items(shown, key = { "${it.stopKey.feedId.value}/${it.stopKey.stopId}-${it.scheduledTime}-${it.routeShortName}" }) { d ->
+                            DepartureRow(departure = d, onClick = { onSelectDeparture(d) })
+                        }
                     }
                 }
             }
