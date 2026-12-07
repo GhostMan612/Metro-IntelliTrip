@@ -199,9 +199,10 @@ class AtlasHost(val context: Context) {
     /** Routing is built from the stored static network so it also works offline. */
     fun routingPlanner(network: RoutingNetwork?): StaticNetworkPlanner? =
         network?.let {
-            // Audit M5 / Plan E Stage A: null-time boardings and legs are
-            // skipped with a reason; log it so feed gaps are visible in
-            // logcat instead of vanishing silently.
+            // Plan E Stage B: interior nulls are interpolated by the shared
+            // engine before boarding/leg construction; only rows it leaves
+            // null (leading/trailing/backwards gaps) are skipped, with a
+            // logged reason so feed gaps stay visible in logcat.
             StaticNetworkPlanner(it, onNullTimeSkip = { reason -> Log.w(TAG, reason) })
         }
 
@@ -253,7 +254,7 @@ class AtlasHost(val context: Context) {
      * journeys to offer.
      */
     fun engineForRouting(network: RoutingNetwork): AtlasEngine {
-        // Audit M5 / Plan E Stage A: see routingPlanner above.
+        // Plan E Stage B: see routingPlanner above.
         val local = StaticNetworkPlanner(network, onNullTimeSkip = { reason -> Log.w(TAG, reason) })
         val endpoint = BuildConfig.OTP_ENDPOINT.trim()
         if (endpoint.isEmpty()) {
