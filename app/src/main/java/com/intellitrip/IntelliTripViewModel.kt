@@ -154,6 +154,17 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
     internal val isLocationActive: Boolean get() = locationJob?.isActive == true
 
     /**
+     * Test observation point: the journey the arrival cue has fired for, if any.
+     *
+     * The cue itself has no state-visible effect — it only rings/vibrates via
+     * [com.intellitrip.ui.ArrivalCue] (device-only) — so the latch is the only
+     * thing a ViewModel-level test can observe. Added for the Plan R wiring test
+     * ([ArrivalCueWiringTest]); same `internal` probe precedent as
+     * [isRefreshActive] / [isLocationActive] (Plan O).
+     */
+    internal val cuedArrivalJourneyId: String? get() = arrivalCuedJourneyId
+
+    /**
      * Activity entered STARTED: restart the refresh poll if the rider left it on.
      *
      * Location following deliberately does NOT resume here: following is an

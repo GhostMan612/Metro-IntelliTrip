@@ -1,0 +1,266 @@
+package com.intellitrip
+
+import android.Manifest
+import android.app.Application
+import android.content.Context
+import android.location.Location
+import android.location.LocationManager
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import com.intellitrip.domain.GeoPoint
+import com.intellitrip.domain.Leg
+import kotlinx.datetime.Instant
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+
+/**
+ * ViewModel-level wiring test for the arrival cue (audit T4-m1, Plan R).
+ *
+ * Plan R (#48) latched the cue to once per journey by making the location loop
+ * call the already-tested pure gate [ArrivalGate.shouldCue] and setting
+ * `arrivalCuedJourneyId` on first cue, but shipped with no test driving a real
+ * planned journey + simulated GPS fixes through the ViewModel. This test is
+ * that follow-up: it plans a real journey on the bundled debug feed and feeds
+ * simulated fixes through the real `LocationManager` listener path, asserting
+ * on the latch state via the ViewModel's internal [IntelliTripViewModel.cuedArrivalJourneyId]
+ * probe (Plan O precedent).
+ *
+ * What is asserted here — the cue STATE / latch behaviour:
+ * 1. the cue fires exactly once on first entry inside the radius with a fresh
+ *    high-accuracy fix;
+ * 2. subsequent fixes inside the radius do NOT re-fire;
+ * 3. planning a new journey, and selecting a different journey, re-arm the cue;
+ * 4. a fresh-but-coarse fix inside the radius does NOT cue (the gate's
+ *    high-accuracy requirement, wired through the ViewModel).
+ *
+ * Not covered here, device-only: that the tone actually sounds and the device
+ * actually vibrates ([com.intellitrip.ui.ArrivalCue.playIfAllowed] wraps both
+ * in `runCatching`, and no JVM harness can hear a tone). The latch is set
+ * before the cue plays, so a silent device still latches exactly once.
+ *
+ * Mechanics: the Main dispatcher is the paused Robolectric main looper, so
+ * [idleMain] runs ViewModel jobs up to their first suspension, while the feed
+ * load and the planner run on real IO/Default threads. [waitUntil] therefore
+ * alternates idling the main looper with short sleeps until state settles.
+ * Planning time is pinned to the same in-service instant the instrumented
+ * rider test uses (`2026-10-05T12:00:00Z`), so the test does not depend on
+ * the wall clock or on the debug feed's 2026 service calendar.
+ */
+@RunWith(RobolectricTestRunner::class)
+class ArrivalCueWiringTest {
+
+    private fun idleMain() = shadowOf(Looper.getMainLooper()).idle()
+
+    /** Polls the paused main looper until [check] holds; fails loudly on timeout. */
+    private fun waitUntil(what: String, timeoutMs: Long = 30_000, check: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            idleMain()
+            if (check()) return
+            if (System.currentTimeMillis() >= deadline) fail("$what did not settle within ${timeoutMs}ms")
+            Thread.sleep(100)
+        }
+    }
+
+    private fun createModel(): IntelliTripViewModel {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        return IntelliTripViewModel(AtlasHost(context))
+    }
+
+    /** Grants location permission and enables GPS, as [LifecycleGateTest] does. */
+    private fun enableLocation() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        val manager = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        shadowOf(manager).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+    }
+
+    private fun locationManager(): LocationManager {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        return app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    }
+
+    /** Creates a model and waits for the debug feed the init block seeds. */
+    private fun createModelWithFeed(): IntelliTripViewModel {
+        val model = createModel()
+        waitUntil("debug feed load") { model.state.value.staticFeed != null }
+        val feed = model.state.value.staticFeed!!
+        assertEquals(
+            "expected the bundled debug feed (2 stops: origin + destination)",
+            2,
+            feed.stops.size,
+        )
+        return model
+    }
+
+    /** Plans a real journey at the pinned in-service instant and waits for it. */
+    private fun planJourney(model: IntelliTripViewModel) {
+        model.setPlanningTime(Instant.parse("2026-10-05T12:00:00Z"))
+        model.planJourney()
+        waitUntil("planning") {
+            !model.state.value.planning && model.state.value.journeys.isNotEmpty()
+        }
+        assertNotNull("a journey should be drawn", model.state.value.activeJourney())
+    }
+
+    /** Starts location following and waits until the collection job is running. */
+    private fun startFollowing(model: IntelliTripViewModel) {
+        model.onLocateMe(true)
+        waitUntil("location collection") { model.isLocationActive }
+    }
+
+    /**
+     * The destination the location loop cues for, resolved exactly the way the
+     * loop does: the last leg's alight stop (transit) or its endpoint (walk).
+     */
+    private fun destinationOf(model: IntelliTripViewModel): GeoPoint {
+        val state = model.state.value
+        val journey = state.activeJourney() ?: error("no active journey to cue for")
+        val last = journey.legs.lastOrNull() ?: error("journey has no legs")
+        return when (last) {
+            is Leg.Transit ->
+                state.staticFeed?.stops?.firstOrNull { it.key == last.toStopKey }?.location
+                    ?: error("alight stop ${last.toStopKey} not in feed")
+            is Leg.WalkLeg -> last.to
+            is Leg.Other -> error("cannot cue for an ${last.label} leg")
+        }
+    }
+
+    /**
+     * Delivers one simulated GPS fix to the registered `LocationManager`
+     * listener and runs the main looper so the location loop collects it.
+     *
+     * The timestamp is "now" and the accuracy is the caller's, so the caller
+     * controls exactly which side of the gate's fresh/high-accuracy lines the
+     * fix falls on.
+     */
+    private fun simulateFix(point: GeoPoint, accuracyMeters: Float) {
+        val location = Location(LocationManager.GPS_PROVIDER).apply {
+            latitude = point.lat
+            longitude = point.lon
+            time = System.currentTimeMillis()
+            accuracy = accuracyMeters
+        }
+        shadowOf(locationManager()).simulateLocation(location)
+        idleMain()
+    }
+
+    @Test
+    fun cueFiresOnceOnEntryAndNotAgainInsideRadius() {
+        enableLocation()
+        val model = createModelWithFeed()
+        planJourney(model)
+        startFollowing(model)
+        val journey = model.state.value.activeJourney()!!
+        val dest = destinationOf(model)
+
+        // A fresh high-accuracy fix far from the destination must not cue.
+        // The origin stop is ~8.6 km from the destination stop.
+        simulateFix(GeoPoint(DEFAULT_LAT, DEFAULT_LON), 10f)
+        assertNull("far fix must not cue", model.cuedArrivalJourneyId)
+
+        // First entry inside the radius cues exactly once.
+        simulateFix(dest, 10f)
+        assertEquals("first fix inside radius should cue", journey.id, model.cuedArrivalJourneyId)
+
+        // Standing inside the radius must not re-ring on every GPS fix.
+        simulateFix(dest, 10f)
+        simulateFix(GeoPoint(dest.lat + 0.0001, dest.lon), 10f)
+        assertEquals(
+            "subsequent fixes inside the radius must not re-fire the cue",
+            journey.id,
+            model.cuedArrivalJourneyId,
+        )
+    }
+
+    @Test
+    fun replanningRearmsTheCue() {
+        enableLocation()
+        val model = createModelWithFeed()
+        planJourney(model)
+        startFollowing(model)
+        val dest = destinationOf(model)
+
+        simulateFix(dest, 10f)
+        assertNotNull("first plan should cue", model.cuedArrivalJourneyId)
+
+        // A new plan is a new arrival opportunity: the reset in planJourney is
+        // synchronous, so the latch clears before the new plan even lands.
+        model.planJourney()
+        assertNull("re-planning must clear the latch", model.cuedArrivalJourneyId)
+        waitUntil("re-planning") {
+            !model.state.value.planning && model.state.value.journeys.isNotEmpty()
+        }
+
+        simulateFix(destinationOf(model), 10f)
+        assertEquals(
+            "re-planned journey should cue again",
+            model.state.value.activeJourney()!!.id,
+            model.cuedArrivalJourneyId,
+        )
+    }
+
+    @Test
+    fun selectingADifferentJourneyReArmsTheCue() {
+        enableLocation()
+        val model = createModelWithFeed()
+        planJourney(model)
+        startFollowing(model)
+        val dest = destinationOf(model)
+        val firstId = model.state.value.activeJourney()!!.id
+
+        simulateFix(dest, 10f)
+        assertEquals(firstId, model.cuedArrivalJourneyId)
+
+        val others = model.state.value.journeys.filter { it.id != firstId }
+        if (others.isNotEmpty()) {
+            val otherId = others.first().id
+            model.selectJourney(otherId)
+            assertNull("selecting a different journey must clear the latch", model.cuedArrivalJourneyId)
+            simulateFix(destinationOf(model), 10f)
+            assertEquals(
+                "the newly selected journey should cue",
+                otherId,
+                model.cuedArrivalJourneyId,
+            )
+        } else {
+            // Single-journey plan: there is nothing else to select, so the
+            // guard in selectJourney must leave the latch alone instead.
+            model.selectJourney(firstId)
+            assertEquals(
+                "re-selecting the same journey must not clear the latch",
+                firstId,
+                model.cuedArrivalJourneyId,
+            )
+        }
+    }
+
+    @Test
+    fun coarseFixInsideRadiusDoesNotCue() {
+        enableLocation()
+        val model = createModelWithFeed()
+        planJourney(model)
+        startFollowing(model)
+        val dest = destinationOf(model)
+
+        // Fresh but coarse (200 m): inside the radius, but not evidence of
+        // arrival — the gate requires high accuracy (<= 50 m).
+        simulateFix(dest, 200f)
+        assertNull("coarse fix inside the radius must not cue", model.cuedArrivalJourneyId)
+
+        // The same position with a tight fix then cues, proving the coarse fix
+        // did not consume the one shot.
+        simulateFix(dest, 10f)
+        assertEquals(
+            "tight fix should still cue after a coarse one",
+            model.state.value.activeJourney()!!.id,
+            model.cuedArrivalJourneyId,
+        )
+    }
+}
