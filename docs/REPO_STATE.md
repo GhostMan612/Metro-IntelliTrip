@@ -7,11 +7,11 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `4111fbb` — docs: lock reconciliation calls
-  (D-M1, D-L1, D-E1) + REPO_STATE to `6c92176` (#54), on top of
-  `6c92176` (T2-m9, #53). This snapshot update is carried by the
-  W-04 change.
-- CI for #53: **success** (all three jobs green on head `d247ebe`).
+- **master:** `7e49cdd` — docs: place Geospatial/MapLibre/MBTiles
+  masterbook v1.2 (#56), on top of `4111fbb` (decision-log #54).
+  This snapshot update is carried by the Testing & QA handbook
+  placement (this PR).
+- CI for #56: **success** (all three jobs green on head `3b69e77`).
 
 ## Open pull requests and issues
 
@@ -20,7 +20,9 @@ verified parent head below; the snapshot commit itself is its child.
 - PRs #24 (MBTiles offline basemap) and #25 (handbook masterbook)
   merged 2026-12-06; audit fixes #35–#40 (M9, M1, M2, M4, M10, M5),
   #42 (M13), #44 (M14), #45 (M12), #47 (M15–M17) and #48 (T4-m1)
-  merged the same day. QA D15 receipts landed in #50.
+  merged the same day. QA D15 receipts landed in #50. Decision-log
+  #54 locked D-M1/D-L1/D-E1; handbook placements #56 (Geo/MapLibre
+  v1.2) and this PR (Testing & QA v1.2) merged 2026-12-06.
 
 ## Branches and tags
 
@@ -80,7 +82,10 @@ verified parent head below; the snapshot commit itself is its child.
   lifecycle gate (#47, M15–M17), arrival-cue latch (#48, T4-m1),
   QA D15 receipts (#50), gtfs-validator CI gate (#51, M20),
   Plan E Stage B 3-tier stop-time interpolation (#52),
-  ETag conditional polling with 304 reaffirmation (#53, T2-m9).
+  ETag conditional polling with 304 reaffirmation (#53, T2-m9),
+  decision-log locking D-M1/D-L1/D-E1 (#54), Geospatial/MapLibre/
+  MBTiles masterbook v1.2 placed (#56), Testing & QA masterbook
+  v1.2 placed (this PR).
   Binary cache format is v4 (`bikes_allowed` in v3,
   `wheelchair_boarding` in v4).
 
