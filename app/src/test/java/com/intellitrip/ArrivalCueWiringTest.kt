@@ -3,7 +3,6 @@ package com.intellitrip
 import android.Manifest
 import android.app.Application
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.location.Location
 import android.location.LocationManager
 import android.os.Looper
@@ -11,6 +10,11 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import com.intellitrip.domain.GeoPoint
 import com.intellitrip.domain.Leg
+import com.intellitrip.gtfs.GtfsFeedAcquirer
+import com.intellitrip.gtfs.RefreshOutcome
+import com.intellitrip.gtfs.StaticFeedRefresher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -72,18 +76,47 @@ class ArrivalCueWiringTest {
 
     private fun createModel(): IntelliTripViewModel {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        // Release unit tests run against a non-debuggable application, and the
-        // bundled debug feed is seeded only for debuggable apps
-        // (AtlasHost.seedDebugFeedIfNeeded: "Never put a miniature test feed
-        // into production snapshot storage"). Without the flag the seed is
-        // skipped, no snapshot exists, staticFeed stays null, and every test
-        // times out in waitUntil("debug feed load") (CI run 47752200032: all
-        // four tests failed at line 67 while testDebugUnitTest passed).
-        // Flip the flag on the test application so the real seed path runs
-        // exactly as in debug builds; production gating is untouched.
-        context.applicationInfo.flags =
-            context.applicationInfo.flags or ApplicationInfo.FLAG_DEBUGGABLE
-        return IntelliTripViewModel(AtlasHost(context))
+        val host = AtlasHost(context)
+        seedDebugFeed(host, context)
+        return IntelliTripViewModel(host)
+    }
+
+    /**
+     * Seeds the bundled debug feed straight into [host]'s snapshot store,
+     * before the ViewModel is constructed — the same [StaticFeedRefresher]
+     * call, asset payload (`assets/offline/debug-gtfs.zip`) and ETag that
+     * [AtlasHost.seedDebugFeedIfNeeded] uses, minus its `FLAG_DEBUGGABLE`
+     * gate.
+     *
+     * Why not the gate: the production seed path only runs for debuggable
+     * apps, and release unit tests run against a non-debuggable application.
+     * Round 2 flipped the flag on the test application before constructing
+     * the ViewModel, but it had no effect — CI run 47754484704 (head
+     * 351e4744, with the flip) failed exactly like the run before it: all
+     * four tests timed out at waitUntil("debug feed load"), line 68. The
+     * flip is therefore removed, not stacked: an ineffective mutation would
+     * only mislead the next reader into thinking the gate is the mechanism.
+     * Seeding here keeps the production gate untouched and the snapshot the
+     * ViewModel loads identical; the ViewModel's own init block still runs
+     * its (now no-op) seed check and loads the feed from the store, so the
+     * wiring under test is unchanged. A seed failure fails fast here with
+     * the outcome attached, instead of surfacing as a 30 s waitUntil
+     * timeout per test.
+     */
+    private fun seedDebugFeed(host: AtlasHost, context: Application) {
+        if (host.snapshotStore.activeSnapshot(host.feedId) != null) return
+        val payload = context.assets.open("offline/debug-gtfs.zip").use { it.readBytes() }
+        val transport = GtfsFeedAcquirer.HttpTransport {
+            GtfsFeedAcquirer.HttpResponse(200, payload, mapOf("ETag" to "debug"))
+        }
+        val refresher = StaticFeedRefresher(
+            feedId = host.feedId,
+            sourceUrl = "asset://offline/debug-gtfs.zip",
+            acquirer = GtfsFeedAcquirer(transport = transport),
+            store = host.snapshotStore,
+        )
+        val outcome = runBlocking(Dispatchers.IO) { refresher.refresh() }
+        check(outcome is RefreshOutcome.Activated) { "debug feed seed failed: $outcome" }
     }
 
     /** Grants location permission and enables GPS, as [LifecycleGateTest] does. */
