@@ -302,11 +302,11 @@ object DepartureBoard {
      */
     fun staleBadgeText(isStale: Boolean, lastGoodAt: Instant?, now: Instant): String? {
         if (!isStale) return null
-        val ageMinutes = lastGoodAt?.let { ((now - it).inWholeSeconds / 60).coerceAtLeast(0) }
+        val ageMinutes = lastGoodAt?.let { ((now - it).inWholeSeconds / 60).coerceAtLeast(0L) }
         val age = when (ageMinutes) {
             null -> ""
-            0 -> " · updated just now"
-            1 -> " · updated 1 min ago"
+            0L -> " · updated just now"
+            1L -> " · updated 1 min ago"
             else -> " · updated $ageMinutes min ago"
         }
         return "Showing last good departures — live data unavailable$age"
