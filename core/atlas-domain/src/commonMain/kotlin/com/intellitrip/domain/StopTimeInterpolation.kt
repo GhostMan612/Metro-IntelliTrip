@@ -2,6 +2,8 @@
 // The Future Dictates the Past and the Past is Always Present.
 package com.intellitrip.domain
 
+import kotlin.math.roundToLong
+
 /**
  * Result of [interpolateStopTimes]: the sequence-ordered rows with times
  * filled where the interpolation contract allows, plus the set of
@@ -105,7 +107,7 @@ fun interpolateStopTimes(
         var lastAssigned = tPrev.toLong()
         for (k in prev + 1 until next) {
             val fraction = fractions[k - prev]
-            val raw = tPrev + Math.round((tNext - tPrev) * fraction)
+            val raw = tPrev + ((tNext - tPrev) * fraction).roundToLong()
             val assigned = raw
                 .coerceIn(tPrev.toLong(), tNext.toLong())
                 .coerceAtLeast(lastAssigned)

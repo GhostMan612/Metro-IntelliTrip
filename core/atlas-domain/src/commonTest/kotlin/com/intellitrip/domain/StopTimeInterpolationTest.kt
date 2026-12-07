@@ -1,5 +1,6 @@
 package com.intellitrip.domain
 
+import kotlin.math.roundToLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -73,7 +74,7 @@ class StopTimeInterpolationTest {
             ),
             coordinates = { points[it] },
         )
-        val expected = at(8, 0) + Math.round(600 * 0.01 / 0.20).toInt()
+        val expected = at(8, 0) + (600 * 0.01 / 0.20).roundToLong().toInt()
         assertEquals(expected, secs(result.stopTimes[1].departureTime))
         assertEquals(setOf(1, 2, 3), result.interpolatedSequences)
     }
