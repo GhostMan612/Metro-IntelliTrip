@@ -6,6 +6,7 @@ import android.content.Context
 import android.location.Location
 import android.location.LocationManager
 import android.os.Looper
+import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import com.intellitrip.domain.GeoPoint
 import com.intellitrip.domain.Leg
@@ -132,6 +133,8 @@ class ArrivalCueWiringTest {
         }
     }
 
+    private var nextElapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+
     /**
      * Delivers one simulated GPS fix to the registered `LocationManager`
      * listener and runs the main looper so the location loop collects it.
@@ -139,17 +142,39 @@ class ArrivalCueWiringTest {
      * The timestamp is "now" and the accuracy is the caller's, so the caller
      * controls exactly which side of the gate's fresh/high-accuracy lines the
      * fix falls on.
+     *
+     * Robolectric's `ShadowLocationManager` enforces the request's minTime /
+     * minDistance (the provider requests 5 s / 5 m) in
+     * `LocationTransport.invokeOnLocations`, using
+     * `Location.elapsedRealtimeNanos` and the distance from the last delivered
+     * fix — a fix that is too soon or too close is silently dropped (only a
+     * `Log.w`). A `Location` built without `elapsedRealtimeNanos` reports 0,
+     * so every fix after the first was dropped as "too fast" and the cue never
+     * saw a second fix (CI run 47750164732: all four tests failed at the
+     * first assertion expecting a cue). Each simulated fix therefore advances
+     * the elapsed-realtime clock by 10 s, past the 5 s minTime; callers that
+     * need a second fix delivered at the same stop use [near] for a point a
+     * few metres away, past the 5 m minDistance.
      */
     private fun simulateFix(point: GeoPoint, accuracyMeters: Float) {
+        nextElapsedRealtimeNanos += 10_000_000_000L // 10 s > the provider's 5 s minTime
         val location = Location(LocationManager.GPS_PROVIDER).apply {
             latitude = point.lat
             longitude = point.lon
             time = System.currentTimeMillis()
+            elapsedRealtimeNanos = nextElapsedRealtimeNanos
             accuracy = accuracyMeters
         }
         shadowOf(locationManager()).simulateLocation(location)
         idleMain()
     }
+
+    /**
+     * A point ~11 m north of [point]: far enough from a previous fix at
+     * [point] to be delivered past the provider's 5 m minDistance, still well
+     * inside the 100 m cue radius.
+     */
+    private fun near(point: GeoPoint) = GeoPoint(point.lat + 0.0001, point.lon)
 
     @Test
     fun cueFiresOnceOnEntryAndNotAgainInsideRadius() {
@@ -169,7 +194,10 @@ class ArrivalCueWiringTest {
         simulateFix(dest, 10f)
         assertEquals("first fix inside radius should cue", journey.id, model.cuedArrivalJourneyId)
 
-        // Standing inside the radius must not re-ring on every GPS fix.
+        // Standing inside the radius must not re-ring on every GPS fix. The
+        // same-spot fix is dropped by the shadow's 5 m min-distance filter —
+        // the real platform applies the same filter — so the 11 m fix is the
+        // delivered in-radius fix that proves the latch held.
         simulateFix(dest, 10f)
         simulateFix(GeoPoint(dest.lat + 0.0001, dest.lon), 10f)
         assertEquals(
@@ -198,7 +226,10 @@ class ArrivalCueWiringTest {
             !model.state.value.planning && model.state.value.journeys.isNotEmpty()
         }
 
-        simulateFix(destinationOf(model), 10f)
+        // A few metres from the first fix's destination so the shadow delivers
+        // it (5 m min-distance); still inside the radius, so the re-planned
+        // journey cues again.
+        simulateFix(near(destinationOf(model)), 10f)
         assertEquals(
             "re-planned journey should cue again",
             model.state.value.activeJourney()!!.id,
@@ -223,7 +254,7 @@ class ArrivalCueWiringTest {
             val otherId = others.first().id
             model.selectJourney(otherId)
             assertNull("selecting a different journey must clear the latch", model.cuedArrivalJourneyId)
-            simulateFix(destinationOf(model), 10f)
+            simulateFix(near(destinationOf(model)), 10f)
             assertEquals(
                 "the newly selected journey should cue",
                 otherId,
@@ -254,9 +285,10 @@ class ArrivalCueWiringTest {
         simulateFix(dest, 200f)
         assertNull("coarse fix inside the radius must not cue", model.cuedArrivalJourneyId)
 
-        // The same position with a tight fix then cues, proving the coarse fix
+        // A tight fix a few metres from the coarse one (so the shadow delivers
+        // it past the 5 m min-distance) then cues, proving the coarse fix
         // did not consume the one shot.
-        simulateFix(dest, 10f)
+        simulateFix(near(dest), 10f)
         assertEquals(
             "tight fix should still cue after a coarse one",
             model.state.value.activeJourney()!!.id,
