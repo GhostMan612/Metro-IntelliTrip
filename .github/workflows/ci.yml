@@ -48,6 +48,11 @@ jobs:
       - name: Unit tests and real-feed verification
         run: bash ./gradlew -Dintellitrip.gtfs.fixture="$GITHUB_WORKSPACE/gtfs-metro-transit.zip" test jvmTest --console=plain
 
+      - name: Wasm browser tests (atlas-offline)
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: bash ./gradlew :core:atlas-offline:wasmJsBrowserTest --console=plain
+
       - name: Emit QA run receipt
         if: always()
         run: |
