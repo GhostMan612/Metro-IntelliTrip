@@ -78,6 +78,13 @@ class OfflineBasemapStore(
      * check only, which cannot catch post-install corruption.
      */
     private val mbtilesValidator: ((String) -> Boolean)? = null,
+    /**
+     * Usable-space probe for the pre-flight delta check, by store path.
+     * Defaults to the file store's own probe; injectable so tests can stage
+     * a nearly-full device without filling a real disk. A negative return
+     * means "unknown" and skips the check.
+     */
+    private val usableSpaceBytes: (String) -> Long = { path -> fileStore.usableSpace(path) },
 ) {
 
     private fun manifestPath(): String = fileStore.resolvePath(rootDir, MANIFEST)
@@ -196,6 +203,37 @@ class OfflineBasemapStore(
         val previous = packages().firstOrNull { it.id == packageId }
         runCatching { fileStore.ensureDir(rootDir) }.getOrElse { error ->
             return InstallResult.Rejected("could not create the basemap store: ${error.message}")
+        }
+
+        // Pre-flight free-space check, computed as a DELTA: installing a new
+        // generation writes the new archive plus its style, then deletes the
+        // previous generation's pair, so only the net growth needs free
+        // space. Checking the gross size would refuse a same-size update on
+        // a nearly-full device. A negative usable-space reading means the
+        // platform cannot answer (wasmJs); the check is skipped, never
+        // treated as zero free space. Runs after format/style validation so
+        // a package that would be rejected anyway fails on its real reason.
+        val replacedBytes = previous?.let { replacedPackage ->
+            val archiveBytes = runCatching { fileStore.size(replacedPackage.tilePath) }
+                .getOrDefault(replacedPackage.sizeBytes)
+            val styleBytes = stylePathFor(replacedPackage.tilePath)
+                ?.let { oldStyle -> runCatching { fileStore.size(oldStyle) }.getOrDefault(0L) }
+                ?: 0L
+            archiveBytes + styleBytes
+        } ?: 0L
+        val styleBytes = styleJson.encodeToByteArray().size.toLong()
+        val additionalBytes = (actualSize + styleBytes - replacedBytes).coerceAtLeast(0L)
+        val usableBytes = runCatching { usableSpaceBytes(rootDir) }.getOrDefault(-1L)
+        if (usableBytes >= 0L && additionalBytes > usableBytes) {
+            return InstallResult.Rejected(
+                "not enough free space: installing this package needs $additionalBytes more bytes " +
+                    "but only $usableBytes bytes are free" +
+                    if (replacedBytes > 0L) {
+                        " ($replacedBytes bytes are freed by replacing the installed package)"
+                    } else {
+                        ""
+                    },
+            )
         }
 
         val storageName = storageNameFor(packageId, archiveFormat)

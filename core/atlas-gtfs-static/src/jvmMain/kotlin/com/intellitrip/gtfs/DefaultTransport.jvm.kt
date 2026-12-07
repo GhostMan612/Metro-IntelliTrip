@@ -20,6 +20,10 @@ actual fun defaultHttpTransport(): GtfsFeedAcquirer.HttpTransport =
         if (request.ifNoneMatch != null) {
             connection.setRequestProperty("If-None-Match", request.ifNoneMatch)
         }
+        if (request.rangeStart != null) {
+            require(request.rangeStart >= 0L) { "rangeStart must be non-negative" }
+            connection.setRequestProperty("Range", "bytes=${request.rangeStart}-")
+        }
         request.authHeader?.let { connection.setRequestProperty("Authorization", it) }
         val status = connection.responseCode
         val body = if (status in 200..299) {
@@ -30,6 +34,7 @@ actual fun defaultHttpTransport(): GtfsFeedAcquirer.HttpTransport =
         val headers = buildMap {
             connection.getHeaderField("ETag")?.let { put("ETag", it) }
             connection.getHeaderField("Last-Modified")?.let { put("Last-Modified", it) }
+            connection.getHeaderField("Content-Range")?.let { put("Content-Range", it) }
         }
         connection.disconnect()
         GtfsFeedAcquirer.HttpResponse(status, body, headers)

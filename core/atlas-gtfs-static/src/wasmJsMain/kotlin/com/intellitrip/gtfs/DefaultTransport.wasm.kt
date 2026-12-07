@@ -25,6 +25,10 @@ actual fun defaultHttpTransport(): GtfsFeedAcquirer.HttpTransport =
                 request.ifNoneMatch?.let { put("If-None-Match", it) }
                 request.ifModifiedSince?.let { put("If-Modified-Since", it) }
                 request.authHeader?.let { put("Authorization", it) }
+                // Range resume: the fetch bridge passes the header through;
+                // whether Content-Range is visible in the response depends
+                // on the server's CORS exposed-headers, as with any header.
+                request.rangeStart?.let { put("Range", "bytes=$it-") }
                 // User-Agent is a forbidden browser request header; the
                 // platformFetch bridge also filters it defensively.
             }
