@@ -1235,7 +1235,12 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                 // The gate also requires a fresh, high-accuracy fix (<= 50 m): a
                 // coarse fix inside the radius is not evidence of arrival. The
                 // 100 m radius is unchanged (the book's 250 m is calibration,
-                // not a bug). The cue only runs while location following is
+                // not a bug). The cue is also progress-gated: it arms only once
+                // the final leg has started (boarding time for a transit leg),
+                // so passing within 100 m of the destination on an earlier leg
+                // — a loop route, a transfer stop near the destination — cannot
+                // trip it early (REA pass 2, OsmAnd F15, ideas-only). The cue
+                // only runs while location following is
                 // active, i.e. after an explicit Locate Me tap ([onLocateMe]);
                 // it never starts itself. The cued journey is the drawn journey
                 // ([AppState.activeJourney]), so no separate UI-visibility gate
@@ -1248,9 +1253,19 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                             is com.intellitrip.domain.Leg.WalkLeg -> last.to
                             is com.intellitrip.domain.Leg.Other -> null
                         }
+                        // Progress gate: the final leg's start — its boarding
+                        // time for a transit leg, its start for a walk or
+                        // other leg. The cue arms only once this time is
+                        // reached; see [ArrivalGate.shouldCue].
+                        val finalLegStartsAt = when (last) {
+                            is com.intellitrip.domain.Leg.Transit -> last.departure
+                            is com.intellitrip.domain.Leg.WalkLeg -> last.start
+                            is com.intellitrip.domain.Leg.Other -> last.departure
+                        }
                         if (dest != null) {
                             val shouldCue = ArrivalGate.shouldCue(
                                 fix, dest, journey.id, arrivalCuedJourneyId, Clock.System.now(),
+                                finalLegStartsAt,
                             )
                             if (shouldCue) {
                                 arrivalCuedJourneyId = journey.id
