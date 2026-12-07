@@ -7,11 +7,12 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `a9086bd` — fix(ci): drop master-only branch filters
-  (Plan U, #65), on top of `93e4d3c` (#57). This snapshot update is
-  carried by the Atlas 0.4.1 release bump.
-- CI for #65: **success** (push + PR runs 47822765199 / 47822840861,
-  all jobs green).
+- **master:** `6638416` — release: bump Atlas SDK to 0.4.1 and
+  record Wave 2 decisions + Plan U (#66), on top of `a9086bd`
+  (Plan U, #65). This snapshot update is carried by the D1/D5
+  Phase A change.
+- CI for #66: **success** (all jobs green; publish run 47825965926
+  green, `atlas-maven` tip `008099b`).
 
 ## Open pull requests and issues
 
@@ -155,6 +156,20 @@ verified parent head below; the snapshot commit itself is its child.
     probe confirms this Chrome creates real WebGL contexts.
     Remaining: real MapLibre GL rendering/Chromium eye-check and
     production-host basemap rendering (W-09 remainder).
+  - **D1 + D5 Phase A — complete.** ADR-008
+    (`docs/decisions/ADR-008-raptor-stidx-v5.md`) locks STIDX v5
+    flat-binary CSR + pattern grouping (SQLite rejected: no
+    zero-dep WasmJs story, async vs sync seam, row-store vs
+    columnar scans) and pins round-based RAPTOR scope (caps and
+    `journeyCutoff` removed, closed-form frequency in all rounds,
+    #42 Pareto preserved, realtime post-pass annotation via an
+    injectable time-accessor seam, ADR-007 hybrid intact). Live-feed
+    baseline measured on the #51 skip guardrail: 467 patterns,
+    STIDX v4 26,649,988 bytes vs projected v5 14,057,062, warm
+    planner median 396ms / p95 868ms over the 10-pair corpus.
+    Additive internal `PatternTable` contract landed with zero
+    behavior change; engine (Phase B) and v5 cutover (Phase C)
+    remain open.
   - **Wave 2 decisions locked (D-M1 / D-L1 / D-E1).** Plan M: the
     merged 3-axis Pareto rule stands (arrival + strictly-fewer-
     transfers + walking) — audit flag closed. Plan L: the built
