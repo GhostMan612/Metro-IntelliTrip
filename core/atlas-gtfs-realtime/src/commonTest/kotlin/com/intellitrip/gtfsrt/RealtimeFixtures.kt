@@ -115,5 +115,31 @@ internal object RealtimeFixtures {
         ),
     )
 
+    /**
+     * An `ACCESSIBILITY_ISSUE` alert (Alert.Effect wire 11) for the
+     * elevator at stop 34 on route 901: the fixture the board's badge
+     * suppression and the mapper's effect translation are tested
+     * against. An alert with no effect decodes as UNKNOWN_EFFECT (8),
+     * never as this value.
+     */
+    fun accessibilityAlertFeed(): RtFeedMessage = RtFeedMessage(
+        headerTimestamp = FIXTURE_EPOCH_SECONDS,
+        entities = listOf(
+            RtFeedEntity(
+                id = "alert-access",
+                alert = RtAlert(
+                    headerText = RtTranslatedString(
+                        translations = listOf("Elevator out of service"),
+                    ),
+                    severityLevelNumber = 3,
+                    effectNumber = 11,
+                    informedEntities = listOf(
+                        RtEntitySelector(routeId = "901", stopId = "34"),
+                    ),
+                ),
+            ),
+        ),
+    )
+
     fun malformedPayload(): ByteArray = "this is definitely not a protobuf feed message".encodeToByteArray()
 }

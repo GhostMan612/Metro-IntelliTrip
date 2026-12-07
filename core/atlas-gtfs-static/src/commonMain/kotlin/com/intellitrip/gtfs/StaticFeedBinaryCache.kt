@@ -9,6 +9,8 @@ import com.intellitrip.domain.FeedMetadata
 import com.intellitrip.domain.Frequency
 import com.intellitrip.domain.GeoPoint
 import com.intellitrip.domain.GtfsServiceTime
+import com.intellitrip.domain.Level
+import com.intellitrip.domain.Pathway
 import com.intellitrip.domain.Route
 import com.intellitrip.domain.RouteKey
 import com.intellitrip.domain.ServiceExceptionType
@@ -39,9 +41,15 @@ import kotlinx.datetime.TimeZone
  * readable, with `bikesAllowed` read back as null (unknown). Version 4 adds
  * `Stop.wheelchairBoarding` (audit M12 / Plan L); version 3 caches remain
  * readable, with `wheelchairBoarding` read back as null (unknown).
+ * Version 5 adds `pathways.txt`/`levels.txt` (audit M12 / Plan L UI half);
+ * version 4 caches remain readable, with pathways and levels read back
+ * empty. Pathways and levels sit between `transfers` and `shapes` so the
+ * `includeShapes = false` tail-skip still stops exactly before the shape
+ * bytes.
  */
 object StaticFeedBinaryCache {
-    const val VERSION = 4
+    const val VERSION = 5
+    const val LEGACY_VERSION_4 = 4
     const val LEGACY_VERSION_3 = 3
     const val LEGACY_VERSION_2 = 2
     const val LEGACY_VERSION_1 = 1
@@ -72,6 +80,12 @@ object StaticFeedBinaryCache {
         feed.frequencies.forEach { writeFrequency(out, it) }
         out.writeInt(feed.transfers.size)
         feed.transfers.forEach { writeTransfer(out, it) }
+        // v5: pathways and levels sit between transfers and shapes, so the
+        // includeShapes = false tail-skip still stops before the shape bytes.
+        out.writeInt(feed.pathways.size)
+        feed.pathways.forEach { writePathway(out, it) }
+        out.writeInt(feed.levels.size)
+        feed.levels.forEach { writeLevel(out, it) }
         // Shapes sit at the tail in v2 so readers with includeShapes = false stop before reading them.
         out.writeInt(feed.shapes.size)
         feed.shapes.forEach { writeShape(out, it) }
@@ -84,7 +98,7 @@ object StaticFeedBinaryCache {
         return try {
             val input = ByteArrayCursor(bytes)
             val version = input.readInt()
-            if (version != VERSION && version != LEGACY_VERSION_3 && version != LEGACY_VERSION_2 && version != LEGACY_VERSION_1) {
+            if (version != VERSION && version != LEGACY_VERSION_4 && version != LEGACY_VERSION_3 && version != LEGACY_VERSION_2 && version != LEGACY_VERSION_1) {
                 throw IllegalArgumentException("cache version $version")
             }
             val feedId = FeedId(input.readUtf8String())
@@ -98,14 +112,32 @@ object StaticFeedBinaryCache {
             val shapes: List<Shape>
             val frequencies: List<Frequency>
             val transfers: List<Transfer>
+            val pathways: List<Pathway>
+            val levels: List<Level>
             if (version == LEGACY_VERSION_1) {
                 val parsedShapes = List(input.readInt()) { readShape(input, feedId) }
                 shapes = if (includeShapes) parsedShapes else emptyList()
                 frequencies = List(input.readInt()) { readFrequency(input, feedId) }
                 transfers = List(input.readInt()) { readTransfer(input, feedId) }
+                // v1 caches carry no pathway/level bytes.
+                pathways = emptyList()
+                levels = emptyList()
             } else {
                 frequencies = List(input.readInt()) { readFrequency(input, feedId) }
                 transfers = List(input.readInt()) { readTransfer(input, feedId) }
+                // v5 added pathways and levels between transfers and
+                // shapes; v2/v3/v4 caches carry no such bytes, so they
+                // read back as no pathways and no levels.
+                pathways = if (version >= VERSION) {
+                    List(input.readInt()) { readPathway(input, feedId) }
+                } else {
+                    emptyList()
+                }
+                levels = if (version >= VERSION) {
+                    List(input.readInt()) { readLevel(input) }
+                } else {
+                    emptyList()
+                }
                 shapes = if (includeShapes) {
                     List(input.readInt()) { readShape(input, feedId) }
                 } else {
@@ -125,6 +157,8 @@ object StaticFeedBinaryCache {
                 shapes = shapes,
                 frequencies = frequencies,
                 transfers = transfers,
+                pathways = pathways,
+                levels = levels,
             )
         } catch (e: Exception) {
             println("StaticFeedBinaryCache: cache unreadable: ${e.message}")
@@ -137,6 +171,8 @@ object StaticFeedBinaryCache {
     private fun ByteArrayCursor.readOptStr(): String? = if (readBoolean()) readUtf8String() else null
     private fun GrowableBytes.writeOptInt(v: Int?) { writeBoolean(v != null); if (v != null) writeInt(v) }
     private fun ByteArrayCursor.readOptInt(): Int? = if (readBoolean()) readInt() else null
+    private fun GrowableBytes.writeOptDouble(v: Double?) { writeBoolean(v != null); if (v != null) writeDouble(v) }
+    private fun ByteArrayCursor.readOptDouble(): Double? = if (readBoolean()) readDouble() else null
     private fun GrowableBytes.writeOptDate(d: LocalDate?) { writeBoolean(d != null); if (d != null) writeUtf8String(d.toString()) }
     private fun ByteArrayCursor.readOptDate(): LocalDate? = if (readBoolean()) LocalDate.parse(readUtf8String()) else null
 
@@ -258,5 +294,26 @@ object StaticFeedBinaryCache {
     private fun readTransfer(i: ByteArrayCursor, feedId: FeedId): Transfer = Transfer(
         fromStopKey = StopKey(feedId, i.readUtf8String()), toStopKey = StopKey(feedId, i.readUtf8String()),
         type = TransferType.valueOf(i.readUtf8String()), minTransferSeconds = i.readOptInt(),
+    )
+
+    private fun writePathway(o: GrowableBytes, p: Pathway) {
+        o.writeUtf8String(p.pathwayId); o.writeUtf8String(p.fromStopKey.stopId); o.writeUtf8String(p.toStopKey.stopId)
+        o.writeOptInt(p.mode); o.writeBoolean(p.isBidirectional); o.writeOptInt(p.traversalTimeSeconds)
+        o.writeOptInt(p.stairCount); o.writeOptDouble(p.maxSlope); o.writeOptDouble(p.minWidth)
+        o.writeOptInt(p.wheelchairAccessible)
+    }
+    private fun readPathway(i: ByteArrayCursor, feedId: FeedId): Pathway = Pathway(
+        pathwayId = i.readUtf8String(),
+        fromStopKey = StopKey(feedId, i.readUtf8String()), toStopKey = StopKey(feedId, i.readUtf8String()),
+        mode = i.readOptInt(), isBidirectional = i.readBoolean(), traversalTimeSeconds = i.readOptInt(),
+        stairCount = i.readOptInt(), maxSlope = i.readOptDouble(), minWidth = i.readOptDouble(),
+        wheelchairAccessible = i.readOptInt(),
+    )
+
+    private fun writeLevel(o: GrowableBytes, l: Level) {
+        o.writeUtf8String(l.levelId); o.writeOptDouble(l.index); o.writeOptStr(l.name)
+    }
+    private fun readLevel(i: ByteArrayCursor): Level = Level(
+        levelId = i.readUtf8String(), index = i.readOptDouble(), name = i.readOptStr(),
     )
 }

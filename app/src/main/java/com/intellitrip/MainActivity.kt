@@ -331,6 +331,7 @@ private fun MapPane(
             onSetTravelMode = model::setTravelMode,
             onSetPlanningTimeMode = model::setPlanningTimeMode,
             onSetPlanningTime = model::setPlanningTime,
+            onToggleStepFree = model::toggleStepFree,
             onStopTracking = model::stopTrackingVehicle,
             onSelectJourney = model::selectJourney,
             onToggleDepartures = { onDeparturesOpenChange(!departuresOpen) },

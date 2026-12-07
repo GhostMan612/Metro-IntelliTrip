@@ -215,6 +215,7 @@ fun DepartureRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                AccessibilityBadge(departure)
             }
 
             RouteColorChip(departure.routeColor)
@@ -222,6 +223,53 @@ fun DepartureRow(
                 Icons.Default.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Step-free badge (audit M12 / Plan L UI half), shared by the Explore
+ * board rows and the stop sheet rows.
+ *
+ * A badged departure gets a small "Step-free" chip. A departure whose
+ * badge an `ACCESSIBILITY_ISSUE` alert suppressed gets the alert note
+ * instead — never a badge the alert contradicts, and never silence
+ * about why the badge is missing. The row's
+ * [Departure.accessibilityLabel] already carries the same fact for
+ * TalkBack, so this element clears its own semantics.
+ */
+@Composable
+fun AccessibilityBadge(
+    departure: Departure,
+    modifier: Modifier = Modifier,
+) {
+    val headline = departure.accessibilityAlertHeadline
+    if (headline != null) {
+        Text(
+            text = "Access alert: $headline",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.status.warning,
+            modifier = modifier.clearAndSetSemantics { },
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        return
+    }
+    if (!departure.isWheelchairAccessible) return
+    // The Row keeps the chip wrapped to its text: a bare Surface in
+    // the row's Column would stretch to the column width.
+    Row(modifier = modifier.clearAndSetSemantics { }) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ) {
+            Text(
+                text = "Step-free",
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                maxLines = 1,
             )
         }
     }

@@ -174,6 +174,22 @@ class OpenTripPlannerRoutingProviderTest {
     }
 
     @Test
+    fun planUrlAppendsWheelchairWhenStepFree() {
+        // Audit M12 / Plan L UI half: a step-free request asks OTP
+        // for wheelchair-accessible itineraries; a default request
+        // sends no wheelchair parameter at all.
+        val provider = OpenTripPlannerRoutingProvider(
+            baseUrl = "https://otp.example.org/",
+            feedId = otpFeedId,
+            transport = { "" },
+        )
+        val stepFreeUrl = provider.planUrl(otpRequest.copy(stepFree = true))
+        assertTrue(stepFreeUrl.contains("wheelchair=true"), stepFreeUrl)
+        val defaultUrl = provider.planUrl(otpRequest)
+        assertTrue(!defaultUrl.contains("wheelchair"), defaultUrl)
+    }
+
+    @Test
     fun nonJsonBodyIsReportedAsMalformed() {
         val result = parse("<html>502 Bad Gateway</html>")
         assertTrue(

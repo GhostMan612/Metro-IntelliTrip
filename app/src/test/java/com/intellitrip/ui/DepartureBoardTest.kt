@@ -101,6 +101,7 @@ class DepartureBoardTest {
         liveTrips: Set<String> = emptySet(),
         origin: GeoPoint? = stops.firstOrNull()?.location,
         tripWheelchair: Int? = null,
+        accessibilityAlerts: List<com.intellitrip.domain.ServiceAlert> = emptyList(),
     ) = DepartureBoard.build(
         now = now,
         origin = origin,
@@ -111,6 +112,7 @@ class DepartureBoardTest {
         routesByKey = listOf(route("R1", "A", "0055AA")).associate { it.key.routeId to it },
         tripsByKey = listOf(trip("T1", "R1", "Westbound", wheelchairAccessible = tripWheelchair)).associate { it.key.tripId to it },
         zone = zone,
+        accessibilityAlerts = accessibilityAlerts,
     )
 
     @Test
@@ -876,5 +878,104 @@ class DepartureBoardTest {
         ).single()
         assertFalse(departure.isWheelchairAccessible)
         assertFalse(departure.accessibilityLabel().contains("wheelchair accessible"))
+    }
+
+    // ---- Audit M12 / Plan L UI half: ACCESSIBILITY_ISSUE cross-reference ----
+
+    private fun accessAlert(
+        effect: com.intellitrip.domain.AlertEffect,
+        stops: Set<String> = setOf("S1"),
+        routes: Set<String> = emptySet(),
+    ) = com.intellitrip.domain.ServiceAlert(
+        id = "a-access",
+        headline = "Elevator out of service",
+        severity = com.intellitrip.domain.AlertSeverity.WARNING,
+        affectedRoutes = routes.map { com.intellitrip.domain.RouteKey(feedId, it) }.toSet(),
+        affectedStops = stops.map { com.intellitrip.domain.StopKey(feedId, it) }.toSet(),
+        affectsAgency = null,
+        effect = effect,
+    )
+
+    private fun badgedBoard(
+        alerts: List<com.intellitrip.domain.ServiceAlert>,
+    ) = board(
+        listOf(stop("S1", "First", 44.97, -93.26, wheelchairBoarding = 1)),
+        mapOf("S1" to listOf(DepartureBoard.ScheduledDeparture("T1", now + 240.seconds))),
+        tripWheelchair = 1,
+        accessibilityAlerts = alerts,
+    ).single()
+
+    @Test
+    fun accessibilityIssueAlertOnBoardingStopSuppressesBadge() {
+        // The badge would otherwise be shown; the alert names the
+        // boarding stop, so the badge is replaced by the alert note —
+        // never a badge the alert contradicts.
+        val departure = badgedBoard(
+            listOf(accessAlert(com.intellitrip.domain.AlertEffect.ACCESSIBILITY_ISSUE)),
+        )
+        assertFalse(departure.isWheelchairAccessible)
+        assertEquals("Elevator out of service", departure.accessibilityAlertHeadline)
+        assertTrue(departure.accessibilityLabel().contains("accessibility alert: Elevator out of service"))
+        assertFalse(departure.accessibilityLabel().contains("wheelchair accessible"))
+    }
+
+    @Test
+    fun accessibilityIssueAlertOnRouteSuppressesBadge() {
+        // The alert names the trip's route rather than the stop: the
+        // same suppression applies.
+        val departure = badgedBoard(
+            listOf(
+                accessAlert(
+                    com.intellitrip.domain.AlertEffect.ACCESSIBILITY_ISSUE,
+                    stops = emptySet(),
+                    routes = setOf("R1"),
+                ),
+            ),
+        )
+        assertFalse(departure.isWheelchairAccessible)
+        assertEquals("Elevator out of service", departure.accessibilityAlertHeadline)
+    }
+
+    @Test
+    fun otherEffectAlertDoesNotSuppressBadge() {
+        // A NO_SERVICE alert is not an accessibility issue: the badge
+        // stands, with no alert note attached.
+        val departure = badgedBoard(
+            listOf(accessAlert(com.intellitrip.domain.AlertEffect.NO_SERVICE)),
+        )
+        assertTrue(departure.isWheelchairAccessible)
+        assertNull(departure.accessibilityAlertHeadline)
+        assertTrue(departure.accessibilityLabel().contains("wheelchair accessible"))
+    }
+
+    @Test
+    fun accessibilityIssueAlertForAnotherStopDoesNotSuppressBadge() {
+        // The alert informs a stop this departure does not use: it
+        // must not suppress a badge elsewhere.
+        val departure = badgedBoard(
+            listOf(
+                accessAlert(
+                    com.intellitrip.domain.AlertEffect.ACCESSIBILITY_ISSUE,
+                    stops = setOf("S9"),
+                ),
+            ),
+        )
+        assertTrue(departure.isWheelchairAccessible)
+        assertNull(departure.accessibilityAlertHeadline)
+    }
+
+    @Test
+    fun accessibilityIssueAlertDoesNotAttachToUnbadgedDeparture() {
+        // The trip publishes no accessibility data, so there is no
+        // badge to suppress: the alert is not surfaced as a note on
+        // this row. The note explains a missing badge, it is not a
+        // general alerts feed for the stop.
+        val departure = board(
+            listOf(stop("S1", "First", 44.97, -93.26, wheelchairBoarding = 1)),
+            mapOf("S1" to listOf(DepartureBoard.ScheduledDeparture("T1", now + 240.seconds))),
+            accessibilityAlerts = listOf(accessAlert(com.intellitrip.domain.AlertEffect.ACCESSIBILITY_ISSUE)),
+        ).single()
+        assertFalse(departure.isWheelchairAccessible)
+        assertNull(departure.accessibilityAlertHeadline)
     }
 }

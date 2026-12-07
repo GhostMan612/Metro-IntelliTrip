@@ -188,4 +188,30 @@ class PlannerEndpointStateTest {
         assertNull(request?.departAt)
         assertEquals(arrival, request?.arriveBy)
     }
+
+    @Test
+    fun stepFreeDefaultsOffInThePlanRequest() {
+        // Audit M12 / Plan L UI half: the toggle is off by default,
+        // so a request built from default state carries stepFree=false
+        // and neither the static planner nor OTP changes behaviour.
+        val now = Instant.parse("2026-10-05T12:00:00Z")
+        assertEquals(false, AppState().toTripPlanRequest(now)?.stepFree)
+    }
+
+    @Test
+    fun stepFreeToggleReachesThePlanRequestInBothTimeModes() {
+        // The AppState step-free field — the one the Plan sheet toggle
+        // flips — must reach TripPlanRequest in both time modes, or
+        // the toggle would be a dead control.
+        val now = Instant.parse("2026-10-05T12:00:00Z")
+        val departAt = AppState(stepFree = true).toTripPlanRequest(now)
+        assertEquals(true, departAt?.stepFree)
+        val arrival = Instant.parse("2026-10-05T13:15:00Z")
+        val arriveBy = AppState(
+            stepFree = true,
+            planningTimeMode = PlanningTimeMode.ARRIVE_BY,
+            planningTime = arrival,
+        ).toTripPlanRequest(now)
+        assertEquals(true, arriveBy?.stepFree)
+    }
 }

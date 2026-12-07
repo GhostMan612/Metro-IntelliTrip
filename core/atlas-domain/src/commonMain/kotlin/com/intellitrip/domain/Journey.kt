@@ -21,8 +21,9 @@ data class TripPlanRequest(
      * unknown would ban the network — and never a badge: only `1`
      * is positive evidence. False by default: existing behaviour
      * is unchanged until a caller (a future step-free toggle) opts
-     * in. The OTP provider does not honour this flag yet — the
-     * static planner is the offline path this flag governs.
+     * in. The OTP provider honours this flag with `&wheelchair=true`
+     * on the plan URL (Plan L UI half); the static planner is the
+     * offline path this flag governs.
      */
     val stepFree: Boolean = false,
 )

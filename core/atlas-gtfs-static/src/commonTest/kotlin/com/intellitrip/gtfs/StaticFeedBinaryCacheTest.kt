@@ -8,6 +8,7 @@ import kotlinx.datetime.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class StaticFeedBinaryCacheTest {
     @Test
@@ -50,8 +51,8 @@ class StaticFeedBinaryCacheTest {
         )
         assertEquals(2, feed.trips.single().bikesAllowed)
         val bytes = StaticFeedBinaryCache.write(feed)
-        assertEquals(4, StaticFeedBinaryCache.VERSION)
-        assertEquals(4, StaticFeedBinaryCache.versionOf(bytes))
+        assertEquals(5, StaticFeedBinaryCache.VERSION)
+        assertEquals(5, StaticFeedBinaryCache.versionOf(bytes))
         val read = StaticFeedBinaryCache.read(bytes)
         assertNotNull(read)
         assertEquals(feed.trips, read.trips)
@@ -78,11 +79,55 @@ class StaticFeedBinaryCacheTest {
         assertEquals(1, feed.stopsByKey[StopKey(feedId, "34")]?.wheelchairBoarding)
         assertEquals(2, feed.stopsByKey[StopKey(feedId, "39")]?.wheelchairBoarding)
         val bytes = StaticFeedBinaryCache.write(feed)
-        assertEquals(4, StaticFeedBinaryCache.VERSION)
-        assertEquals(4, StaticFeedBinaryCache.versionOf(bytes))
+        assertEquals(5, StaticFeedBinaryCache.VERSION)
+        assertEquals(5, StaticFeedBinaryCache.versionOf(bytes))
         val read = StaticFeedBinaryCache.read(bytes)
         assertNotNull(read)
         assertEquals(feed.stops, read.stops)
+    }
+
+    @Test
+    fun pathwaysAndLevelsSurviveBinaryCacheRoundTrip() {
+        // Audit M12 / Plan L UI half: the binary cache is v5 because
+        // the feed gained pathways.txt/levels.txt; parsed values must
+        // survive write -> read, or a cold start would silently lose
+        // the station data the step-free transfer gate depends on.
+        // (The version assertions above track the current version.)
+        val feedId = FeedId("metro-transit-regional")
+        val metadata = FeedMetadata(feedId, null, null, null, "1", "hash", Clock.System.now(), null, null, null)
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["pathways.txt"] = "pathway_id,from_stop_id,to_stop_id,pathway_mode,is_bidirectional,traversal_time,stair_count\n" +
+                "PW1,34,39,2,1,60,12\n" +
+                "PW2,39,34,5,0,45,\n"
+            this["levels.txt"] = "level_id,level_index,level_name\n" +
+                "L0,0,Street\n"
+        }
+        val feed = GtfsStaticParser.parse(
+            feedId,
+            files.mapValues { it.value.toByteArray() }.toMutableMap(),
+            metadata,
+        )
+        assertEquals(2, feed.pathways.size)
+        val bytes = StaticFeedBinaryCache.write(feed)
+        assertEquals(5, StaticFeedBinaryCache.VERSION)
+        assertEquals(5, StaticFeedBinaryCache.versionOf(bytes))
+        val read = StaticFeedBinaryCache.read(bytes)
+        assertNotNull(read)
+        assertEquals(feed.pathways, read.pathways)
+        assertEquals(feed.levels, read.levels)
+        assertTrue(read.pathways.first { it.pathwayId == "PW1" }.isStepFree == false)
+        assertTrue(read.pathways.first { it.pathwayId == "PW2" }.isStepFree)
+        // The minimal feed ships neither file: the round trip reads
+        // back empty lists, not a failure.
+        val minimal = GtfsStaticParser.parse(
+            feedId,
+            GtfsFixtures.minimalFeed.mapValues { it.value.toByteArray() }.toMutableMap(),
+            metadata,
+        )
+        val minimalRead = StaticFeedBinaryCache.read(StaticFeedBinaryCache.write(minimal))
+        assertNotNull(minimalRead)
+        assertTrue(minimalRead.pathways.isEmpty())
+        assertTrue(minimalRead.levels.isEmpty())
     }
 
     @Test

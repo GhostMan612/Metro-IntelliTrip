@@ -39,6 +39,15 @@ class DecoderParityTest {
     }
 
     @Test
+    fun accessibilityAlertsMatchJavaBindings() {
+        // The effect field is the new wire field in this PR: both
+        // decoders must agree it is ACCESSIBILITY_ISSUE (11), and
+        // the whole-model equality also pins the severity and the
+        // informed entity alongside it.
+        assertParity(RealtimeProtoFixtures.accessibilityAlertsFeed())
+    }
+
+    @Test
     fun truncatedRealFeedIsRejectedByThePortableDecoder() {
         val bytes = RealtimeProtoFixtures.vehiclePositionsFeed()
         assertFailsWith<GtfsRealtimeException> {

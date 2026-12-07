@@ -397,19 +397,30 @@ object PortableFeedDecoder : FeedDecoder {
         return if (delay != null || time != null) RtStopTimeEvent(delay = delay, time = time) else null
     }
 
-    // Alert: informed_entity = 5, header_text = 10, description_text = 11, severity_level = 14
+    // Alert: informed_entity = 5, cause = 6, effect = 7, url = 8,
+    // header_text = 10, description_text = 11, severity_level = 14
     private fun parseAlert(reader: ProtoReader): RtAlert {
         var headerText = RtTranslatedString()
         var descriptionText = RtTranslatedString()
         // Proto default: UNKNOWN_SEVERITY (wire number 1), matching the
         // generated bindings' `getSeverityLevel().number`.
         var severityLevelNumber = 1
+        // Proto default: UNKNOWN_EFFECT (wire number 8), matching the
+        // generated bindings' `getEffect().number`. Field 7, not 5:
+        // field 5 is `informed_entity`.
+        var effectNumber = 8
         val informedEntities = mutableListOf<RtEntitySelector>()
         while (reader.hasMore()) {
             val tag = reader.readTag()
             when (tag.field) {
                 5 -> if (tag.wire == WIRE_LENGTH) {
                     informedEntities += parseEntitySelector(reader.readSubMessage())
+                } else {
+                    reader.skip(tag.wire)
+                }
+
+                7 -> if (tag.wire == WIRE_VARINT) {
+                    effectNumber = reader.readVarint().toInt()
                 } else {
                     reader.skip(tag.wire)
                 }
@@ -439,6 +450,7 @@ object PortableFeedDecoder : FeedDecoder {
             headerText = headerText,
             descriptionText = descriptionText,
             severityLevelNumber = severityLevelNumber,
+            effectNumber = effectNumber,
             informedEntities = informedEntities,
         )
     }

@@ -93,6 +93,9 @@ private fun GtfsRealtime.Alert.toRtAlert(): RtAlert = RtAlert(
     headerText = headerText.toRtTranslatedString(),
     descriptionText = descriptionText.toRtTranslatedString(),
     severityLevelNumber = severityLevel.number,
+    // `effect` is wire field 7 (field 5 is `informed_entity`).
+    // Absent on the wire reads as the proto default UNKNOWN_EFFECT (8).
+    effectNumber = effect.number,
     informedEntities = informedEntityList.map { selector ->
         RtEntitySelector(
             routeId = selector.routeId,

@@ -96,6 +96,12 @@ class OpenTripPlannerRoutingProvider(
             .append(DEFAULT_ITINERARIES)
             .append("&mode=")
             .append(urlEncode("TRANSIT,WALK"))
+        // Audit M12 / Plan L UI half: OTP's wheelchair flag. Only
+        // sent when the request opts into step-free mode; OTP 2.x
+        // honours `wheelchair=true` on the plan endpoint.
+        if (request.stepFree) {
+            builder.append("&wheelchair=true")
+        }
         // OTP expects calendar date + time-of-day, not epoch math. Format the
         // anchor instant (arriveBy wins when set) in the agency zone.
         val anchor = request.arriveBy ?: request.departAt

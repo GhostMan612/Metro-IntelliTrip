@@ -13,6 +13,8 @@ import com.intellitrip.domain.Frequency
 import com.intellitrip.domain.GeoPoint
 import com.intellitrip.domain.GeoMath
 import com.intellitrip.domain.GtfsServiceTime
+import com.intellitrip.domain.Level
+import com.intellitrip.domain.Pathway
 import com.intellitrip.domain.interpolateStopTimes
 import com.intellitrip.domain.JourneyOption
 import com.intellitrip.domain.Leg
@@ -104,6 +106,14 @@ class RoutingNetwork(
     val calendarDates: List<CalendarDate> = emptyList(),
     val agencies: List<Agency> = emptyList(),
     val frequencies: List<Frequency> = emptyList(),
+    /**
+     * `pathways.txt` rows (audit M12 / Plan L): station-internal
+     * links. Empty when the feed ships none — and a transfer with no
+     * pathway data is never refused for it (unknown is not a ban).
+     */
+    val pathways: List<Pathway> = emptyList(),
+    /** `levels.txt` rows: the named floors pathway endpoints sit on. */
+    val levels: List<Level> = emptyList(),
 ) {
     val stopsByKey: Map<StopKey, Stop> = stops.associateBy { it.key }
     val tripsByKey: Map<TripKey, Trip> = trips.associateBy { it.key }
@@ -114,6 +124,22 @@ class RoutingNetwork(
     /** Transfers leaving each stop. Indexed because the transfer search is a hot path. */
     val transfersByFromStop: Map<StopKey, List<Transfer>> by lazy {
         transfers.groupBy { it.fromStopKey }
+    }
+
+    /**
+     * Pathways by directed stop pair. A bidirectional pathway is
+     * indexed both ways, so the step-free gate sees the link
+     * whichever direction the rider traverses it.
+     */
+    val pathwaysByPair: Map<Pair<StopKey, StopKey>, List<Pathway>> by lazy {
+        val map = HashMap<Pair<StopKey, StopKey>, MutableList<Pathway>>()
+        pathways.forEach { pathway ->
+            map.getOrPut(pathway.fromStopKey to pathway.toStopKey) { mutableListOf() } += pathway
+            if (pathway.isBidirectional) {
+                map.getOrPut(pathway.toStopKey to pathway.fromStopKey) { mutableListOf() } += pathway
+            }
+        }
+        map
     }
 
     /** Platforms grouped by parent station, for same-complex transfers. */
@@ -815,6 +841,32 @@ class StaticNetworkPlanner(
         !request.stepFree || network.stopsByKey[stopKey]?.wheelchairBoarding != 2
 
     /**
+     * Step-free gate for a station-internal move between two distinct
+     * stops (audit M12 / Plan L UI half).
+     *
+     * A transfer is refused only when the feed publishes pathways
+     * between the two stops and NONE of them is step-free
+     * ([Pathway.isStepFree]: stairs, escalators, any stair count,
+     * or a producer-supplied `wheelchair_accessible == 2`). When
+     * several pathways connect the pair and one is step-free — an
+     * elevator beside the stairs — the rider takes that one and the
+     * transfer stands. When the feed publishes no pathway for the
+     * pair, the move is allowed: unknown is not a ban, the same
+     * only-explicit-bans rule as stops and trips. A same-stop
+     * transfer never reaches this gate (no pathway is traversed).
+     *
+     * This is deliberately NOT applied to the [SearchContext] prune:
+     * the prune answers "could any trip reach the destination" and
+     * the timed search below is the authority that applies this gate.
+     */
+    private fun stepFreeAllowsPathwayMove(from: StopKey, to: StopKey, stepFree: Boolean): Boolean {
+        if (!stepFree) return true
+        val pathways = network.pathwaysByPair[from to to].orEmpty()
+        if (pathways.isEmpty()) return true
+        return pathways.any { it.isStepFree }
+    }
+
+    /**
      * Stable identity for a journey.
      *
      * Two departures must never share an id: the app selects the active
@@ -1254,6 +1306,11 @@ class StaticNetworkPlanner(
             for (stop in siblings) {
                 checkCancelled()
                 if (stop.key == firstAlight.stopKey) continue
+                // Audit M12 / Plan L UI half: in step-free mode a
+                // sibling reached only by non-step-free pathways
+                // (stairs, escalator, ...) is not a transfer
+                // boarding point — the rider cannot get there.
+                if (!stepFreeAllowsPathwayMove(firstAlight.stopKey, stop.key, stepFree)) continue
                 val walking = haversineMeters(fromLocation, stop.location)
                 val walkSeconds = factoredTransferWalkSeconds((walking / walkSpeedMps).toLong())
                 // Audit M10 / Plan J: a transfers.txt row for this sibling
@@ -1272,6 +1329,11 @@ class StaticNetworkPlanner(
         for (transfer in network.transfersByFromStop[firstAlight.stopKey].orEmpty()) {
             checkCancelled()
             if (transfer.type == com.intellitrip.domain.TransferType.NO_TRANSFER) continue
+            // Audit M12 / Plan L UI half: same pathway gate as the
+            // same-station siblings above — a transfers.txt pair the
+            // rider can only reach by stairs or escalator is not a
+            // step-free transfer.
+            if (!stepFreeAllowsPathwayMove(firstAlight.stopKey, transfer.toStopKey, stepFree)) continue
             val toStop = network.stopsByKey[transfer.toStopKey] ?: continue
             val walking = if (fromLocation != null) haversineMeters(fromLocation, toStop.location) else 0.0
             // Audit M10 / Plan J: no min_transfer_time in the feed means the

@@ -57,6 +57,8 @@ class PortableFeedDecoderTest {
         )
         assertEquals(listOf("Use route 902"), alert.descriptionText.translations)
         assertEquals(2, alert.severityLevelNumber)
+        // No effect on the wire: the proto default UNKNOWN_EFFECT (8).
+        assertEquals(8, alert.effectNumber)
         assertEquals(1, alert.informedEntities.size)
         assertEquals("901", alert.informedEntities.single().routeId)
         assertEquals("34", alert.informedEntities.single().stopId)
@@ -97,6 +99,28 @@ class PortableFeedDecoderTest {
         assertEquals("S1", second.stopId)
         assertEquals(9, second.stopSequence)
         assertEquals(1500, second.arrival?.delay)
+    }
+
+    @Test
+    fun decodesAlertEffectAccessibilityIssue() {
+        // Audit M12 / Plan L UI half: Alert.effect is wire field 7
+        // (field 5 is informed_entity), and ACCESSIBILITY_ISSUE is
+        // wire 11. Hand-built from the official field numbers, like
+        // the main fixture above, and verified byte-by-byte when the
+        // fixture was written. The JVM-only parity test proves the
+        // same bytes through the generated Java bindings.
+        val effect = bytes(
+            "0a0b0a03322e301880f09dc706123c0a08616c6572742d66782a302a091203" +
+                "3930312a023334380b521f0a1d0a17456c657661746f72206f7574206f" +
+                "6620736572766963651202656e7003",
+        )
+        val feed = PortableFeedDecoder.decode(effect)
+        val alert = feed.entities.single().alert!!
+        assertEquals(11, alert.effectNumber)
+        assertEquals(listOf("Elevator out of service"), alert.headerText.translations)
+        assertEquals(3, alert.severityLevelNumber)
+        assertEquals("901", alert.informedEntities.single().routeId)
+        assertEquals("34", alert.informedEntities.single().stopId)
     }
 
     @Test

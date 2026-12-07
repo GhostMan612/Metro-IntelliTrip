@@ -9,6 +9,8 @@ import com.intellitrip.domain.FeedMetadata
 import com.intellitrip.domain.Frequency
 import com.intellitrip.domain.GeoPoint
 import com.intellitrip.domain.GtfsServiceTime
+import com.intellitrip.domain.Level
+import com.intellitrip.domain.Pathway
 import com.intellitrip.domain.Route
 import com.intellitrip.domain.RouteKey
 import com.intellitrip.domain.ServiceExceptionType
@@ -43,6 +45,15 @@ data class StaticFeed(
     /** `feed_info.txt` validity window when the publisher ships one (may be absent). */
     val feedInfoStartDate: LocalDate? = null,
     val feedInfoEndDate: LocalDate? = null,
+    /**
+     * `pathways.txt` rows (audit M12 / Plan L): station-internal
+     * links. Optional file; empty when the feed ships none. The
+     * step-free planner refuses a transfer whose every connecting
+     * pathway is not step-free ([Pathway.isStepFree]).
+     */
+    val pathways: List<Pathway> = emptyList(),
+    /** `levels.txt` rows: the named floors pathway endpoints sit on. */
+    val levels: List<Level> = emptyList(),
 ) {
     val routesByKey: Map<RouteKey, Route> by lazy { routes.associateBy { it.key } }
     val stopsByKey: Map<StopKey, Stop> by lazy { stops.associateBy { it.key } }
@@ -173,6 +184,10 @@ object GtfsStaticParser {
         val shapes = entry("shapes.txt")?.let { parseShapes(feedId, it) } ?: emptyList()
         val frequencies = entry("frequencies.txt")?.let { parseFrequencies(feedId, it) } ?: emptyList()
         val transfers = entry("transfers.txt")?.let { parseTransfers(feedId, it) } ?: emptyList()
+        // Audit M12 / Plan L: pathways/levels are optional files, tolerated
+        // when absent like shapes and frequencies above.
+        val pathways = entry("pathways.txt")?.let { parsePathways(feedId, it) } ?: emptyList()
+        val levels = entry("levels.txt")?.let { parseLevels(feedId, it) } ?: emptyList()
         val feedInfo = entry("feed_info.txt")?.let { parseFeedInfo(it) } ?: (null to null)
 
         val countingSink = stopTimeSink?.let { CountingStopTimeSink(it) }
@@ -199,6 +214,8 @@ object GtfsStaticParser {
             transfers = transfers,
             feedInfoStartDate = feedInfo.first,
             feedInfoEndDate = feedInfo.second,
+            pathways = pathways,
+            levels = levels,
         )
     }
 
@@ -242,6 +259,8 @@ object GtfsStaticParser {
         val shapes = files.consume("shapes.txt") { parseShapes(feedId, it) } ?: emptyList()
         val frequencies = files.consume("frequencies.txt") { parseFrequencies(feedId, it) } ?: emptyList()
         val transfers = files.consume("transfers.txt") { parseTransfers(feedId, it) } ?: emptyList()
+        val pathways = files.consume("pathways.txt") { parsePathways(feedId, it) } ?: emptyList()
+        val levels = files.consume("levels.txt") { parseLevels(feedId, it) } ?: emptyList()
         val feedInfo = files.consume("feed_info.txt") { parseFeedInfo(it) } ?: (null to null)
 
         validateRowCounts(routes, stops, trips, countingSink?.count ?: stopTimes.size)
@@ -262,6 +281,8 @@ object GtfsStaticParser {
             transfers = transfers,
             feedInfoStartDate = feedInfo.first,
             feedInfoEndDate = feedInfo.second,
+            pathways = pathways,
+            levels = levels,
         )
     }
 
@@ -577,6 +598,58 @@ object GtfsStaticParser {
                 endTime = GtfsServiceTime.parse(endTime),
                 headwaySeconds = headway,
                 exactTimes = GtfsCsv.int(values, columns, "exact_times"),
+            )
+        })
+        return result
+    }
+
+    /**
+     * Parses `pathways.txt` (audit M12 / Plan L): station-internal
+     * links between stops. Optional file; absent means no pathways.
+     *
+     * Rows without a pathway id or either endpoint are skipped, not
+     * fatal: a malformed pathway row must not reject the whole feed
+     * the way a malformed stop or trip would. `pathway_mode` is the
+     * spec's step-free signal (2 stairs, 4 escalator); a missing
+     * mode is unknown, never a ban. The non-standard
+     * `wheelchair_accessible` column is honored when present.
+     */
+    private fun parsePathways(feedId: FeedId, bytes: ByteArray): List<Pathway> {
+        val result = mutableListOf<Pathway>()
+        GtfsCsv.forEachRow(bytes, onHeader = {}, onRow = { columns, values ->
+            val pathwayId = GtfsCsv.value(values, columns, "pathway_id") ?: return@forEachRow
+            val fromStop = GtfsCsv.value(values, columns, "from_stop_id") ?: return@forEachRow
+            val toStop = GtfsCsv.value(values, columns, "to_stop_id") ?: return@forEachRow
+            result += Pathway(
+                pathwayId = pathwayId,
+                fromStopKey = StopKey(feedId, fromStop),
+                toStopKey = StopKey(feedId, toStop),
+                mode = GtfsCsv.int(values, columns, "pathway_mode"),
+                isBidirectional = GtfsCsv.int(values, columns, "is_bidirectional") == 1,
+                traversalTimeSeconds = GtfsCsv.int(values, columns, "traversal_time"),
+                stairCount = GtfsCsv.int(values, columns, "stair_count"),
+                maxSlope = GtfsCsv.double(values, columns, "max_slope"),
+                minWidth = GtfsCsv.double(values, columns, "min_width"),
+                wheelchairAccessible = GtfsCsv.int(values, columns, "wheelchair_accessible"),
+            )
+        })
+        return result
+    }
+
+    /**
+     * Parses `levels.txt` (audit M12 / Plan L): the named floors of
+     * a station complex. Optional file; absent means no levels.
+     * `level_index` is a number (0 is street level, negative below);
+     * a missing or unparseable index reads as unknown, not zero.
+     */
+    private fun parseLevels(feedId: FeedId, bytes: ByteArray): List<Level> {
+        val result = mutableListOf<Level>()
+        GtfsCsv.forEachRow(bytes, onHeader = {}, onRow = { columns, values ->
+            val levelId = GtfsCsv.value(values, columns, "level_id") ?: return@forEachRow
+            result += Level(
+                levelId = levelId,
+                index = GtfsCsv.double(values, columns, "level_index"),
+                name = GtfsCsv.value(values, columns, "level_name"),
             )
         })
         return result

@@ -60,6 +60,9 @@ data class AppState(
     /** Stop-specific GTFS-Realtime trip updates, kept separate from vehicles. */
     val tripUpdates: List<com.intellitrip.domain.TripUpdate> = emptyList(),
     val tripUpdatesFetchedAt: Instant? = null,
+    /** Live GTFS-Realtime service alerts, polled with vehicles and trip updates. */
+    val serviceAlerts: List<com.intellitrip.domain.ServiceAlert> = emptyList(),
+    val serviceAlertsFetchedAt: Instant? = null,
     val staticFeed: StaticFeed? = null,
     val radarFrame: RadarFrame? = null,
     val radarEnabled: Boolean = false,
@@ -76,6 +79,14 @@ data class AppState(
     val planningTime: Instant? = null,
     /** Transit is the default; walking is an explicit choice, never inferred. */
     val travelMode: TravelMode = TravelMode.TRANSIT,
+    /**
+     * Step-free mode (audit M12 / Plan L UI half): when on, the
+     * planner refuses trips/stops the feed marks inaccessible
+     * (`== 2`) and the OTP provider is asked with `&wheelchair=true`.
+     * Default off — existing behaviour is unchanged until the rider
+     * flips the toggle in the Plan sheet.
+     */
+    val stepFree: Boolean = false,
     /** Present only in walk mode; a straight-line estimate, not a routed journey. */
     val walkEstimate: WalkEstimate? = null,
     /** Non-null while the rider is following one vehicle on the map. */
@@ -338,11 +349,14 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
     fun loadLiveTransit() {
         update { it.copy(status = "Loading live transit…") }
         viewModelScope.launch {
-            // Vehicles and trip updates are independent feeds. Fetch both at
-            // once so a slow prediction endpoint cannot delay vehicle markers,
-            // and keep their provenance separate: a vehicle is not an ETA.
+            // Vehicles, trip updates and service alerts are independent
+            // feeds. Fetch all three at once so a slow prediction
+            // endpoint cannot delay vehicle markers, and keep their
+            // provenance separate: a vehicle is not an ETA, and an
+            // alert is not a cancellation.
             val vehiclesDeferred = async { host.realtime.vehiclePositions().first() }
             val updatesDeferred = async { host.realtime.tripUpdates().first() }
+            val alertsDeferred = async { host.realtime.alerts().first() }
             when (val result = vehiclesDeferred.await()) {
                 is ProviderResult.Success -> onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds)
                 is ProviderResult.StaleSuccess -> onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds)
@@ -352,6 +366,11 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                 is ProviderResult.Success -> onTripUpdates(result.data, result.freshness.fetchedAt)
                 is ProviderResult.StaleSuccess -> onTripUpdates(result.data, result.freshness.fetchedAt)
                 else -> update { it.copy(status = "Live predictions unavailable: ${describe(result)}") }
+            }
+            when (val result = alertsDeferred.await()) {
+                is ProviderResult.Success -> onServiceAlerts(result.data, result.freshness.fetchedAt)
+                is ProviderResult.StaleSuccess -> onServiceAlerts(result.data, result.freshness.fetchedAt)
+                else -> update { it.copy(status = "Live service alerts unavailable: ${describe(result)}") }
             }
         }
     }
@@ -678,6 +697,34 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
         }
     }
 
+    /**
+     * Flips step-free mode (audit M12 / Plan L UI half).
+     *
+     * When a plan is already on screen in transit mode the toggle
+     * re-plans immediately, so the journeys shown always match the
+     * toggle. Otherwise the flag simply applies to the next plan —
+     * toggling with no feed loaded must not surface a "load the
+     * network" error for a preference change.
+     */
+    fun toggleStepFree() {
+        val enabled = !_state.value.stepFree
+        val hadPlan = _state.value.journeys.isNotEmpty()
+        update { it.copy(stepFree = enabled) }
+        if (hadPlan && _state.value.travelMode == TravelMode.TRANSIT) {
+            planJourney()
+        } else {
+            update {
+                it.copy(
+                    status = if (enabled) {
+                        "Step-free on — applies to the next plan"
+                    } else {
+                        "Step-free off"
+                    },
+                )
+            }
+        }
+    }
+
     fun toggleAutoRefresh() {
         val enabled = !_state.value.autoRefresh
         if (!enabled) {
@@ -703,6 +750,7 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                 delay(backoffMs(failures))
                 val vehiclesDeferred = async { host.realtime.vehiclePositions().first() }
                 val updatesDeferred = async { host.realtime.tripUpdates().first() }
+                val alertsDeferred = async { host.realtime.alerts().first() }
                 when (val result = vehiclesDeferred.await()) {
                     is ProviderResult.Success -> { failures = 0; onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds) }
                     is ProviderResult.StaleSuccess -> { failures = 0; onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds) }
@@ -722,6 +770,20 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                         onTripUpdates(result.data, result.freshness.fetchedAt)
                     else -> update {
                         it.copy(status = "Live predictions unavailable: ${describe(result)}")
+                    }
+                }
+                // Service alerts refresh with the same poll. An alerts
+                // failure never counts toward the vehicle backoff: a
+                // dead alerts endpoint must not slow vehicle and
+                // prediction refreshes, and a stale badge suppression
+                // is corrected on the next successful poll.
+                when (val result = alertsDeferred.await()) {
+                    is ProviderResult.Success ->
+                        onServiceAlerts(result.data, result.freshness.fetchedAt)
+                    is ProviderResult.StaleSuccess ->
+                        onServiceAlerts(result.data, result.freshness.fetchedAt)
+                    else -> update {
+                        it.copy(status = "Live service alerts unavailable: ${describe(result)}")
                     }
                 }
             }
@@ -1102,6 +1164,10 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                 headwayMinutesByTrip = frequenciesByTrip.mapValues { (_, v) ->
                     v.firstOrNull { !it.isScheduleBased }?.let { it.headwaySeconds / 60 } ?: 0
                 }.filterValues { it > 0 },
+                // Audit M12 / Plan L UI half: the latest polled service
+                // alerts, so an ACCESSIBILITY_ISSUE alert can suppress
+                // a step-free badge it contradicts.
+                accessibilityAlerts = current.serviceAlerts,
             )
         }
     }
@@ -1258,6 +1324,21 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
             it.copy(
                 tripUpdates = updates,
                 tripUpdatesFetchedAt = fetchedAt,
+            )
+        }
+    }
+
+    /**
+     * Records the latest service alerts (audit M12 / Plan L UI half).
+     * The board reads these on every build, so an
+     * `ACCESSIBILITY_ISSUE` alert suppresses the step-free badge for
+     * the departures it informs until the next poll clears it.
+     */
+    private fun onServiceAlerts(alerts: List<com.intellitrip.domain.ServiceAlert>, fetchedAt: Instant) {
+        _state.update {
+            it.copy(
+                serviceAlerts = alerts,
+                serviceAlertsFetchedAt = fetchedAt,
             )
         }
     }
@@ -1433,6 +1514,7 @@ internal fun AppState.toTripPlanRequest(now: Instant): TripPlanRequest? =
             departAt = planningTime ?: now + 2.minutes,
             arriveBy = null,
             maxTransfers = 2,
+            stepFree = stepFree,
         )
         PlanningTimeMode.ARRIVE_BY -> planningTime?.let { time ->
             TripPlanRequest(
@@ -1441,6 +1523,7 @@ internal fun AppState.toTripPlanRequest(now: Instant): TripPlanRequest? =
                 departAt = null,
                 arriveBy = time,
                 maxTransfers = 2,
+                stepFree = stepFree,
             )
         }
     }

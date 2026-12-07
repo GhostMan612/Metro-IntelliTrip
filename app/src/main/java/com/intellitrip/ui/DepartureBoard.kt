@@ -1,10 +1,12 @@
 package com.intellitrip.ui
 
+import com.intellitrip.domain.AlertEffect
 import com.intellitrip.domain.Frequency
 import com.intellitrip.domain.GeoPoint
 import com.intellitrip.domain.GeoMath
 import com.intellitrip.domain.GtfsServiceTime
 import com.intellitrip.domain.Route
+import com.intellitrip.domain.ServiceAlert
 import com.intellitrip.domain.Stop
 import com.intellitrip.domain.StopKey
 import com.intellitrip.domain.Trip
@@ -86,11 +88,22 @@ data class Departure(
      * boarding stop does not publish `wheelchair_boarding == 2`. Only
      * `1` is positive evidence — `0`/unknown is never treated as
      * accessible — and a stop the feed marks unboardable vetoes the
-     * badge even when the vehicle claims access. The composable does
-     * not render a badge chip yet (UI half follow-up); the flag and
-     * the TalkBack sentence below are the model half.
+     * badge even when the vehicle claims access. An
+     * `ACCESSIBILITY_ISSUE` service alert informing this boarding
+     * stop or this trip's route also vetoes it (see
+     * [DepartureBoard.build]): the row renders the alert note
+     * instead of the badge, never a badge the alert contradicts.
      */
     val isWheelchairAccessible: Boolean = false,
+    /**
+     * Headline of the `ACCESSIBILITY_ISSUE` alert that suppressed
+     * the step-free badge for this departure, or null when no alert
+     * did. Set only when the departure would otherwise have been
+     * badged — the note explains a missing badge, it is not a
+     * general alerts feed for the stop. The row renders it in place
+     * of the badge chip, and the TalkBack sentence names it.
+     */
+    val accessibilityAlertHeadline: String? = null,
 ) {
     /** Present-tense wait text; "Due" when under a minute. */
     val wait: String
@@ -117,7 +130,14 @@ data class Departure(
         }
         val freq = headwayMinutes?.let { ", every $it min" } ?: ""
         val approx = if (isApproximate) ", approximate time" else ""
-        val chair = if (isWheelchairAccessible) ", wheelchair accessible" else ""
+        // A suppressed badge is never announced as accessible: the
+        // alert headline replaces the claim in the same sentence, so
+        // a screen reader gets the contradiction, not the promise.
+        val chair = when {
+            accessibilityAlertHeadline != null -> ", accessibility alert: $accessibilityAlertHeadline"
+            isWheelchairAccessible -> ", wheelchair accessible"
+            else -> ""
+        }
         return "Route $route$where, $stopName, ${wait.lowercase()}, $kind$freq$approx$chair"
     }
 }
@@ -149,6 +169,11 @@ object DepartureBoard {
      * @param departuresFor returns the scheduled departures at one stop.
      * @param liveTrips trip keys with a current vehicle report.
      * @param routesByKey and [tripsByKey] resolve labels.
+     * @param accessibilityAlerts live GTFS-Realtime service alerts. An
+     * `ACCESSIBILITY_ISSUE` alert informing a boarding stop or a trip's
+     * route suppresses that departure's step-free badge and attaches
+     * the alert headline instead; every other effect leaves the badge
+     * alone. Alerts for other stops/routes never suppress.
      */
     fun build(
         now: Instant,
@@ -165,6 +190,7 @@ object DepartureBoard {
         // a feed should pass the agency timezone explicitly.
         zone: TimeZone = TimeZone.of("America/Chicago"),
         headwayMinutesByTrip: Map<String, Int> = emptyMap(),
+        accessibilityAlerts: List<ServiceAlert> = emptyList(),
     ): List<Departure> {
         val nearby = origin?.let { point ->
             stops.filter { abs(metersBetween(point, it.location)) <= radiusMeters }
@@ -200,6 +226,25 @@ object DepartureBoard {
                     // Reported time is stop-specific; vehicle presence only annotates the trip.
                     val when_ = effectiveTime
                     val dist = origin?.let { metersBetween(it, stop.location) }
+                    // Audit M12 / Plan L UI half: an ACCESSIBILITY_ISSUE
+                    // alert informing this boarding stop or this trip's
+                    // route vetoes the badge. The headline rides on the
+                    // departure so the row can say why the badge is
+                    // missing instead of silently dropping it — but only
+                    // when the departure would otherwise have been
+                    // badged. An alert naming a stop or route this
+                    // departure does not use never suppresses it.
+                    val wouldBadge = trip?.wheelchairAccessible == 1 &&
+                        stop.wheelchairBoarding != 2
+                    val accessAlert = if (wouldBadge) {
+                        accessibilityAlerts.firstOrNull { alert ->
+                            alert.effect == AlertEffect.ACCESSIBILITY_ISSUE &&
+                                (alert.affectedStops.contains(stop.key) ||
+                                    (trip?.routeKey != null && alert.affectedRoutes.contains(trip.routeKey)))
+                        }
+                    } else {
+                        null
+                    }
                     Departure(
                         stopName = stop.name,
                         stopKey = stop.key,
@@ -212,10 +257,11 @@ object DepartureBoard {
                         isApproximate = scheduled.isApproximate,
                         // Audit M12 / Plan L: the badge is positive
                         // evidence only — trip == 1, with no == 2 veto
-                        // from the boarding stop. Unknown on either
+                        // from the boarding stop, and no contradicting
+                        // accessibility alert. Unknown on either
                         // side never badges.
-                        isWheelchairAccessible = trip?.wheelchairAccessible == 1 &&
-                            stop.wheelchairBoarding != 2,
+                        isWheelchairAccessible = wouldBadge && accessAlert == null,
+                        accessibilityAlertHeadline = accessAlert?.headline,
                         vehicleReporting = live,
                         vehicleUpdatedAt = scheduled.reportedAt,
                         status = status,
