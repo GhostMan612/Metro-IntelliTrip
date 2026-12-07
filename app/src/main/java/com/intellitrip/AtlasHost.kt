@@ -18,8 +18,10 @@ import com.intellitrip.map.RenderUpdateThrottle
 import com.intellitrip.map.TransitRenderPipeline
 import com.intellitrip.offline.JvmOfflineSnapshotPort
 import com.intellitrip.offline.OfflineRegistry
+import com.intellitrip.routing.GraphHopperRoutingProvider
 import com.intellitrip.routing.HybridRoutingProvider
 import com.intellitrip.routing.OpenTripPlannerRoutingProvider
+import com.intellitrip.routing.RealGraphHopperEngine
 import com.intellitrip.routing.StaticNetworkPlanner
 import com.intellitrip.routing.RoutingNetwork
 import com.intellitrip.scope.ScopeEngine
@@ -258,9 +260,32 @@ class AtlasHost(val context: Context) {
     fun engineForRouting(network: RoutingNetwork): AtlasEngine {
         // Plan E Stage B: see routingPlanner above.
         val local = StaticNetworkPlanner(network, onNullTimeSkip = { reason -> Log.w(TAG, reason) })
+        // R8: optional second local engine (GraphHopper, JVM/Android only).
+        // Opt-in at build time via -Pintellitrip.graphHopperLocation=<device
+        // path to a prebuilt graph> (+ optional -Pintellitrip.graphHopperOsmFile
+        // =<OSM PBF to import on first run>). Blank by default: no graph ships
+        // in-repo, so nothing is constructed and routing is exactly as before.
+        // Never the primary: the static planner answers first and GraphHopper
+        // is the fallback leg, before any remote. The engine loads lazily on
+        // first use; a bad path degrades to Unavailable, never a crash.
+        val graphHopper: com.intellitrip.contracts.RoutingProvider? =
+            BuildConfig.GRAPH_HOPPER_LOCATION.trim().takeIf { it.isNotEmpty() }?.let { location ->
+                runCatching {
+                    GraphHopperRoutingProvider(
+                        engine = RealGraphHopperEngine(
+                            graphLocation = location,
+                            osmFile = BuildConfig.GRAPH_HOPPER_OSM_FILE.trim().ifEmpty { null },
+                        ),
+                    )
+                }.onFailure { Log.w(TAG, "GraphHopper provider unavailable: ${it.message}") }.getOrNull()
+            }
         val endpoint = BuildConfig.OTP_ENDPOINT.trim()
         if (endpoint.isEmpty()) {
-            return engine(AtlasProviders(routing = local))
+            // No remote. When configured, GraphHopper occupies the fallback
+            // slot: it is on-device, so no origin/destination leaves the device.
+            val routing = if (graphHopper == null) local
+                else HybridRoutingProvider(local = local, remote = graphHopper)
+            return engine(AtlasProviders(routing = routing))
         }
         val remote = OpenTripPlannerRoutingProvider(
             baseUrl = endpoint,
@@ -270,7 +295,7 @@ class AtlasHost(val context: Context) {
         )
         return engine(
             AtlasProviders(
-                routing = HybridRoutingProvider(local = local, remote = remote),
+                routing = HybridRoutingProvider(local = local, remote = remote, localFallback = graphHopper),
             ),
         )
     }

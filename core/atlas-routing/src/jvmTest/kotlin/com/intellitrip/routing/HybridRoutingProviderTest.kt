@@ -34,10 +34,11 @@ class HybridRoutingProviderTest {
         arrival = Instant.parse("2026-10-05T13:30:00Z"),
     )
 
-    private class Stub(private val result: com.intellitrip.contracts.ProviderResult<List<JourneyOption>>) :
-        com.intellitrip.contracts.RoutingProvider {
+    private class Stub(
+        private val result: com.intellitrip.contracts.ProviderResult<List<JourneyOption>>,
+        override val providerId: String = "stub",
+    ) : com.intellitrip.contracts.RoutingProvider {
         var calls = 0
-        override val providerId: String = "stub"
         override suspend fun plan(request: TripPlanRequest) = result.also { calls++ }
     }
 
@@ -174,5 +175,131 @@ class HybridRoutingProviderTest {
         val result = HybridRoutingProvider(local, remote, remoteFallback = false).plan(request)
         assertEquals(0, remote.calls)
         assertTrue(result.dataOrEmpty().isEmpty())
+    }
+
+    // R8: the optional local fallback (GraphHopper) sits between local and
+    // remote. It is on-device, so it is tried even in strict offline mode,
+    // and a failing fallback must never take the remote down with it.
+
+    private fun emptyPartial(id: String): com.intellitrip.contracts.ProviderResult<List<JourneyOption>> =
+        com.intellitrip.contracts.ProviderResult.PartialResult(
+            emptyList(),
+            listOf("no-local-result"),
+            com.intellitrip.contracts.FreshnessMetadata(
+                Clock.System.now(), Clock.System.now(),
+                Duration.ZERO, id,
+            ),
+        )
+
+    private fun success(id: String, journeyId: String) = Stub(
+        com.intellitrip.contracts.ProviderResult.Success(
+            listOf(journey(journeyId)),
+            com.intellitrip.contracts.FreshnessMetadata(
+                Clock.System.now(), Clock.System.now(),
+                Duration.ZERO, id,
+            ),
+        ),
+        providerId = id,
+    )
+
+    @Test
+    fun localFallbackCoversWhatLocalCannot() = runBlocking {
+        val local = Stub(emptyPartial("stub"))
+        val fallback = success("graphhopper", "fallback-1")
+        val remote = success("otp", "remote-1")
+        val result = HybridRoutingProvider(local, remote, localFallback = fallback).plan(request)
+        assertEquals(1, fallback.calls)
+        // The remote is never reached: the fallback answered on-device.
+        assertEquals(0, remote.calls)
+        assertEquals(listOf("fallback-1"), result.dataOrEmpty().map { it.id })
+    }
+
+    @Test
+    fun localFallbackEmptyFallsThroughToRemote() = runBlocking {
+        val local = Stub(emptyPartial("stub"))
+        val fallback = Stub(
+            com.intellitrip.contracts.ProviderResult.Success(
+                emptyList(),
+                com.intellitrip.contracts.FreshnessMetadata(
+                    Clock.System.now(), Clock.System.now(),
+                    Duration.ZERO, "graphhopper",
+                ),
+            ),
+            providerId = "graphhopper",
+        )
+        val remote = success("otp", "remote-1")
+        val result = HybridRoutingProvider(local, remote, localFallback = fallback).plan(request)
+        assertEquals(1, remote.calls)
+        assertEquals(listOf("remote-1"), result.dataOrEmpty().map { it.id })
+    }
+
+    @Test
+    fun localFallbackGapIsRecordedWhenNothingAnswers() = runBlocking {
+        val local = Stub(emptyPartial("stub"))
+        val fallback = Stub(
+            com.intellitrip.contracts.ProviderResult.Success(
+                emptyList(),
+                com.intellitrip.contracts.FreshnessMetadata(
+                    Clock.System.now(), Clock.System.now(),
+                    Duration.ZERO, "graphhopper",
+                ),
+            ),
+            providerId = "graphhopper",
+        )
+        val remote = Stub(
+            com.intellitrip.contracts.ProviderResult.Success(
+                emptyList(),
+                com.intellitrip.contracts.FreshnessMetadata(
+                    Clock.System.now(), Clock.System.now(),
+                    Duration.ZERO, "otp",
+                ),
+            ),
+            providerId = "otp",
+        )
+        val result = HybridRoutingProvider(local, remote, localFallback = fallback).plan(request)
+        assertTrue(result is com.intellitrip.contracts.ProviderResult.PartialResult)
+        assertTrue(
+            result.missingOrNull().contains("graphhopper-no-result"),
+            "expected the fallback gap recorded, got ${result.missingOrNull()}",
+        )
+        assertTrue(result.missingOrNull().contains("remote-routing-no-result"))
+    }
+
+    @Test
+    fun localFallbackStaysAvailableInStrictOfflineMode() = runBlocking {
+        val local = Stub(emptyPartial("stub"))
+        val fallback = success("graphhopper", "fallback-1")
+        val remote = success("otp", "remote-1")
+        val result = HybridRoutingProvider(
+            local, remote, remoteFallback = false, localFallback = fallback,
+        ).plan(request)
+        // Strict offline gates the remote only: the on-device fallback still runs.
+        assertEquals(1, fallback.calls)
+        assertEquals(0, remote.calls)
+        assertEquals(listOf("fallback-1"), result.dataOrEmpty().map { it.id })
+    }
+
+    @Test
+    fun localFallbackFailureStillReachesRemote() = runBlocking {
+        val local = Stub(emptyPartial("stub"))
+        val fallback = object : com.intellitrip.contracts.RoutingProvider {
+            override val providerId: String = "graphhopper"
+            override suspend fun plan(request: TripPlanRequest): com.intellitrip.contracts.ProviderResult<List<JourneyOption>> =
+                throw IllegalStateException("fallback down")
+        }
+        val remote = success("otp", "remote-1")
+        val result = HybridRoutingProvider(local, remote, localFallback = fallback).plan(request)
+        assertEquals(listOf("remote-1"), result.dataOrEmpty().map { it.id })
+    }
+
+    @Test
+    fun localResultsShortCircuitTheLocalFallbackToo() = runBlocking {
+        val local = success("stub", "local-1")
+        val fallback = success("graphhopper", "fallback-1")
+        val remote = success("otp", "remote-1")
+        val result = HybridRoutingProvider(local, remote, localFallback = fallback).plan(request)
+        assertEquals(0, fallback.calls)
+        assertEquals(0, remote.calls)
+        assertEquals(listOf("local-1"), result.dataOrEmpty().map { it.id })
     }
 }

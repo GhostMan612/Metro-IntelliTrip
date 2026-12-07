@@ -23,11 +23,18 @@ import kotlin.time.Duration.Companion.days
  * with the failure recorded in `missing` rather than being presented as if it were
  * complete, and the reverse if local is unavailable. Callers can always tell which
  * answers came from where.
+ *
+ * An optional [localFallback] (R8: the GraphHopper provider, JVM/Android only)
+ * sits between local and remote: a second on-device engine, tried after the
+ * local planner and before anything leaves the device. It is never the
+ * primary, and it stays available in strict offline mode — [remoteFallback]
+ * gates the remote only.
  */
 class HybridRoutingProvider(
     private val local: RoutingProvider,
     private val remote: RoutingProvider,
     private val remoteFallback: Boolean = true,
+    private val localFallback: RoutingProvider? = null,
     override val providerId: String = "hybrid",
 ) : RoutingProvider {
 
@@ -49,9 +56,41 @@ class HybridRoutingProvider(
             return localResult
         }
 
+        // Second local engine before any remote: on-device, so it is tried
+        // even in strict offline mode and no coordinates leave the device.
+        // A throwing fallback degrades like a throwing remote — it must not
+        // take the whole plan down.
+        var fallbackGap: String? = null
+        val fallback = localFallback
+        val fallbackResult = fallback?.let {
+            try {
+                it.plan(request)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ProviderResult.Unavailable(
+                    com.intellitrip.contracts.ProviderError("Local fallback planner failed", e),
+                )
+            }
+        }
+        coroutineContext.ensureActive()
+        if (fallbackResult != null && fallback != null) {
+            if (fallbackResult.dataOrEmpty().isNotEmpty()) {
+                return fallbackResult
+            }
+            fallbackGap = "${fallback.providerId}-no-result"
+        }
+
         // Nothing local. Only reach for the remote when allowed, and when there is a
         // request that could plausibly be satisfied by it.
-        if (!remoteFallback) return localResult
+        if (!remoteFallback) {
+            if (fallbackGap == null) return localResult
+            return ProviderResult.PartialResult(
+                data = emptyList<JourneyOption>(),
+                missing = localResult.missingOrNull() + fallbackGap,
+                freshness = localResult.freshnessOrNull() ?: UNKNOWN_FRESHNESS,
+            )
+        }
 
         val remoteResult = try {
             remote.plan(request)
@@ -70,7 +109,7 @@ class HybridRoutingProvider(
             // value rather than being dropped or faked as fresh.
             return ProviderResult.PartialResult(
                 data = emptyList<JourneyOption>(),
-                missing = localResult.missingOrNull() + "remote-routing-no-result",
+                missing = localResult.missingOrNull() + listOfNotNull(fallbackGap) + "remote-routing-no-result",
                 freshness = localResult.freshnessOrNull() ?: UNKNOWN_FRESHNESS,
             )
         }
