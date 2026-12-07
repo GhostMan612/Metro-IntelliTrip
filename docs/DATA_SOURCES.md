@@ -22,10 +22,13 @@
 - Daily lightweight conditional check with `If-Modified-Since` / `Last-Modified`.
 - `304` keeps current snapshot; `200` triggers download, validation, then atomic swap (see OFFLINE_MODEL.md).
 
-## Synthetic test fixture — `mini_gtfs.zip` (audit M20, Plan S, partial)
+## Synthetic test fixture — `mini_gtfs.zip` (audit M20, Plan S)
 - Committed at `core/atlas-gtfs-static/src/jvmTest/resources/mini_gtfs.zip`: a 20-stop, 2-route synthetic feed (Blue Line 901 + bus 5) with an overnight 23:45 → 25:15 trip, a frequency-based trip (06:00–09:00, 900 s headway), a shared transfer hub, a REMOVED holiday override (S1, 2026-07-03), and ADDED-only service on the 2026 DST transition Sundays (2026-03-08, 2026-11-01). Regenerate with `python3 tools/generate_mini_gtfs.py` — the zip is byte-reproducible (sorted entries, fixed timestamps, DEFLATE-9).
 - Loaded by `MiniGtfsTest` from the JVM test classpath; runs fully offline with no network and no `intellitrip.gtfs.fixture` property. It is the gate that keeps working when the live-feed fetch fails.
-- The CI half of Plan S is NOT in this change: the MobilityData `gtfs-validator` step (on this fixture and on the downloaded live feed) and the `RealFeed*` fallback so a live-fetch failure skips the live tests instead of failing the build are specified separately — the workflow edit needs a token with workflow scope.
+- CI half of Plan S (complete): a dedicated `gtfs-validator` job in `.github/workflows/ci.yml` runs MobilityData gtfs-validator **9.0.1** (pinned JAR `gtfs-validator-9.0.1-cli.jar`, SHA-256 `59616efa88ea0abe83feb00bc961f925e7ac6ea5629bf5e0ca8a1cc6cc4e2ccb`, cached by version — never a floating `latest`) via `scripts/qa/gtfs_validator_gate.py`.
+  - **Gate A (hard, `mini_gtfs.zip`):** fails on any ERROR-severity notice unless its code is allowlisted in `scripts/qa/gtfs_validator_allowlist.json` with rationale. Currently **zero codes allowlisted** — the fixture's one genuine error (missing `feed_publisher_url` column in `feed_info.txt`) was fixed in `tools/generate_mini_gtfs.py`. Remaining WARNINGs are intentional-fixture artifacts (e.g. `stops_too_close` for the co-located transfer hub) and never gate.
+  - **Gate B (advisory, live feed):** downloads `https://svc.metrotransit.org/mtgtfs/gtfs.zip` with strict timeouts; download failure logs to `$GITHUB_STEP_SUMMARY` and skips without failing. On success it validates and summarizes ERROR/WARNING/INFO counts to the step summary; upstream agency notices never fail the build. Reports upload as the `gtfs-validator-reports` artifact (14 days).
+- `RealFeed*` skip semantics (M20 guardrail): tests skip via JUnit assumption **only** on fetch/transport failure (fixture missing, or `IOException` while reading it) and report as SKIPPED in JUnit XML/QA receipts. Once bytes arrive, ZIP/decode/parsing/assertion failures still fail the test. In CI the fixture-download step in the build job remains the hard acquisition gate before tests run.
 
 ## Weather / Radar
 - NWS Web API: https://www.weather.gov/documentation/services-web-api

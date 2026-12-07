@@ -143,8 +143,8 @@ FILES["transfers.txt"] = (
 )
 
 FILES["feed_info.txt"] = (
-    "feed_publisher_name,feed_lang,feed_start_date,feed_end_date,feed_version\n"
-    "Metro Transit,en,20260101,20261231,mini-1\n"
+    "feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date,feed_version\n"
+    "Metro Transit,https://www.metrotransit.org,en,20260101,20261231,mini-1\n"
 )
 
 assert len(BLUE_STOPS) + len(BUS_STOPS) == 20, "fixture must have exactly 20 stops"

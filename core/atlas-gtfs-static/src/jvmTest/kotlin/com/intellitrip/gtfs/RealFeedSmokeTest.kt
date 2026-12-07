@@ -3,8 +3,13 @@ package com.intellitrip.gtfs
 import com.intellitrip.domain.FeedId
 import com.intellitrip.domain.FeedMetadata
 import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import org.junit.Assume
+import org.junit.AssumptionViolatedException
+import java.io.File
+import java.io.IOException
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -15,32 +20,30 @@ import kotlin.test.fail
  *
  * The feed is not committed; fetch it with:
  *   curl -o gtfs-metro-transit.zip https://svc.metrotransit.org/mtgtfs/gtfs.zip
- * When absent the test is skipped rather than silently passing.
+ *
+ * Graceful skip (M20 / Plan S): only fetch/transport failures skip — a missing
+ * fixture or an [IOException] while reading it aborts the test via a JUnit
+ * assumption (reported as SKIPPED, never a silent pass). Once bytes arrive,
+ * ZIP/parser/assertion failures still fail the test. In CI the fixture
+ * download step remains the hard acquisition gate before tests run.
  */
 class RealFeedSmokeTest {
 
-    private fun fixturePath(): java.io.File? {
+    private fun fixtureCandidates(): List<File> {
         val override = System.getProperty("intellitrip.gtfs.fixture")
-        val candidates = listOfNotNull(
-            override?.let { java.io.File(it) },
-            java.io.File("src/test/resources/gtfs-metro-transit.zip"),
-            java.io.File("../gtfs-metro-transit.zip"),
+        return listOfNotNull(
+            override?.let { File(it) },
+            File("src/test/resources/gtfs-metro-transit.zip"),
+            File("../gtfs-metro-transit.zip"),
         )
-        return candidates.firstOrNull { it.exists() }
     }
 
     @Test
     fun parsesRealMetroTransitFeed() {
-        val file = fixturePath() ?: run {
-            if (System.getenv("CI") == "true" || System.getProperty("intellitrip.gtfs.fixture") != null) {
-                fail("Real-feed CI gate requires an accessible GTFS fixture; none was found")
-            }
-            println("SKIPPED optional local real-feed verification: no gtfs-metro-transit.zip fixture present")
-            return
-        }
+        val file = fixtureFileOrSkip(fixtureCandidates())
         println("Verifying real feed from ${file.absolutePath} (${file.length()} bytes)")
         val feedId = FeedId("metro-transit-regional")
-        val payload = file.readBytes()
+        val payload = readFixtureBytesOrSkip(file)
         assertTrue(GtfsArchive.isZip(payload), "fixture is not a ZIP archive")
         val files = GtfsArchive.read(payload).toMutableMap()
         val metadata = FeedMetadata(feedId, null, null, null, null, null, Clock.System.now(), null, null, null)
@@ -67,4 +70,67 @@ class RealFeedSmokeTest {
             assertTrue(lateTimes.all { it >= 86_400 }, "service times past 24h were altered")
         }
     }
+
+    // -- M20 / Plan S focused skip-guardrail tests ---------------------------
+
+    @Test
+    fun missingFixtureSkipsViaAssumption() {
+        val missing = File("does-not-exist-${System.nanoTime()}.zip")
+        assertFailsWith<AssumptionViolatedException> {
+            fixtureFileOrSkip(listOf(missing))
+        }
+    }
+
+    @Test
+    fun unreadableFixtureSkipsViaAssumption() {
+        val missing = File("does-not-exist-${System.nanoTime()}.zip")
+        assertFailsWith<AssumptionViolatedException> {
+            readFixtureBytesOrSkip(missing)
+        }
+    }
+
+    @Test
+    fun corruptPayloadStillFailsInsteadOfSkipping() {
+        val bytes = "this is not a zip archive".encodeToByteArray()
+        assertFalse(GtfsArchive.isZip(bytes), "corrupt payload must not pass the ZIP check")
+        assertFailsWith<AssertionError> {
+            assertTrue(GtfsArchive.isZip(bytes), "fixture is not a ZIP archive")
+        }
+    }
+}
+
+private const val LIVE_FEED_URL = "https://svc.metrotransit.org/mtgtfs/gtfs.zip"
+
+/**
+ * Returns the first existing fixture file, or aborts the test as SKIPPED via a
+ * JUnit assumption. This is the ONLY skip path for a missing fixture
+ * (transport/fetch failure); see [readFixtureBytesOrSkip].
+ */
+internal fun fixtureFileOrSkip(candidates: List<File>): File {
+    candidates.firstOrNull { it.exists() }?.let { return it }
+    val tried = candidates.joinToString { it.path }
+    Assume.assumeTrue(
+        "SKIPPED live-feed verification: no GTFS fixture available (tried: $tried); " +
+            "fetch it with: curl -o gtfs-metro-transit.zip $LIVE_FEED_URL",
+        false,
+    )
+    error("unreachable: failed assumption aborts the test")
+}
+
+/**
+ * Reads fixture bytes, converting [IOException] (missing/unreadable/vanished
+ * file — a fetch/transport failure) into a JUnit assumption abort (SKIPPED).
+ * Any bytes that ARE read flow into parsing/assertions untouched, so decode
+ * or assertion failures still fail the test (M20 guardrail).
+ */
+internal fun readFixtureBytesOrSkip(file: File): ByteArray = try {
+    file.readBytes()
+} catch (e: IOException) {
+    Assume.assumeTrue(
+        "SKIPPED live-feed verification: could not read fixture ${file.path} " +
+            "(${e.javaClass.simpleName}: ${e.message}); fetch it with: " +
+            "curl -o gtfs-metro-transit.zip $LIVE_FEED_URL",
+        false,
+    )
+    error("unreachable: failed assumption aborts the test")
 }

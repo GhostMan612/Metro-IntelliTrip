@@ -110,6 +110,80 @@ jobs:
             -PatlasVersion="$VERSION" \
             --console=plain
 
+  gtfs-validator:
+    name: GTFS validator
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      GTFS_VALIDATOR_VERSION: "9.0.1"
+      GTFS_VALIDATOR_JAR: gtfs-validator-9.0.1-cli.jar
+      GTFS_VALIDATOR_URL: https://github.com/MobilityData/gtfs-validator/releases/download/v9.0.1/gtfs-validator-9.0.1-cli.jar
+      GTFS_VALIDATOR_SHA256: 59616efa88ea0abe83feb00bc961f925e7ac6ea5629bf5e0ca8a1cc6cc4e2ccb
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cache gtfs-validator CLI
+        uses: actions/cache@v4
+        with:
+          path: .cache/gtfs-validator/gtfs-validator-9.0.1-cli.jar
+          key: gtfs-validator-9.0.1
+
+      - name: Download pinned gtfs-validator CLI
+        run: |
+          mkdir -p .cache/gtfs-validator build/gtfs-validator
+          JAR=".cache/gtfs-validator/$GTFS_VALIDATOR_JAR"
+          if [ ! -s "$JAR" ]; then
+            curl -fSL --connect-timeout 10 --max-time 300 -o "$JAR" "$GTFS_VALIDATOR_URL"
+          fi
+          echo "$GTFS_VALIDATOR_SHA256  $JAR" | sha256sum -c -
+
+      - name: Gate A - validate mini_gtfs.zip (hard gate)
+        run: |
+          java -jar ".cache/gtfs-validator/$GTFS_VALIDATOR_JAR" \
+            -i core/atlas-gtfs-static/src/jvmTest/resources/mini_gtfs.zip \
+            -o build/gtfs-validator/mini
+          python3 scripts/qa/gtfs_validator_gate.py \
+            --mode mini \
+            --report build/gtfs-validator/mini/report.json \
+            --allowlist scripts/qa/gtfs_validator_allowlist.json \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Gate B - validate live feed (non-blocking)
+        run: |
+          mkdir -p build/gtfs-validator/live
+          if curl -fSL --connect-timeout 10 --max-time 30 -o build/gtfs-validator/live/gtfs.zip https://svc.metrotransit.org/mtgtfs/gtfs.zip; then
+            java -jar ".cache/gtfs-validator/$GTFS_VALIDATOR_JAR" \
+              -i build/gtfs-validator/live/gtfs.zip \
+              -o build/gtfs-validator/live || true
+            python3 scripts/qa/gtfs_validator_gate.py \
+              --mode live \
+              --report build/gtfs-validator/live/report.json \
+              --summary-file "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## gtfs-validator (live feed)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Live feed download failed (network/HTTP); live validation skipped (non-blocking)." >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::Live GTFS feed download failed; skipping live validation (non-blocking)."
+          fi
+
+      - name: Upload gtfs-validator reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtfs-validator-reports
+          path: |
+            build/gtfs-validator/**/report.json
+            build/gtfs-validator/**/system_errors.json
+          retention-days: 14
+          if-no-files-found: warn
+
   android-tests:
     name: Instrumented tests
     # ubuntu-latest resolved to Ubuntu 26.04 during the emulator ZIP failures.
