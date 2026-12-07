@@ -859,9 +859,33 @@ class StaticNetworkPlanner(
      * the prune answers "could any trip reach the destination" and
      * the timed search below is the authority that applies this gate.
      */
+    /**
+     * Pathways linking [from] to [to] in the rider's direction. A
+     * bidirectional pathway is indexed both ways (see
+     * [RoutingNetwork.pathwaysByPair]), so the link is visible
+     * whichever direction the rider traverses it.
+     */
+    private fun pathwaysBetween(from: StopKey, to: StopKey): List<Pathway> =
+        network.pathwaysByPair[from to to].orEmpty()
+
+    /**
+     * Crow-flies transfer-walk seconds between two stops at
+     * [walkSpeedMps], before the [TRANSFER_WALK_SAFETY_FACTOR]: at
+     * steps speed when the feed links the stops by stairs
+     * ([FootWalkModel.usesSteps]), otherwise at the rider's speed.
+     * See [FootWalkModel] for the GraphHopper source of the steps
+     * penalty.
+     */
+    private fun transferWalkSeconds(meters: Double, walkSpeedMps: Double, from: StopKey, to: StopKey): Long =
+        if (FootWalkModel.usesSteps(pathwaysBetween(from, to))) {
+            FootWalkModel.stepsWalkSeconds(meters, walkSpeedMps)
+        } else {
+            FootWalkModel.walkSeconds(meters, walkSpeedMps)
+        }
+
     private fun stepFreeAllowsPathwayMove(from: StopKey, to: StopKey, stepFree: Boolean): Boolean {
         if (!stepFree) return true
-        val pathways = network.pathwaysByPair[from to to].orEmpty()
+        val pathways = pathwaysBetween(from, to)
         if (pathways.isEmpty()) return true
         return pathways.any { it.isStepFree }
     }
@@ -1260,6 +1284,14 @@ class StaticNetworkPlanner(
      * factor applies to transfer walks only: same-stop connections
      * involve no walk, and access/egress walks are labelled
      * straight-line on the leg instead of being silently inflated.
+     *
+     * REA R7 / GraphHopper foot model (see [FootWalkModel]): the
+     * crow-flies time is computed at steps speed (3 km/h against a
+     * 5 km/h mean) when the feed links the two stops by a stairs
+     * pathway — the only place Metro knows a walk uses steps. The
+     * steps penalty is applied to the base walk first, then the
+     * safety factor, so a stairs transfer is charged for both the
+     * slower pace and the crow-flies underestimate.
      */
     private fun earliestConnection(
         firstAlight: StopTime,
@@ -1312,7 +1344,9 @@ class StaticNetworkPlanner(
                 // boarding point — the rider cannot get there.
                 if (!stepFreeAllowsPathwayMove(firstAlight.stopKey, stop.key, stepFree)) continue
                 val walking = haversineMeters(fromLocation, stop.location)
-                val walkSeconds = factoredTransferWalkSeconds((walking / walkSpeedMps).toLong())
+                val walkSeconds = factoredTransferWalkSeconds(
+                    transferWalkSeconds(walking, walkSpeedMps, firstAlight.stopKey, stop.key),
+                )
                 // Audit M10 / Plan J: a transfers.txt row for this sibling
                 // pair contributes its feed min_transfer_time on top of the
                 // walk; every sibling transfer still respects the minimum
@@ -1342,7 +1376,9 @@ class StaticNetworkPlanner(
             // transfer kind, so an explicit small feed value cannot shrink
             // the buffer below it either.
             val secs = maxOf(
-                factoredTransferWalkSeconds((walking / walkSpeedMps).toLong()) + (transfer.minTransferSeconds?.toLong() ?: DEFAULT_MIN_TRANSFER_SECONDS),
+                factoredTransferWalkSeconds(
+                    transferWalkSeconds(walking, walkSpeedMps, firstAlight.stopKey, transfer.toStopKey),
+                ) + (transfer.minTransferSeconds?.toLong() ?: DEFAULT_MIN_TRANSFER_SECONDS),
                 DEFAULT_MIN_TRANSFER_SECONDS,
             )
             boardingStops[transfer.toStopKey] = minOf(boardingStops[transfer.toStopKey] ?: Long.MAX_VALUE, secs)
@@ -1690,7 +1726,14 @@ class StaticNetworkPlanner(
     ): Leg.WalkLeg? {
         val meters = haversineMeters(from, to)
         if (meters > request.maxWalkMeters) return null
-        val seconds = (meters / request.walkSpeedMetersPerSecond).toLong().coerceAtLeast(0)
+        // Walk time goes through FootWalkModel (REA R7 / GraphHopper
+        // foot model): the speed itself stays caller-controlled — the
+        // request default of 1.35 m/s (4.86 km/h) sits 2.9% below
+        // GraphHopper's 5 km/h mean — and no steps penalty can be known
+        // here, because an access/egress walk runs between arbitrary
+        // points with no pathway data. The steps penalty binds only on
+        // transfer walks (see transferWalkSeconds).
+        val seconds = FootWalkModel.walkSeconds(meters, request.walkSpeedMetersPerSecond)
         val start = if (anchorIsEnd) anchor - seconds.seconds else anchor
         return Leg.WalkLeg(from, to, start, seconds.seconds, meters, isStraightLine = true)
     }
@@ -1857,3 +1900,131 @@ private val JourneyOption.walkMeters: Double
 fun haversineMeters(a: GeoPoint, b: GeoPoint): Double = GeoMath.distanceMeters(a, b)
 
 internal fun near(a: Double, b: Double, tolerance: Double = 1e-6): Boolean = abs(a - b) < tolerance
+
+/**
+ * GraphHopper foot-model values, ported as a calibration table for
+ * Metro's own walk-time computation (REA R7).
+ *
+ * Source: GraphHopper, Apache License 2.0, HEAD
+ * `4a0064b41ef0bebb212bd1e14f35f451d6ddf94d` (2026-12-07):
+ * - `core/src/main/resources/com/graphhopper/custom_models/foot.json`
+ *   (priority rules)
+ * - `core/src/main/java/com/graphhopper/routing/util/parsers/FootAverageSpeedParser.java`
+ *   (53 lines: `MEAN_SPEED = 5`, `SLOW_SPEED = 2`, steps
+ *   `MEAN_SPEED - 2`)
+ *
+ * What was ported — the VALUES and RULES, not the parser class. The
+ * parser is tied to GraphHopper's `TagParser`/`EncodedValue`/
+ * `EdgeIntAccess` machinery and does not drop into KMP `commonMain`;
+ * the numbers below are a clean-room port with attribution, and the
+ * parser class itself was deliberately NOT copied.
+ *
+ * Mapping — what each GraphHopper value became in Metro:
+ * - MEAN 5 km/h: the reference walking speed ([meanSpeedMps]).
+ *   Metro's request default is 1.35 m/s (4.86 km/h), 2.9% below it;
+ *   the default is caller-controlled and left untouched, and every
+ *   walk time is computed through [walkSeconds] so this model is the
+ *   single home of walk-time math.
+ * - STEPS 3 km/h (`MEAN_SPEED - 2` for `highway=steps`): applied as
+ *   the ratio [STEPS_SPEED_FACTOR] (3/5) to the rider's own speed,
+ *   so a user-set speed is preserved while the relative penalty
+ *   applies. It binds only where Metro KNOWS a walk uses steps: a
+ *   transfer between two stops linked by a `pathways.txt` row with
+ *   `pathway_mode` 2 (stairs) — see [usesSteps] and
+ *   `StaticNetworkPlanner.transferWalkSeconds`. Access/egress walks
+ *   have no pathway data (arbitrary origin/destination points), so
+ *   no steps penalty can be known there.
+ * - SLOW 2 km/h (`sac_scale` other than `hiking`): ported as
+ *   [slowSpeedMps] for the table, but NOT applied — Metro has no
+ *   hiking-trail data (no `sac_scale` equivalent in GTFS), so there
+ *   is no walk it could slow.
+ * - Priority factors from `foot.json` ([SIDEWALK_RESCUE_FACTOR]
+ *   1.1, [SIDEPATH_FACTOR] 0.5, [MTB_FACTOR] 0.7, [FERRY_FACTOR]
+ *   0.5, `NO` → [EXCLUDED_PRIORITY] 0): ported as named constants
+ *   for the mapping, but NOT applied — every one of them keys off
+ *   per-edge OSM data (sidewalk presence, road access, mtb rating,
+ *   ferry edges) and Metro has no pedestrian graph; a straight-line
+ *   radius walk has no edges to attach them to. The same reason
+ *   keeps the 2,000 m walk radius (`TripPlanRequest.maxWalkMeters`):
+ *   it is a search bound, not a speed, and none of the values
+ *   replaces it.
+ *
+ * Pure arithmetic over distances, in `commonMain` so it compiles on
+ * every target, with no GraphHopper dependency.
+ */
+object FootWalkModel {
+    /** GraphHopper `FootAverageSpeedParser.MEAN_SPEED`, km/h. */
+    const val MEAN_SPEED_KMH: Double = 5.0
+
+    /** GraphHopper `FootAverageSpeedParser.SLOW_SPEED`, km/h. */
+    const val SLOW_SPEED_KMH: Double = 2.0
+
+    /** GraphHopper steps speed: `MEAN_SPEED - 2` for `highway=steps`, km/h. */
+    const val STEPS_SPEED_KMH: Double = 3.0
+
+    /** `foot.json`: a mapped sidewalk rescues an avoided road, ×1.1. Ported, not applied (no edge data). */
+    const val SIDEWALK_RESCUE_FACTOR: Double = 1.1
+
+    /** `foot.json`: `foot_road_access == USE_SIDEPATH`, ×0.5. Ported, not applied (no edge data). */
+    const val SIDEPATH_FACTOR: Double = 0.5
+
+    /** `foot.json`: `mtb_rating > 3`, ×0.7. Ported, not applied (no edge data). */
+    const val MTB_FACTOR: Double = 0.7
+
+    /** `foot.json`: `road_environment == FERRY`, ×0.5. Ported, not applied (no ferry legs). */
+    const val FERRY_FACTOR: Double = 0.5
+
+    /**
+     * `foot.json`: `!foot_access || hike_rating >= 2` and
+     * `foot_road_access == NO` → priority 0 (excluded). Ported, not
+     * applied (no edge data; `transfers.txt` NO_TRANSFER pairs are
+     * already excluded upstream in `earliestConnection`).
+     */
+    const val EXCLUDED_PRIORITY: Double = 0.0
+
+    /**
+     * Steps speed as a fraction of the mean speed (3/5): the
+     * GraphHopper steps penalty, speed-relative, so it applies to
+     * the rider's own speed rather than imposing GraphHopper's
+     * absolute 3 km/h on a rider who walks faster or slower.
+     */
+    const val STEPS_SPEED_FACTOR: Double = 0.6
+
+    /** Mean walking speed in m/s (5 km/h). */
+    val meanSpeedMps: Double get() = MEAN_SPEED_KMH * 1_000.0 / 3_600.0
+
+    /** Slow walking speed in m/s (2 km/h). Ported for the table; not applied (see above). */
+    val slowSpeedMps: Double get() = SLOW_SPEED_KMH * 1_000.0 / 3_600.0
+
+    /** Steps walking speed in m/s (3 km/h). */
+    val stepsSpeedMps: Double get() = STEPS_SPEED_KMH * 1_000.0 / 3_600.0
+
+    /** Whole seconds to walk [meters] at [speedMps] (truncated, never negative). */
+    fun walkSeconds(meters: Double, speedMps: Double): Long =
+        (meters / speedMps).toLong().coerceAtLeast(0)
+
+    /**
+     * Whole seconds to walk [meters] over steps at [speedMps]: the
+     * rider's own speed slowed by [STEPS_SPEED_FACTOR] (GraphHopper
+     * steps 3 km/h against mean 5 km/h). Truncated, never negative.
+     */
+    fun stepsWalkSeconds(meters: Double, speedMps: Double): Long =
+        (meters / (speedMps * STEPS_SPEED_FACTOR)).toLong().coerceAtLeast(0)
+
+    /**
+     * True when the link between two stops is (at least partly)
+     * stairs: some connecting pathway has `pathway_mode` 2 or a
+     * stair count, and NO connecting pathway is step-free. The
+     * step-free escape mirrors [Pathway.isStepFree]: stairs beside
+     * an elevator mean the rider takes the elevator, so no steps
+     * penalty. An empty list (no pathway data) is unknown, not
+     * steps — the same only-explicit-evidence rule as the step-free
+     * gate. An escalator alone is not steps either: it moves the
+     * rider, and GraphHopper's steps rule is `highway=steps` only.
+     */
+    fun usesSteps(pathways: List<Pathway>): Boolean {
+        if (pathways.isEmpty()) return false
+        if (pathways.any { it.isStepFree }) return false
+        return pathways.any { it.mode == Pathway.MODE_STAIRS || (it.stairCount ?: 0) > 0 }
+    }
+}

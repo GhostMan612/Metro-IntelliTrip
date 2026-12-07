@@ -30,6 +30,7 @@ class TransferConfidenceScorerTest {
         buffer: Duration,
         predicted: Duration? = null,
         departingStatus: RealtimeStatus = RealtimeStatus.ON_TIME,
+        walkingDuration: Duration = Duration.ZERO,
     ): TransferConnection {
         val arriving = transitLeg("T1", Depart = 0)
         val departing = transitLeg("T2", Depart = buffer.inWholeSeconds, status = departingStatus)
@@ -39,7 +40,7 @@ class TransferConfidenceScorerTest {
             transferStop = RoutingFixtures.stops[1].key,
             scheduledBuffer = buffer,
             predictedBuffer = predicted,
-            walkingDuration = Duration.ZERO,
+            walkingDuration = walkingDuration,
             confidence = TransferConfidence.SCHEDULED_UNKNOWN,
             rationale = null,
         )
@@ -115,6 +116,34 @@ class TransferConfidenceScorerTest {
             )
         )
         assertEquals(TransferConfidence.HIGH, scored.confidence)
+    }
+
+    @Test
+    fun calibratedWalkIsNotScoredTwice() {
+        // REA R7: the planner charges a stairs transfer walk at
+        // GraphHopper steps speed (3 km/h vs 5 km/h mean) before the
+        // buffer is computed, so the walk's cost is already inside the
+        // buffer. The scorer must NOT penalize the walk again: the
+        // same 6-minute buffer scores HIGH whether the walk that
+        // produced it took 115 s (plain factored walk) or 192 s
+        // (factored steps walk). The thresholds are deliberately
+        // unchanged (see the scorer KDoc); the realism lives in the
+        // durations feeding the scorer.
+        for (walk in listOf(115.seconds, 192.seconds)) {
+            val scored = scorer.score(
+                TransferConfidenceScorer.Inputs(
+                    connection = connection(6.minutes, walkingDuration = walk),
+                    arrivingUpdate = update("T1"),
+                    departingUpdate = update("T2"),
+                    now = now,
+                )
+            )
+            assertEquals(
+                TransferConfidence.HIGH,
+                scored.confidence,
+                "a $walk walk must not change the grade of a 6-minute buffer",
+            )
+        }
     }
 
     @Test
