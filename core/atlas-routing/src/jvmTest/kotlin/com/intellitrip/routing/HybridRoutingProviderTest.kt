@@ -181,14 +181,15 @@ class HybridRoutingProviderTest {
     // remote. It is on-device, so it is tried even in strict offline mode,
     // and a failing fallback must never take the remote down with it.
 
-    private fun emptyPartial(id: String) = com.intellitrip.contracts.ProviderResult.PartialResult(
-        emptyList(),
-        listOf("no-local-result"),
-        com.intellitrip.contracts.FreshnessMetadata(
-            Clock.System.now(), Clock.System.now(),
-            Duration.ZERO, id,
-        ),
-    )
+    private fun emptyPartial(id: String): com.intellitrip.contracts.ProviderResult<List<JourneyOption>> =
+        com.intellitrip.contracts.ProviderResult.PartialResult(
+            emptyList(),
+            listOf("no-local-result"),
+            com.intellitrip.contracts.FreshnessMetadata(
+                Clock.System.now(), Clock.System.now(),
+                Duration.ZERO, id,
+            ),
+        )
 
     private fun success(id: String, journeyId: String) = Stub(
         com.intellitrip.contracts.ProviderResult.Success(
