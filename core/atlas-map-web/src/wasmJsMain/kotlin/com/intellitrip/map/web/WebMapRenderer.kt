@@ -21,15 +21,24 @@ import kotlin.js.JsAny
  *
  * A first render centers the camera on the supplied fix; later renders only
  * refresh sources (so we never fight a user's pan).
+ *
+ * Lifecycle contract: [mount] must precede [setStyle] (calling [setStyle]
+ * before any mount, or after [destroy] without remounting, is a programming
+ * error). Source/radar updates arriving before the style loads are queued
+ * JS-side and replayed on load; updates arriving after [destroy] are safe
+ * no-ops. [destroy] is single-guarded and idempotent: a second call does
+ * nothing, and remounting on the same container afterwards works.
  */
 class WebMapRenderer : WebRenderer {
 
     private var map: JsAny? = null
     private var containerId: String? = null
     private var firstRender = true
+    private var destroyed = false
 
     override fun mount(containerId: String) {
         this.containerId = containerId
+        destroyed = false
     }
 
     override fun setStyle(style: BasemapStyle) {
@@ -45,7 +54,12 @@ class WebMapRenderer : WebRenderer {
     }
 
     override fun setSources(payloads: List<SourcePayload>, centerLon: Double, centerLat: Double, zoom: Double) {
-        val current = map ?: error("WebMapRenderer.setStyle() must be called before setSources()")
+        val current = map ?: run {
+            // Updates after disposal are safe no-ops (host teardown races);
+            // updates before the first setStyle remain a programming error.
+            if (destroyed) return
+            error("WebMapRenderer.setStyle() must be called before setSources()")
+        }
         completeSources(payloads).forEach { payload ->
             queueSource(
                 map = current,
@@ -61,14 +75,27 @@ class WebMapRenderer : WebRenderer {
     }
 
     override fun setRadarOverlay(overlay: RadarOverlay?) {
-        val current = map ?: error("WebMapRenderer.setStyle() must be called before setRadarOverlay()")
+        val current = map ?: run {
+            if (destroyed) return
+            error("WebMapRenderer.setStyle() must be called before setRadarOverlay()")
+        }
         queueRadar(current, overlay?.tileUrlTemplate, overlay?.opacity?.toDouble() ?: 0.0, overlay != null)
     }
 
     override fun destroy() {
-        map?.let { current -> destroyMap(current) }
-        map = null
-        firstRender = true
+        if (destroyed) return
+        destroyed = true
+        try {
+            map?.let { current -> destroyMap(current) }
+        } catch (_: Throwable) {
+            // Teardown continues even if the JS map removal throws (for
+            // example a second remove on an already-detached map): local
+            // state is cleared either way so destroy stays idempotent.
+        } finally {
+            map = null
+            containerId = null
+            firstRender = true
+        }
     }
 }
 
@@ -260,6 +287,7 @@ private fun destroyMap(map: JsAny): JsAny =
         m.__atlasPendingCamera = null;
         m.__atlasLastRadar = null;
         m.__atlasRadarDirty = false;
+        if (globalThis.__atlasMap === m) delete globalThis.__atlasMap;
         m.remove();
         return m;
     })()"""

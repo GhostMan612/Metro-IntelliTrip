@@ -51,6 +51,9 @@ kotlin {
                 // The transit feed is scheduled in America/Chicago, so the
                 // browser needs the IANA rules registered by this package.
                 implementation(npm("@js-joda/timezone", "2.26.0"))
+                // W-04 host wiring: bootstrap hydrates the IndexedDB-backed
+                // OfflineFileStore (open()/awaitDurableWrites()) at startup.
+                implementation(project(":core:atlas-offline"))
             }
         }
         val commonTest by getting {
