@@ -67,6 +67,15 @@ expect class OfflineFileStore(rootDir: String) {
 
     fun size(path: String): Long
 
+    /**
+     * Usable (free) bytes on the filesystem holding [path], or a negative
+     * value when the platform cannot answer (wasmJs: the browser exposes no
+     * usable-space API; IndexedDB quota failures surface at write time
+     * instead). Callers must skip a space gate on a negative value rather
+     * than treat it as zero free space.
+     */
+    fun usableSpace(path: String): Long
+
     fun deleteIfExists(path: String)
 
     /** `parent.resolve(child)`: an absolute [child] resolves to itself. */

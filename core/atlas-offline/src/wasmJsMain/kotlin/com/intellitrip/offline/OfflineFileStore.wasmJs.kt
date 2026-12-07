@@ -187,6 +187,15 @@ actual class OfflineFileStore actual constructor(rootDir: String) {
     actual fun size(path: String): Long =
         (files[normalizePath(path)] ?: throw IllegalArgumentException("no such file: $path")).size.toLong()
 
+    /**
+     * Unknown on wasmJs: the browser exposes no usable-space API, and the
+     * IndexedDB quota is only learned at write time (see
+     * [OfflineStoreQuotaException]). Callers skip the space gate on a
+     * negative value, so an install is never rejected for a number the
+     * platform cannot provide.
+     */
+    actual fun usableSpace(path: String): Long = -1L
+
     actual fun deleteIfExists(path: String) {
         val key = normalizePath(path)
         files.remove(key)

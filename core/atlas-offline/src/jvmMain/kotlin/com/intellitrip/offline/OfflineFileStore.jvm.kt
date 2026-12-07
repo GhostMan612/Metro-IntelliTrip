@@ -78,6 +78,16 @@ actual class OfflineFileStore actual constructor(rootDir: String) {
 
     actual fun size(path: String): Long = Files.size(Paths.get(path))
 
+    /**
+     * Usable bytes on the filesystem holding [path]. A path that does not
+     * exist yet (a fresh store root) has no file store to query, so callers
+     * must ensure the directory exists first; any failure here reports
+     * unknown (-1) rather than throwing, so a space gate degrades to
+     * "no check" instead of failing an install for a query error.
+     */
+    actual fun usableSpace(path: String): Long =
+        runCatching { Files.getFileStore(Paths.get(path)).usableSpace }.getOrDefault(-1L)
+
     actual fun deleteIfExists(path: String) {
         Files.deleteIfExists(Paths.get(path))
     }
