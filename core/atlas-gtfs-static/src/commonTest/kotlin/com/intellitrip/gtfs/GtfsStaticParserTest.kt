@@ -88,7 +88,7 @@ class GtfsStaticParserTest {
         val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
             this["pathways.txt"] = "pathway_id,from_stop_id,to_stop_id,pathway_mode,is_bidirectional,length,traversal_time,stair_count,max_slope,min_width,wheelchair_accessible\n" +
                 "PW1,34,39,2,1,50,60,12,0.1,1.2,\n" +
-                "PW2,39,34,5,0,40,45,,,,,1\n"
+                "PW2,39,34,5,0,40,45,,,,1\n"
             this["levels.txt"] = "level_id,level_index,level_name\n" +
                 "L0,0,Street\n" +
                 "L1,1,Mezzanine\n" +
