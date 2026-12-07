@@ -35,9 +35,20 @@
   timestamp); when neither carries a timestamp the update is rejected as
   stale. A stale feed therefore stops yielding LIVE predictions after the
   TTL elapses and the board falls back to Schedule.
-- ETag / `If-None-Match` is still not sent on realtime polls (audit T2-m9):
-  the fetcher returns bare bytes, so a 304 is unrepresentable without an
-  interface change. That is bandwidth-only and is left for a follow-up.
+- ETag / `If-None-Match` conditional polling is implemented (audit T2-m9):
+  the polling client stores one validator per feed URL and sends
+  `If-None-Match` on subsequent polls. A `304 Not Modified` reaffirms the
+  cached decoded snapshot at the poll instant (`freshness.fetchedAt`
+  refreshes, so a live feed answering 304 does not decay to
+  `StaleSuccess`) without re-decoding; per-entity timestamps inside the
+  payload are untouched, so consumers' own aging windows still apply. A
+  `200` stores/rotates the validator only after the payload decodes
+  (blank/absent ETag clears it); a `304` with no cached snapshot fails
+  closed as a fetch error and clears the validator; transport failures
+  preserve both cached snapshot and validator for the next poll. On
+  wasmJs the browser bridge reads `ETag` via `Headers.get(...)`; when
+  CORS does not expose the header the validator stays empty and polling
+  gracefully degrades to unconditional polls.
 - The board's visible stale treatment of `StaleSuccess` is Plan O's work:
   the ViewModel still consumes `StaleSuccess` like `Success`, so until then
   the TTL's user-visible effect is expiry to Schedule, not a stale badge.

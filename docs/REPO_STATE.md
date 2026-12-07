@@ -7,11 +7,10 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `a120281` — feat(ci): gtfs-validator gate and RealFeed
-  graceful skip (M20/Plan S, #51), on top of `5d865f9` (QA D15, #50).
-  This snapshot update is carried by the Plan E Stage B change.
-- CI for #51: **success** (run 47729537425, all three jobs green,
-  including the new GTFS validator job).
+- **master:** `812bfd1` — feat(planner): shared interpolated stop times
+  (Plan E Stage B, #52), on top of `a120281` (M20/Plan S, #51). This
+  snapshot update is carried by the T2-m9 change.
+- CI for #52: **success** (run 47735307902, all three jobs green).
 
 ## Open pull requests and issues
 
@@ -113,6 +112,13 @@ verified parent head below; the snapshot commit itself is its child.
     needs `shape_dist_traveled`, which the disk stop-time index
     does not store, so index-backed paths resolve through
     Tiers 2–3.
+  - **T2-m9 — complete.** GTFS-RT polls are conditional: per-URL
+    `ETag`/`If-None-Match` with 304 snapshot reaffirmation (no
+    re-decode, freshness refreshed), additive `fetchConditional`
+    default on `GtfsRealtimeFetcher` (0.4.x-compatible; no
+    signature break), JVM `HttpURLConnection` + wasmJs browser
+    bridge implementations (CORS-hidden ETag degrades to
+    unconditional polling). See `docs/OFFLINE_MODEL.md`.
   - **Geo D14:** pin the glyph builder to an exact version in
     `package.json`. No `package.json` in this repo (builder lives
     elsewhere); not actionable here.

@@ -15,6 +15,7 @@ import kotlinx.datetime.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -176,5 +177,216 @@ class PollingGtfsRealtimeClientTest {
 
         val radiusScope = DataScope(null, null, null, null, null, RadiusFilter(GeoPoint(44.89, -93.19), 5_000.0), null, 30.seconds, false, false)
         assertEquals(1, RealtimeScopeFilter.filter(vehicles, radiusScope).size)
+    }
+
+    // ---- Audit T2-m9: ETag / If-None-Match conditional polling --------------
+
+    /** Records every conditional request and replays the scripted handler. */
+    private class ScriptedFetcher(
+        private val handler: (url: String, ifNoneMatch: String?) -> ConditionalFetchResult,
+    ) : GtfsRealtimeFetcher {
+        val requests = mutableListOf<Pair<String, String?>>()
+
+        override fun fetch(url: String): ByteArray =
+            throw UnsupportedOperationException("conditional polling must not call fetch()")
+
+        override suspend fun fetchConditional(
+            url: String,
+            ifNoneMatch: String?,
+        ): ConditionalFetchResult {
+            requests += url to ifNoneMatch
+            return handler(url, ifNoneMatch)
+        }
+
+        fun ifNoneMatchSeen(): List<String?> = requests.map { it.second }
+    }
+
+    private fun conditionalClient(
+        fetcher: GtfsRealtimeFetcher,
+        decoder: FeedDecoder,
+        clock: () -> Instant,
+    ) = PollingGtfsRealtimeClient(
+        feedId = feedId,
+        urls = urls,
+        fetcher = fetcher,
+        pollIntervalMillis = 1_000,
+        maxBackoffMillis = 120_000,
+        clock = clock,
+        decoder = decoder,
+    )
+
+    private fun modified(bytes: String, etag: String?) =
+        ConditionalFetchResult.Modified(bytes.encodeToByteArray(), etag)
+
+    @Test
+    fun conditionalPollStoresEtagSkipsDecodeOn304AndRefreshesFreshness() = runTest {
+        var current = now
+        var calls = 0
+        val fetcher = ScriptedFetcher { _, ifNoneMatch ->
+            calls++
+            if (calls == 1) {
+                // Advance the device clock past the feed TTL after the
+                // first poll: without the 304 reaffirmation the second
+                // emission would be StaleSuccess on header age alone.
+                current = now.plus(130.seconds)
+                modified("feed-a", "\"v1\"")
+            } else {
+                ConditionalFetchResult.NotModified(etag = ifNoneMatch)
+            }
+        }
+        var decodeCount = 0
+        val decoder = FeedDecoder {
+            decodeCount++
+            RealtimeFixtures.tripUpdatesFeed()
+        }
+        val results = conditionalClient(fetcher, decoder) { current }.tripUpdates().take(2).toList()
+
+        assertEquals(listOf(null, "\"v1\""), fetcher.ifNoneMatchSeen())
+        assertEquals(1, decodeCount, "a 304 must not re-decode the cached payload")
+        val first = assertIs<ProviderResult.Success<List<com.intellitrip.domain.TripUpdate>>>(results[0])
+        val second = assertIs<ProviderResult.Success<List<com.intellitrip.domain.TripUpdate>>>(results[1])
+        assertEquals(first.data, second.data)
+        assertEquals(now.plus(130.seconds), second.freshness.fetchedAt)
+    }
+
+    @Test
+    fun modifiedWithNewEtagUpdatesStoredValidator() = runTest {
+        var calls = 0
+        val outcomes = listOf(
+            modified("feed-a", "\"v1\""),
+            modified("feed-b", "\"v2\""),
+            ConditionalFetchResult.NotModified(etag = null),
+        )
+        val fetcher = ScriptedFetcher { _, _ -> outcomes[calls++] }
+        var decodeCount = 0
+        val decoder = FeedDecoder { bytes ->
+            decodeCount++
+            if (bytes.decodeToString() == "feed-a") {
+                RealtimeFixtures.tripUpdatesFeed()
+            } else {
+                RealtimeFixtures.tripUpdatesFeed().copy(entities = emptyList())
+            }
+        }
+        val results = conditionalClient(fetcher, decoder) { now }.tripUpdates().take(3).toList()
+
+        assertEquals(listOf(null, "\"v1\"", "\"v2\""), fetcher.ifNoneMatchSeen())
+        assertEquals(2, decodeCount)
+        assertTrue(results.all { it is ProviderResult.Success<*> })
+        val last = assertIs<ProviderResult.Success<List<com.intellitrip.domain.TripUpdate>>>(results[2])
+        assertTrue(last.data.isEmpty(), "third emission must be the updated (empty) cached snapshot")
+    }
+
+    @Test
+    fun modifiedWithoutEtagClearsStoredValidator() = runTest {
+        var calls = 0
+        val outcomes = listOf(
+            modified("feed-a", "\"v1\""),
+            modified("feed-b", null),
+            modified("feed-a", "\"v3\""),
+        )
+        val fetcher = ScriptedFetcher { _, _ -> outcomes[calls++] }
+        val results = conditionalClient(
+            fetcher,
+            fakeDecoder(RealtimeFixtures.tripUpdatesFeed()),
+        ) { now }.tripUpdates().take(3).toList()
+
+        assertEquals(listOf(null, "\"v1\"", null), fetcher.ifNoneMatchSeen())
+        assertTrue(results.all { it is ProviderResult.Success<*> })
+    }
+
+    @Test
+    fun notModifiedWithoutCachedSnapshotFailsClosedAndClearsEtag() = runTest {
+        var calls = 0
+        val outcomes = listOf(
+            ConditionalFetchResult.NotModified(etag = "\"orphan\""),
+            modified("feed-a", "\"v1\""),
+        )
+        val fetcher = ScriptedFetcher { _, _ -> outcomes[calls++] }
+        var decodeCount = 0
+        val decoder = FeedDecoder {
+            decodeCount++
+            RealtimeFixtures.tripUpdatesFeed()
+        }
+        val results = conditionalClient(fetcher, decoder) { now }.tripUpdates().take(2).toList()
+
+        assertIs<ProviderResult.NetworkFailure>(results[0])
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.TripUpdate>>>(results[1])
+        // The orphan 304 dropped the validator: second poll is unconditional.
+        assertEquals(listOf(null, null), fetcher.ifNoneMatchSeen())
+        assertEquals(1, decodeCount)
+    }
+
+    @Test
+    fun transportFailurePreservesCachedSnapshotAndEtag() = runTest {
+        var calls = 0
+        val fetcher = ScriptedFetcher { _, _ ->
+            when (calls++) {
+                0 -> modified("feed-a", "\"v1\"")
+                1 -> throw RuntimeException("offline")
+                else -> ConditionalFetchResult.NotModified(etag = null)
+            }
+        }
+        var decodeCount = 0
+        val decoder = FeedDecoder {
+            decodeCount++
+            RealtimeFixtures.tripUpdatesFeed()
+        }
+        val results = conditionalClient(fetcher, decoder) { now }.tripUpdates().take(3).toList()
+
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.TripUpdate>>>(results[0])
+        assertIs<ProviderResult.NetworkFailure>(results[1])
+        val recovered = assertIs<ProviderResult.Success<List<com.intellitrip.domain.TripUpdate>>>(results[2])
+        assertEquals(listOf(null, "\"v1\"", "\"v1\""), fetcher.ifNoneMatchSeen())
+        assertEquals(1, decodeCount)
+        val first = assertIs<ProviderResult.Success<List<com.intellitrip.domain.TripUpdate>>>(results[0])
+        assertEquals(first.data, recovered.data)
+    }
+
+    @Test
+    fun etagsAreIsolatedPerFeedUrl() = runTest {
+        val fetcher = ScriptedFetcher { url, ifNoneMatch ->
+            when (url) {
+                urls.vehiclePositions ->
+                    if (ifNoneMatch == "\"veh-1\"") {
+                        ConditionalFetchResult.NotModified(etag = "\"veh-1\"")
+                    } else {
+                        modified("vehicles", "\"veh-1\"")
+                    }
+                urls.tripUpdates ->
+                    if (ifNoneMatch == "\"trip-1\"") {
+                        ConditionalFetchResult.NotModified(etag = "\"trip-1\"")
+                    } else {
+                        modified("trips", "\"trip-1\"")
+                    }
+                else -> error("unexpected url $url")
+            }
+        }
+        val decoder = FeedDecoder { bytes ->
+            if (bytes.decodeToString() == "vehicles") {
+                RealtimeFixtures.vehiclePositionsFeed()
+            } else {
+                RealtimeFixtures.tripUpdatesFeed()
+            }
+        }
+        val client = conditionalClient(fetcher, decoder) { now }
+
+        client.vehiclePositions().first()
+        client.tripUpdates().first()
+        client.vehiclePositions().first()
+        client.tripUpdates().first()
+
+        assertEquals(
+            listOf(urls.vehiclePositions, urls.tripUpdates, urls.vehiclePositions, urls.tripUpdates),
+            fetcher.requests.map { it.first },
+        )
+        assertEquals(listOf(null, null, "\"veh-1\"", "\"trip-1\""), fetcher.ifNoneMatchSeen())
+    }
+
+    @Test
+    fun etagHeaderLookupIsCaseInsensitive() {
+        assertEquals("\"v1\"", conditionalEtag(mapOf("eTaG" to "\"v1\"")))
+        assertEquals("\"v1\"", conditionalEtag(mapOf("ETag" to "\"v1\"")))
+        assertNull(conditionalEtag(mapOf("ETag" to "  ")))
+        assertNull(conditionalEtag(emptyMap()))
     }
 }
