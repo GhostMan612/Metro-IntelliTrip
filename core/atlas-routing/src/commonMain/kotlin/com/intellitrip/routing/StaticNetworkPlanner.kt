@@ -41,6 +41,7 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.PI
 import kotlin.math.abs
@@ -50,6 +51,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Supplies a trip's ordered stop times; backed by memory or by the disk index. */
@@ -264,11 +266,13 @@ class StaticNetworkPlanner(
         // for departAt's own date, so a Friday 25:15 bus planned at
         // Saturday 01:15 returned nothing while the board showed it.
         // Run the search once per candidate service date and merge: each
-        // run is internally consistent — every leg in it carries that run's
-        // service date, which is a service date the leg's trip is active
-        // on — and the same physical departure reached from both dates
-        // (e.g. a frequency run at 26:00 Friday-service and 02:00
-        // Saturday-service) collapses to one journey.
+        // run's first leg carries that run's service date, which is a
+        // service date the leg's trip is active on, and an onward leg may
+        // carry the *next* service date (a Friday-service first leg
+        // connecting to a Saturday-service second leg — see
+        // [earliestConnection]). The same physical departure reached from
+        // two dates (e.g. a frequency run at 26:00 Friday-service and
+        // 02:00 Saturday-service) collapses to one journey.
         val options = candidateServiceDates(earliest.toLocalDateTime(effectiveZone).date)
             .flatMap { serviceDate ->
                 buildOptions(
@@ -309,17 +313,27 @@ class StaticNetworkPlanner(
 
     /**
      * Service dates that can produce a boardable departure for a plan
-     * departing on [departAtDate] (audit M2 / Plan B).
+     * departing on [departAtDate] (audit M2 / Plan B, follow-ups).
      *
      * Yesterday's service day is a real candidate: GTFS times run past
-     * 24:00, so a Friday 25:15 departure happens on Saturday 01:15. The
-     * board's rule is -1..+1; this mirrors only the -1 side, which is the
-     * side the audit's acceptance covers. The +1 side (planning late in
-     * the evening for a just-past-midnight departure on the *next*
-     * service day) is a separate, still-open gap — see the PR body.
+     * 24:00, so a Friday 25:15 departure happens on Saturday 01:15.
+     * The +1 side is real too: a rider planning late in the evening
+     * boards a just-past-midnight departure on the *next* service day
+     * (a Saturday-service 00:15 bus planned at Friday 23:30). The
+     * board's rule is -1..+1 (DepartureBoard.resolveServiceTime); the
+     * planner now mirrors the whole rule.
+     *
+     * Dates are ordered earliest first. The same physical departure
+     * reached from two service dates collapses in [physicalJourneyKey],
+     * and on a tie the survivor keeps the earliest service date — the
+     * date the board binds the overnight occurrence to.
      */
     private fun candidateServiceDates(departAtDate: LocalDate): List<LocalDate> =
-        listOf(departAtDate.minus(1, DateTimeUnit.DAY), departAtDate)
+        listOf(
+            departAtDate.minus(1, DateTimeUnit.DAY),
+            departAtDate,
+            departAtDate.plus(1, DateTimeUnit.DAY),
+        )
 
     /**
      * Physical identity of a journey: everything that makes two journeys
@@ -332,7 +346,10 @@ class StaticNetworkPlanner(
      * the transit legs and the request, so the leg list is the whole key.
      * Yesterday's run is searched first, so on a tie the surviving
      * journey keeps yesterday's service date — the date the board binds
-     * the overnight occurrence to.
+     * the overnight occurrence to. With the +1 side mirrored the same
+     * rule extends: dates are searched earliest first, so the survivor
+     * keeps the earliest service date of any run that reaches the
+     * departure.
      */
     private fun physicalJourneyKey(journey: JourneyOption): List<Leg> =
         journey.legs.map { leg ->
@@ -544,6 +561,22 @@ class StaticNetworkPlanner(
         val times: List<StopTime>,
     )
 
+    /**
+     * One onward connection found by [earliestConnection]: the trip, its
+     * boarding stop time and shifted run times, the walking time to reach
+     * it — and the service date the onward leg runs on, which may be the
+     * next service date after the arriving leg's (cross-date transfer,
+     * audit M2 follow-up). Callers build the onward leg against this
+     * date, never the run's date.
+     */
+    private data class ConnectionResult(
+        val trip: Trip,
+        val board: StopTime,
+        val walkingDuration: Duration,
+        val times: List<StopTime>,
+        val serviceDate: LocalDate,
+    )
+
     /** Memo key for route-aware transfer pruning. */
     private data class TransferServiceKey(
         val stop: StopKey,
@@ -573,19 +606,28 @@ class StaticNetworkPlanner(
             network.calendarDates,
             network.activeServiceDates,
         )
-        private val activeServiceMemo = HashMap<ServiceKey, Boolean>()
+        private val activeServiceMemo = HashMap<Pair<ServiceKey, LocalDate>, Boolean>()
         private val tripsAtMemo = HashMap<StopKey, List<Trip>>()
         private val interpolatedTimesMemo = HashMap<TripKey, List<com.intellitrip.domain.StopTime>>()
         private val destinationServiceMemo = HashMap<StopKey, Boolean>()
         private val transferServiceMemo = HashMap<TransferServiceKey, Boolean>()
 
         /** Memoized service-calendar check for [serviceDate]. */
-        fun isServiceActive(serviceKey: ServiceKey): Boolean =
-            activeServiceMemo.getOrPut(serviceKey) {
+        fun isServiceActive(serviceKey: ServiceKey, serviceDate: LocalDate = this.serviceDate): Boolean =
+            activeServiceMemo.getOrPut(serviceKey to serviceDate) {
                 serviceCalendar.isActive(serviceKey, serviceDate)
             }
 
-        /** Trips that have a downstream destination stop allowing alighting. */
+        /**
+         * Trips that have a downstream destination stop allowing alighting,
+         * on any service date. Service activity is deliberately NOT
+         * filtered here: an onward leg may run on the next service date
+         * (cross-date transfer, audit M2 follow-up), so a trip active only
+         * tomorrow must still admit the timed search — the timed search in
+         * [earliestConnection] enforces the exact service date per leg.
+         * This stays a necessary condition only: widening it admits more
+         * timed searches, never a journey the search would not have built.
+         */
         private val destinationTrips: Set<TripKey> by lazy {
             val result = HashSet<TripKey>()
             for (stop in destinationKeys) {
@@ -593,7 +635,6 @@ class StaticNetworkPlanner(
                 for (trip in tripsAt(stop)) {
                     checkCancelled()
                     if (trip.key in result) continue
-                    if (!isServiceActive(trip.serviceKey)) continue
                     if (network.stopTimesFor(trip.key).any { row ->
                             row.stopKey in destinationKeys && allowsAlighting(row)
                         }
@@ -622,6 +663,9 @@ class StaticNetworkPlanner(
          * Trips that pass through a transfer hub. A superset of "reaches a hub
          * after boarding", which is all pruning needs and far cheaper: it is
          * built from the reverse stop index without reading stop times.
+         * Service activity is not filtered here either, for the same
+         * cross-date reason as [destinationTrips]: the timed search is the
+         * authority on which service date a leg runs on.
          */
         private val transferTrips: Set<TripKey> by lazy {
             val result = HashSet<TripKey>()
@@ -629,7 +673,7 @@ class StaticNetworkPlanner(
                 checkCancelled()
                 for (trip in tripsAt(stop)) {
                     checkCancelled()
-                    if (isServiceActive(trip.serviceKey)) result += trip.key
+                    result += trip.key
                 }
             }
             result
@@ -718,21 +762,25 @@ class StaticNetworkPlanner(
             return linked.toList()
         }
 
-        private val destinationConnectionMemo = HashMap<StopKey, List<Trip>>()
-        private val transferConnectionMemo = HashMap<StopKey, List<Trip>>()
+        private val destinationConnectionMemo = HashMap<Pair<StopKey, LocalDate>, List<Trip>>()
+        private val transferConnectionMemo = HashMap<Pair<StopKey, LocalDate>, List<Trip>>()
 
         /**
-         * Active trips that can carry the rider onward from [stop]. Memoized per
-         * plan because transfer searches revisit busy hubs across many first legs.
+         * Trips active on [serviceDate] that can carry the rider onward from
+         * [stop]. Memoized per plan because transfer searches revisit busy
+         * hubs across many first legs. The date is the caller's, not the
+         * run's: a cross-date transfer searches the arriving leg's date
+         * and the next one (see [earliestConnection]).
          */
         fun connectionTripsAt(
             stop: StopKey,
             allowTransfer: Boolean,
+            serviceDate: LocalDate,
         ): List<Trip> {
             val memo = if (allowTransfer) transferConnectionMemo else destinationConnectionMemo
-            return memo.getOrPut(stop) {
+            return memo.getOrPut(stop to serviceDate) {
                 tripsAt(stop).filter { trip ->
-                    isServiceActive(trip.serviceKey) &&
+                    isServiceActive(trip.serviceKey, serviceDate) &&
                         (trip.key in destinationTrips || (allowTransfer && trip.key in transferTrips))
                 }
             }
@@ -946,13 +994,14 @@ class StaticNetworkPlanner(
         val destinationKeys = context.destinationKeys
         val connection = earliestConnection(
             firstAlight,
+            serviceDate,
             context,
             allowTransfer = false,
             walkSpeedMps = request.walkSpeedMetersPerSecond,
             stepFree = request.stepFree,
             checkCancelled = checkCancelled,
         ) ?: return null
-        val (secondTrip, secondBoard, walkingDuration, secondTimes) = connection
+        val (secondTrip, secondBoard, walkingDuration, secondTimes, secondServiceDate) = connection
         val boardIndex = secondTimes.indexOfFirst { it.stopKey == secondBoard.stopKey && it.stopSequence == secondBoard.stopSequence }
         if (boardIndex < 0) return null
         // Alighting at the final stop must be permitted, not merely nearby.
@@ -965,7 +1014,7 @@ class StaticNetworkPlanner(
 
         val firstLeg = transitLeg(network.tripsByKey[board.tripKey] ?: return null, board, firstAlight, serviceDate, updates)
             ?: return null
-        val secondLeg = transitLeg(secondTrip, secondBoard, finalAlight, serviceDate, updates)
+        val secondLeg = transitLeg(secondTrip, secondBoard, finalAlight, secondServiceDate, updates)
             ?: return null
 
         val transferStop = network.stopsByKey[firstAlight.stopKey] ?: return null
@@ -1019,17 +1068,18 @@ class StaticNetworkPlanner(
         val destinationKeys = context.destinationKeys
         val conn1 = earliestConnection(
             firstAlight,
+            serviceDate,
             context,
             allowTransfer = true,
             walkSpeedMps = request.walkSpeedMetersPerSecond,
             stepFree = request.stepFree,
             checkCancelled = checkCancelled,
         ) ?: return null
-        val (secondTrip, secondBoard, walking1, secondTimes) = conn1
+        val (secondTrip, secondBoard, walking1, secondTimes, secondServiceDate) = conn1
         val boardIdx2 = secondTimes.indexOfFirst { it.stopKey == secondBoard.stopKey && it.stopSequence == secondBoard.stopSequence }
         if (boardIdx2 < 0) return null
         val initialCutoff = minInstant(cutoff, request.arriveBy)
-        val secondBoardDep = secondBoard.departureTime?.instantOn(serviceDate, effectiveZone)
+        val secondBoardDep = secondBoard.departureTime?.instantOn(secondServiceDate, effectiveZone)
         if (initialCutoff != null && secondBoardDep != null && secondBoardDep >= initialCutoff) return null
         var best: JourneyOption? = null
         val firstLegTrip = network.tripsByKey[board.tripKey] ?: return null
@@ -1047,7 +1097,7 @@ class StaticNetworkPlanner(
             // Stops arrive in order, so once this leg reaches the current
             // top-N cutoff, best arrival found so far, or arriveBy deadline,
             // no later mid stop can produce a better journey.
-            val midArrival = midAlight.arrivalTime?.instantOn(serviceDate, effectiveZone)
+            val midArrival = midAlight.arrivalTime?.instantOn(secondServiceDate, effectiveZone)
             val loopCutoff = minInstant(cutoff, best?.arrival, request.arriveBy)
             if (loopCutoff != null && midArrival != null && midArrival >= loopCutoff) break
             // The third leg must be boardable here and able to reach the
@@ -1055,13 +1105,14 @@ class StaticNetworkPlanner(
             if (!context.destinationServiceAt(midAlight.stopKey)) continue
             val conn2 = earliestConnection(
                 midAlight,
+                secondServiceDate,
                 context,
                 allowTransfer = false,
                 walkSpeedMps = request.walkSpeedMetersPerSecond,
                 stepFree = request.stepFree,
                 checkCancelled = checkCancelled,
             ) ?: continue
-            val (thirdTrip, thirdBoard, walking2, thirdTimes) = conn2
+            val (thirdTrip, thirdBoard, walking2, thirdTimes, thirdServiceDate) = conn2
             if (thirdTrip.key == secondTrip.key) continue
             val boardIdx3 = thirdTimes.indexOfFirst { it.stopKey == thirdBoard.stopKey && it.stopSequence == thirdBoard.stopSequence }
             if (boardIdx3 < 0) continue
@@ -1071,9 +1122,9 @@ class StaticNetworkPlanner(
                         stepFreeAllowsStop(it.stopKey, request)
                 } ?: continue
             val destination = destinationStops.firstOrNull { it.stop.key == finalAlight.stopKey } ?: continue
-            val secondLeg = transitLeg(secondTrip, secondBoard, midAlight, serviceDate, updates)
+            val secondLeg = transitLeg(secondTrip, secondBoard, midAlight, secondServiceDate, updates)
                 ?: continue
-            val thirdLeg = transitLeg(thirdTrip, thirdBoard, finalAlight, serviceDate, updates)
+            val thirdLeg = transitLeg(thirdTrip, thirdBoard, finalAlight, thirdServiceDate, updates)
                 ?: continue
             val t1 = TransferConnection(
                 arrivingLeg = firstLeg, departingLeg = secondLeg,
@@ -1114,6 +1165,27 @@ class StaticNetworkPlanner(
      * Finds the earliest onward trip that boards no earlier than the arrival,
      * including walking transfers.
      *
+     * Cross-date transfers (audit M2 follow-up): the onward leg may run on
+     * the service date after the arriving leg's — a Friday-service first
+     * leg arriving 24:50 connects to a Saturday-service 01:05 departure.
+     * Both dates are searched and the earliest departure *instant* wins,
+     * so a same-date 25:45 and a next-date 01:45 (one bus at Sat 01:45
+     * when the trip runs both days) collapse to the arriving leg's
+     * service date, matching the earliest-first ordering in
+     * [candidateServiceDates]. The boarding threshold is carried into
+     * the next date's seconds frame by the anchor difference between
+     * the two service days (Plan A's noon-minus-12h anchor, read off
+     * [GtfsServiceTime.instantOn], never re-derived): 86,400 s except
+     * across a DST transition. A date before the arriving leg's can
+     * never carry a connection, and a date after the next would be a
+     * wait of more than a day. Within the next date the wait is bounded
+     * too: a departure more than the departure window
+     * ([departureWindowMinutes]) after the arrival is not a transfer —
+     * the overnight connection is minutes past midnight, not tomorrow's
+     * first bus. Without that bound a daily 08:10 departure reads as a
+     * catchable connection for an 08:10 arrival, and every "not offered"
+     * transfer test gains a next-day journey with a ~24 h wait.
+     *
      * Boarding stops are the arrival stop plus:
      * - stops with the same parent station (GTFS station complexes),
      * - `transfers.txt` pairs from the arrival stop (excluding NO_TRANSFER).
@@ -1139,15 +1211,29 @@ class StaticNetworkPlanner(
      */
     private fun earliestConnection(
         firstAlight: StopTime,
+        arrivingServiceDate: LocalDate,
         context: SearchContext,
         allowTransfer: Boolean,
         walkSpeedMps: Double,
         stepFree: Boolean,
         checkCancelled: () -> Unit,
-    ): Quad<Trip, StopTime, Duration, List<StopTime>>? {
+    ): ConnectionResult? {
         checkCancelled()
         val arrivalSeconds =
             firstAlight.arrivalTime?.secondsSinceServiceDayStart ?: return null
+        val nextServiceDate = arrivingServiceDate.plus(1, DateTimeUnit.DAY)
+        // Seconds between the two service days' anchors (Plan A: noon
+        // minus 12h). 86,400 s except across a DST transition, where it is
+        // 82,800 or 90,000 s — read off the shared anchor, never
+        // re-derived, so the next-date threshold below is exact there too.
+        val nextDateAnchorDeltaSeconds =
+            (GtfsServiceTime.instantOn(0, nextServiceDate, effectiveZone) -
+                GtfsServiceTime.instantOn(0, arrivingServiceDate, effectiveZone)).inWholeSeconds
+        // Absolute instant of the arrival, for the cross-date wait bound
+        // below. Read off the same anchor as the threshold shift, so the
+        // wait is exact across a DST transition too.
+        val arrivalInstant =
+            GtfsServiceTime.instantOn(arrivalSeconds, arrivingServiceDate, effectiveZone)
         val fromStop = network.stopsByKey[firstAlight.stopKey]
         val fromLocation = fromStop?.location
         // Candidate boarding stops with their required pre-departure buffer.
@@ -1199,57 +1285,84 @@ class StaticNetworkPlanner(
             )
             boardingStops[transfer.toStopKey] = minOf(boardingStops[transfer.toStopKey] ?: Long.MAX_VALUE, secs)
         }
-        var best: Quad<Trip, StopTime, Duration, List<StopTime>>? = null
-        var bestDepartureSeconds: Long? = null
-        for ((boardingKey, requiredSeconds) in boardingStops) {
+        var best: ConnectionResult? = null
+        var bestDeparture: Instant? = null
+        for (connectionDate in listOf(arrivingServiceDate, nextServiceDate)) {
             checkCancelled()
-            // Audit M12 / Plan L: in step-free mode a boarding stop
-            // the feed marks unboardable (wheelchair_boarding == 2)
-            // is never a transfer boarding point — not the alight
-            // stop itself, not a same-station sibling, not a
-            // transfers.txt pair. The first leg's own alighting gate
-            // already refused such a stop; this is the same rule for
-            // the onward boarding, so a banned stop cannot re-enter
-            // through a linked platform.
-            if (stepFree && network.stopsByKey[boardingKey]?.wheelchairBoarding == 2) continue
-            val earliestBoardSeconds = arrivalSeconds + requiredSeconds
-            // Only trips that can actually reach the destination (or, for a
-            // middle leg, another transfer) are candidates at all.
-            val onwardTrips = context.connectionTripsAt(boardingKey, allowTransfer)
-            for (trip in onwardTrips) {
+            // The earliest boardable second in this date's frame: the
+            // arrival plus the required buffer, shifted by the anchor
+            // difference between the dates (0 for the arriving date
+            // itself). A negative threshold is fine — the earliest run
+            // of the day is then catchable, which is exactly the
+            // just-past-midnight connection.
+            val anchorDeltaSeconds =
+                if (connectionDate == arrivingServiceDate) 0L else nextDateAnchorDeltaSeconds
+            for ((boardingKey, requiredSeconds) in boardingStops) {
                 checkCancelled()
-                // Audit M12 / Plan L: a trip the feed marks
-                // wheelchair-inaccessible (== 2) never carries a
-                // step-free onward leg, however early it departs.
-                if (stepFree && trip.wheelchairAccessible == 2) continue
-                if (trip.key == firstAlight.tripKey) continue
-                val times = context.interpolatedTimes(trip.key)
-                if (times.isEmpty()) continue
-                // Consider every stop at this boarding stop, expanded for frequencies.
-                // A stop that prohibits pickup can never be a boarding point.
-                for (bi in times.indices) {
-                    val stopTime = times[bi]
-                    if (stopTime.stopKey != boardingKey || !allowsBoarding(stopTime)) continue
+                // Audit M12 / Plan L: in step-free mode a boarding stop
+                // the feed marks unboardable (wheelchair_boarding == 2)
+                // is never a transfer boarding point — not the alight
+                // stop itself, not a same-station sibling, not a
+                // transfers.txt pair. The first leg's own alighting gate
+                // already refused such a stop; this is the same rule for
+                // the onward boarding, so a banned stop cannot re-enter
+                // through a linked platform.
+                if (stepFree && network.stopsByKey[boardingKey]?.wheelchairBoarding == 2) continue
+                val earliestBoardSeconds = arrivalSeconds + requiredSeconds - anchorDeltaSeconds
+                // Only trips that can actually reach the destination (or, for a
+                // middle leg, another transfer) are candidates at all.
+                val onwardTrips = context.connectionTripsAt(boardingKey, allowTransfer, connectionDate)
+                for (trip in onwardTrips) {
                     checkCancelled()
-                    val (candidate, shifted) =
-                        earliestCatchableRun(trip.key, times, bi, earliestBoardSeconds, checkCancelled) ?: continue
-                    val departureSeconds =
-                        candidate.departureTime?.secondsSinceServiceDayStart?.toLong()
-                    if (departureSeconds == null) {
-                        // Plan E Stage B: same rule as first-leg boarding —
-                        // interpolated template times reach here; only a
-                        // still-null departure is skipped, with a reason.
-                        onNullTimeSkip?.invoke(
-                            "skipped connection boarding with no departure time: " +
-                                "trip=${trip.key.tripId} stop=${candidate.stopKey.stopId} " +
-                                "serviceDate=${context.serviceDate} " +
-                                "(arrivalTime=${candidate.arrivalTime?.toString() ?: "null"})",
-                        )
-                        continue
-                    }
-                    if (bestDepartureSeconds == null || departureSeconds < bestDepartureSeconds) {
-                        bestDepartureSeconds = departureSeconds
-                        best = Quad(trip, candidate, requiredSeconds.seconds, shifted)
+                    // Audit M12 / Plan L: a trip the feed marks
+                    // wheelchair-inaccessible (== 2) never carries a
+                    // step-free onward leg, however early it departs.
+                    if (stepFree && trip.wheelchairAccessible == 2) continue
+                    if (trip.key == firstAlight.tripKey) continue
+                    val times = context.interpolatedTimes(trip.key)
+                    if (times.isEmpty()) continue
+                    // Consider every stop at this boarding stop, expanded for frequencies.
+                    // A stop that prohibits pickup can never be a boarding point.
+                    for (bi in times.indices) {
+                        val stopTime = times[bi]
+                        if (stopTime.stopKey != boardingKey || !allowsBoarding(stopTime)) continue
+                        checkCancelled()
+                        val (candidate, shifted) =
+                            earliestCatchableRun(trip.key, times, bi, earliestBoardSeconds, checkCancelled) ?: continue
+                        val departureTime = candidate.departureTime
+                        if (departureTime == null) {
+                            // Plan E Stage B: same rule as first-leg boarding —
+                            // interpolated template times reach here; only a
+                            // still-null departure is skipped, with a reason.
+                            onNullTimeSkip?.invoke(
+                                "skipped connection boarding with no departure time: " +
+                                    "trip=${trip.key.tripId} stop=${candidate.stopKey.stopId} " +
+                                    "serviceDate=$connectionDate " +
+                                    "(arrivalTime=${candidate.arrivalTime?.toString() ?: "null"})",
+                            )
+                            continue
+                        }
+                        // Compare instants, not seconds: a same-date 25:45
+                        // and a next-date 01:45 are the same clock time on
+                        // the same calendar day, and across a DST transition
+                        // the two service days are not 86,400 s apart.
+                        val departureInstant = departureTime.instantOn(connectionDate, effectiveZone)
+                        // A next-date connection is the overnight bus just
+                        // past midnight, not tomorrow's first bus: a
+                        // departure more than the departure window after
+                        // the arrival is a wait of hours, not a transfer.
+                        // Same-date candidates are untouched — a long
+                        // same-date wait is pre-existing behaviour, not
+                        // this PR's regression.
+                        if (connectionDate == nextServiceDate &&
+                            departureInstant - arrivalInstant > departureWindowMinutes.minutes
+                        ) {
+                            continue
+                        }
+                        if (bestDeparture == null || departureInstant < bestDeparture) {
+                            bestDeparture = departureInstant
+                            best = ConnectionResult(trip, candidate, requiredSeconds.seconds, shifted, connectionDate)
+                        }
                     }
                 }
             }
@@ -1682,5 +1795,3 @@ private val JourneyOption.walkMeters: Double
 fun haversineMeters(a: GeoPoint, b: GeoPoint): Double = GeoMath.distanceMeters(a, b)
 
 internal fun near(a: Double, b: Double, tolerance: Double = 1e-6): Boolean = abs(a - b) < tolerance
-
-private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
