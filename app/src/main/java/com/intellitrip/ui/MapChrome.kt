@@ -48,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -129,7 +130,10 @@ fun MapChrome(
     /** Non-null asks for that sheet to open; changes are acted on once per value. */
     requestedSheet: Sheet? = null,
 ) {
-    var sheet by remember { mutableStateOf(Sheet.None) }
+    // The peek sheet is rider state (Plan/Data/Scope), not chrome: a rotation must
+    // not close the sheet the rider had open. rememberSaveable, same enum pattern
+    // as MainActivity's rememberSaveable destination (QA-M14).
+    var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
 
     // Navigation can ask for a sheet directly, so choosing Plan in the bottom bar opens
     // the planner instead of leaving a tab that looks selected but does nothing.
