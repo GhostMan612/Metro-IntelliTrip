@@ -72,6 +72,31 @@ class GtfsStaticParserTest {
     }
 
     @Test
+    fun platformCodeIsParsedFromStopsTxt() {
+        // REA pass 2 itinerary leg timeline (Digitransit B3/B6): GTFS
+        // platform_code names the platform/bay/track a stop sits on.
+        // The live feed publishes bay letters (e.g. "A") at transit
+        // centers and nothing at most stops; the value must survive
+        // the parse so the timeline can show it.
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["stops.txt"] = "stop_id,stop_name,stop_lat,stop_lon,platform_code\n" +
+                "34,Chicago Ave,44.97,-93.26,A\n" +
+                "39,17th St,44.96,-93.27,\n"
+        }
+        val feed = parse(files)
+        assertEquals("A", feed.stopsByKey[StopKey(feedId, "34")]?.platformCode)
+        assertEquals(null, feed.stopsByKey[StopKey(feedId, "39")]?.platformCode)
+    }
+
+    @Test
+    fun platformCodeAbsentIsUnknown() {
+        // The minimal feed carries no platform_code column: unknown,
+        // not an invented platform — a missing column must not become
+        // a platform the timeline shows.
+        assertTrue(parse(GtfsFixtures.minimalFeed).stops.all { it.platformCode == null })
+    }
+
+    @Test
     fun wheelchairBoardingAbsentIsUnknown() {
         // The minimal feed carries no wheelchair_boarding column:
         // unknown, not "accessible" and not "banned" — a missing
