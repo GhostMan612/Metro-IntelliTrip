@@ -3,6 +3,7 @@ package com.intellitrip
 import android.Manifest
 import android.app.Application
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.location.Location
 import android.location.LocationManager
 import android.os.Looper
@@ -71,6 +72,17 @@ class ArrivalCueWiringTest {
 
     private fun createModel(): IntelliTripViewModel {
         val context = ApplicationProvider.getApplicationContext<Application>()
+        // Release unit tests run against a non-debuggable application, and the
+        // bundled debug feed is seeded only for debuggable apps
+        // (AtlasHost.seedDebugFeedIfNeeded: "Never put a miniature test feed
+        // into production snapshot storage"). Without the flag the seed is
+        // skipped, no snapshot exists, staticFeed stays null, and every test
+        // times out in waitUntil("debug feed load") (CI run 47752200032: all
+        // four tests failed at line 67 while testDebugUnitTest passed).
+        // Flip the flag on the test application so the real seed path runs
+        // exactly as in debug builds; production gating is untouched.
+        context.applicationInfo.flags =
+            context.applicationInfo.flags or ApplicationInfo.FLAG_DEBUGGABLE
         return IntelliTripViewModel(AtlasHost(context))
     }
 
