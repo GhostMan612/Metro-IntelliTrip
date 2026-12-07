@@ -2258,6 +2258,12 @@ class StaticNetworkPlannerTest {
      */
     private fun pathwayNetwork(
         pathways: List<com.intellitrip.domain.Pathway> = emptyList(),
+        // REA R7: S2X's location, so a steps-penalty test can put the
+        // platform ~111 m from S2 instead of the default ~11 m.
+        s2xLocation: GeoPoint = GeoPoint(44.9861, -93.2650),
+        // REA R7: T2's departure from S2X, so a steps-penalty test can
+        // move the departure past the factored steps walk.
+        secondDeparture: String? = null,
     ): RoutingNetwork {
         val feedId = RoutingFixtures.feedId
         val parent = StopKey(feedId, "ST")
@@ -2269,7 +2275,7 @@ class StaticNetworkPlannerTest {
                 code = "S2X",
                 name = "Second platform",
                 description = null,
-                location = GeoPoint(44.9861, -93.2650),
+                location = s2xLocation,
                 url = null,
                 locationType = 0,
                 parentStation = parent,
@@ -2279,7 +2285,13 @@ class StaticNetworkPlannerTest {
         )
         val stopTimes = RoutingFixtures.stopTimes.map { row ->
             if (row.tripKey.tripId == "T2" && row.stopKey.stopId == "S2") {
-                row.copy(stopKey = StopKey(feedId, "S2X"))
+                val moved = row.copy(stopKey = StopKey(feedId, "S2X"))
+                if (secondDeparture != null) {
+                    val time = com.intellitrip.domain.GtfsServiceTime.parse(secondDeparture)
+                    moved.copy(arrivalTime = time, departureTime = time)
+                } else {
+                    moved
+                }
             } else {
                 row
             }
@@ -2409,6 +2421,142 @@ class StaticNetworkPlannerTest {
         )
         val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
         assertTrue(!hasTransferJourney(journeys))
+    }
+
+    // ---- REA R7: GraphHopper foot-model values + rules ----
+
+    @Test
+    fun footWalkModelPortsGraphHopperSpeeds() {
+        // GraphHopper FootAverageSpeedParser at HEAD 4a0064b4:
+        // MEAN_SPEED 5, SLOW_SPEED 2, steps MEAN_SPEED - 2 = 3 km/h.
+        assertEquals(5.0, FootWalkModel.MEAN_SPEED_KMH)
+        assertEquals(2.0, FootWalkModel.SLOW_SPEED_KMH)
+        assertEquals(3.0, FootWalkModel.STEPS_SPEED_KMH)
+        assertEquals(5.0 * 1_000.0 / 3_600.0, FootWalkModel.meanSpeedMps, 1e-9)
+        assertEquals(2.0 * 1_000.0 / 3_600.0, FootWalkModel.slowSpeedMps, 1e-9)
+        assertEquals(3.0 * 1_000.0 / 3_600.0, FootWalkModel.stepsSpeedMps, 1e-9)
+        // The steps penalty is the 3/5 ratio, not an absolute speed:
+        // a 111 m walk at the request default 1.35 m/s takes 82 s
+        // plain and 137 s over steps.
+        assertEquals(0.6, FootWalkModel.STEPS_SPEED_FACTOR)
+        assertEquals(82L, FootWalkModel.walkSeconds(111.19, 1.35))
+        assertEquals(137L, FootWalkModel.stepsWalkSeconds(111.19, 1.35))
+        assertEquals(0L, FootWalkModel.walkSeconds(0.0, 1.35))
+        assertEquals(0L, FootWalkModel.stepsWalkSeconds(0.0, 1.35))
+    }
+
+    @Test
+    fun footWalkModelPortsGraphHopperPriorityFactors() {
+        // foot.json priority rules at HEAD 4a0064b4. Ported as named
+        // constants for the mapping; NOT applied — every one keys off
+        // per-edge OSM data Metro has no pedestrian graph for (see
+        // FootWalkModel). Pin the table so a drift is deliberate.
+        assertEquals(1.1, FootWalkModel.SIDEWALK_RESCUE_FACTOR)
+        assertEquals(0.5, FootWalkModel.SIDEPATH_FACTOR)
+        assertEquals(0.7, FootWalkModel.MTB_FACTOR)
+        assertEquals(0.5, FootWalkModel.FERRY_FACTOR)
+        assertEquals(0.0, FootWalkModel.EXCLUDED_PRIORITY)
+    }
+
+    @Test
+    fun footWalkModelUsesStepsOnlyOnExplicitStairs() {
+        val stairs = pathway("S2", "S2X", 2)
+        val elevator = pathway("S2", "S2X", 5)
+        val escalator = pathway("S2", "S2X", 4)
+        val walkway = pathway("S2", "S2X", 1)
+        assertTrue(FootWalkModel.usesSteps(listOf(stairs)))
+        assertTrue(!FootWalkModel.usesSteps(emptyList()), "no pathway data is unknown, not steps")
+        assertTrue(!FootWalkModel.usesSteps(listOf(elevator)))
+        assertTrue(
+            !FootWalkModel.usesSteps(listOf(escalator)),
+            "an escalator moves the rider; GraphHopper's rule is highway=steps only",
+        )
+        assertTrue(!FootWalkModel.usesSteps(listOf(walkway)))
+        assertTrue(
+            !FootWalkModel.usesSteps(listOf(stairs, elevator)),
+            "stairs beside an elevator: the rider takes the elevator",
+        )
+        assertTrue(FootWalkModel.usesSteps(listOf(stairs, escalator)))
+        val stairsByCount = com.intellitrip.domain.Pathway(
+            pathwayId = "PW-count",
+            fromStopKey = StopKey(RoutingFixtures.feedId, "S2"),
+            toStopKey = StopKey(RoutingFixtures.feedId, "S2X"),
+            mode = 1,
+            isBidirectional = false,
+            traversalTimeSeconds = null,
+            stairCount = 3,
+            maxSlope = null,
+            minWidth = null,
+        )
+        assertTrue(FootWalkModel.usesSteps(listOf(stairsByCount)), "a stair count is stairs even on a walkway row")
+    }
+
+    @Test
+    fun stairsPathwayChargesStepsSpeedOnTransferWalk() {
+        // S2X sits ~111 m north of S2. T1 alights S2 at 08:10:00, T2
+        // departs S2X at 08:12:00 — a 120 s gap. The plain crow-flies
+        // walk is ~82 s, factored ceil(82 * 1.4) = 115 s < 120 s, so
+        // the transfer is offered and its walking duration is the
+        // factored walk. Over stairs (GraphHopper 3 km/h vs 5 km/h
+        // mean) the walk is ~137 s, factored 192 s > 120 s, so the
+        // same timetable is NOT offered — and a 08:13:30 departure
+        // (210 s gap) clears the factored steps walk again.
+        val farS2x = GeoPoint(44.9870, -93.2650)
+        val plainJourney = planOn(pathwayNetwork(s2xLocation = farS2x), RoutingFixtures.request())
+            .firstOrNull { it.id.endsWith("transfer") }
+        assertNotNull(plainJourney, "plain 115 s factored walk must clear the 120 s gap")
+        assertEquals(115.seconds, plainJourney.transfers.single().walkingDuration)
+
+        val stairs = pathwayNetwork(
+            pathways = listOf(pathway("S2", "S2X", 2)),
+            s2xLocation = farS2x,
+        )
+        assertTrue(
+            planOn(stairs, RoutingFixtures.request()).none { it.id.endsWith("transfer") },
+            "factored steps walk (192 s) must not clear the 120 s gap",
+        )
+
+        val late = pathwayNetwork(
+            pathways = listOf(pathway("S2", "S2X", 2)),
+            s2xLocation = farS2x,
+            secondDeparture = "08:13:30",
+        )
+        assertNotNull(
+            planOn(late, RoutingFixtures.request()).firstOrNull { it.id.endsWith("transfer") },
+            "a 210 s gap must clear the factored steps walk (192 s)",
+        )
+    }
+
+    @Test
+    fun elevatorPathwayDoesNotChargeStepsSpeed() {
+        // Same geometry as the stairs test, but the link is an
+        // elevator: the walk stays at the rider's speed and the
+        // 08:12:00 departure is offered.
+        val farS2x = GeoPoint(44.9870, -93.2650)
+        val net = pathwayNetwork(
+            pathways = listOf(pathway("S2", "S2X", 5)),
+            s2xLocation = farS2x,
+        )
+        assertNotNull(
+            planOn(net, RoutingFixtures.request()).firstOrNull { it.id.endsWith("transfer") },
+            "an elevator link is not steps: the 115 s factored walk must clear the 120 s gap",
+        )
+    }
+
+    @Test
+    fun reversedBidirectionalStairsPathwayChargesStepsSpeed() {
+        // The stairs pathway is published S2X -> S2 with
+        // is_bidirectional=1: the rider traverses it S2 -> S2X and
+        // the steps penalty must apply in that direction too.
+        val farS2x = GeoPoint(44.9870, -93.2650)
+        val net = pathwayNetwork(
+            pathways = listOf(pathway("S2X", "S2", 2, bidirectional = true)),
+            s2xLocation = farS2x,
+        )
+        assertTrue(
+            planOn(net, RoutingFixtures.request()).none { it.id.endsWith("transfer") },
+            "reversed bidirectional stairs must charge the 192 s factored steps walk",
+        )
     }
 }
 

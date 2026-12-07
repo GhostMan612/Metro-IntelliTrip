@@ -18,6 +18,21 @@ import kotlin.time.Duration.Companion.minutes
  * Every outcome carries a rationale so the UI can explain itself. The scorer is
  * deliberately conservative: absent or stale realtime information yields
  * `UNKNOWN` rather than false reassurance.
+ *
+ * REA R7 / GraphHopper foot model (see `FootWalkModel` in
+ * StaticNetworkPlanner.kt): the 5/2-minute comfortable/tight buffers
+ * below used to be judged on connections whose walks were
+ * straight-line radius estimates at a flat 1.35 m/s. The planner now
+ * computes those walks with the GraphHopper calibration — steps
+ * walks at 3 km/h against a 5 km/h mean, charged under the 1.4x
+ * crow-flies safety factor — so a stairs transfer must clear a
+ * longer walk before it is offered at all, and the connection that
+ * arrives here carries the calibrated walk as
+ * [TransferConnection.walkingDuration]. The thresholds themselves are
+ * deliberately UNCHANGED: the realism lives in the durations feeding
+ * the scorer, and scoring the same walk twice (once in the planner,
+ * once here) would double-penalize it. The verdict therefore keys
+ * off the buffer alone.
  */
 class TransferConfidenceScorer(
     private val comfortableBuffer: Duration = 5.minutes,
