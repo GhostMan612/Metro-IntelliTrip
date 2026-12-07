@@ -174,7 +174,7 @@ fun DepartureRow(
         ) {
             Column(modifier = Modifier.width(72.dp)) {
                 Text(
-                    text = departure.wait,
+                    text = boardWaitText(departure),
                     style = MaterialTheme.typography.displayMedium.copy(
                         fontFeatureSettings = "tnum",
                     ),

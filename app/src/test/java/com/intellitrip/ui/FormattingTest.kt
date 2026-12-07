@@ -1,7 +1,9 @@
 package com.intellitrip.ui
 
+import com.intellitrip.domain.FeedId
 import com.intellitrip.domain.GeoPoint
 import com.intellitrip.domain.Leg
+import com.intellitrip.domain.StopKey
 import kotlinx.datetime.Instant
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
@@ -74,5 +76,40 @@ class FormattingTest {
             label = "Wait",
         ))
         assertTrue(out.startsWith("Wait "))
+    }
+
+    // Plan E: the "~" marker is the visual half of Departure.isApproximate.
+    private fun boardDeparture(minutesUntil: Int, isApproximate: Boolean) = Departure(
+        stopName = "5th St",
+        stopKey = StopKey(FeedId("test"), "S1"),
+        routeShortName = "5",
+        routeLongName = null,
+        headsign = "Downtown",
+        routeColor = null,
+        scheduledTime = t,
+        isLive = false,
+        vehicleUpdatedAt = null,
+        minutesUntil = minutesUntil,
+        isApproximate = isApproximate,
+    )
+
+    @Test
+    fun approximateBoardWaitGetsTildeMarker() {
+        assertEquals("~12 min", boardWaitText(boardDeparture(minutesUntil = 12, isApproximate = true)))
+    }
+
+    @Test
+    fun exactBoardWaitHasNoMarker() {
+        assertEquals("12 min", boardWaitText(boardDeparture(minutesUntil = 12, isApproximate = false)))
+    }
+
+    @Test
+    fun approximateDueBoardWaitGetsTildeMarker() {
+        assertEquals("~Due", boardWaitText(boardDeparture(minutesUntil = 0, isApproximate = true)))
+    }
+
+    @Test
+    fun exactDueBoardWaitHasNoMarker() {
+        assertEquals("Due", boardWaitText(boardDeparture(minutesUntil = 0, isApproximate = false)))
     }
 }

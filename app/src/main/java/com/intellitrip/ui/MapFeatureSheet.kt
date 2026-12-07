@@ -281,7 +281,7 @@ private fun StopDetailBody(
                                 },
                             )
                         }
-                        Text(text = d.wait, style = MaterialTheme.typography.titleMedium)
+                        Text(text = boardWaitText(d), style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
