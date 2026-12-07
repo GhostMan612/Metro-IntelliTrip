@@ -1,0 +1,183 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-map",
+    "version": "0.4.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "metadataApiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-metadata",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-map-metadata.jar",
+          "url": "atlas-map-0.4.1.jar",
+          "size": 8120,
+          "sha512": "fbf135957e4155ba221c93725af10949fc1dc20e9ae2fdde8183e424847e6363f23e420bc964eddeb27f52755191011d94da3b693faa634d1b8d933706ab5fb6",
+          "sha256": "ca6ddf7a198201495e29973b7ecbc622a33831dd84661ab3adccbd4ea9d8f7db",
+          "sha1": "2dd32a611acbea8fee138b2250ecf715c8f27f0b",
+          "md5": "15561c962f8d2f2c49a48326801a84dd"
+        }
+      ]
+    },
+    {
+      "name": "metadataSourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "files": [
+        {
+          "name": "atlas-map-kotlin-sources.jar",
+          "url": "atlas-map-0.4.1-sources.jar",
+          "size": 13156,
+          "sha512": "1ec08518f1146f02df2cb96949a54f53d5c79007726e52da62d51deeb67ccf2e3a753656bbd203920d93c7e59cd1afc2a311d92dc0b3ad8082cd1c4f51e28a0c",
+          "sha256": "f2a54017ca5a998305d76c4b15d0f00d5e60f1040078a2f637bfa804dfa50908",
+          "sha1": "f1105a8d81a9f013e0907562cdd81402cefd1725",
+          "md5": "78f2e75438b4f706855be0968f5dfd72"
+        }
+      ]
+    },
+    {
+      "name": "jvmApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-map-jvm/0.4.1/atlas-map-jvm-0.4.1.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-map-jvm",
+        "version": "0.4.1"
+      }
+    },
+    {
+      "name": "jvmRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-map-jvm/0.4.1/atlas-map-jvm-0.4.1.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-map-jvm",
+        "version": "0.4.1"
+      }
+    },
+    {
+      "name": "jvmSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-map-jvm/0.4.1/atlas-map-jvm-0.4.1.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-map-jvm",
+        "version": "0.4.1"
+      }
+    },
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-map-wasm-js/0.4.1/atlas-map-wasm-js-0.4.1.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-map-wasm-js",
+        "version": "0.4.1"
+      }
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-map-wasm-js/0.4.1/atlas-map-wasm-js-0.4.1.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-map-wasm-js",
+        "version": "0.4.1"
+      }
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-map-wasm-js/0.4.1/atlas-map-wasm-js-0.4.1.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-map-wasm-js",
+        "version": "0.4.1"
+      }
+    }
+  ]
+}

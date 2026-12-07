@@ -1,0 +1,143 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../atlas-map-web/0.4.1/atlas-map-web-0.4.1.module",
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-map-web",
+    "version": "0.4.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-map",
+          "version": {
+            "requires": "0.4.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-map-web-wasm-js.klib",
+          "url": "atlas-map-web-wasm-js-0.4.1.klib",
+          "size": 18691,
+          "sha512": "69bd16b77a4e4e8e88401f5e937caea739643ee7bc56002dca0947468e0825609b34afbae21fb58e11dc958b697bd670353558fe892f411e8cd7f0f275f830d9",
+          "sha256": "fba09ff9ec16d846be7740a15b21ce77c11ea7716a75ab4603f4916d5957f4a6",
+          "sha1": "2ee5556227a0c3bedb2c3b54150ff456b83a94d6",
+          "md5": "634d4b76a8ee4e67d8a38733d99ede55"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-map",
+          "version": {
+            "requires": "0.4.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-test"
+        }
+      ],
+      "dependencyConstraints": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-test",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-map-web-wasm-js.klib",
+          "url": "atlas-map-web-wasm-js-0.4.1.klib",
+          "size": 18691,
+          "sha512": "69bd16b77a4e4e8e88401f5e937caea739643ee7bc56002dca0947468e0825609b34afbae21fb58e11dc958b697bd670353558fe892f411e8cd7f0f275f830d9",
+          "sha256": "fba09ff9ec16d846be7740a15b21ce77c11ea7716a75ab4603f4916d5957f4a6",
+          "sha1": "2ee5556227a0c3bedb2c3b54150ff456b83a94d6",
+          "md5": "634d4b76a8ee4e67d8a38733d99ede55"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "files": [
+        {
+          "name": "atlas-map-web-wasm-js-sources.jar",
+          "url": "atlas-map-web-wasm-js-0.4.1-sources.jar",
+          "size": 6396,
+          "sha512": "92de6ed6c1d70e754eb422d1f353c0067a0f35f62776565f3e89207399378b4f27b0596be6a7767f70eaceb495ce7f0419a92f46bbe058455ad936b7cbebb78d",
+          "sha256": "5a9e40ede05a2a4e65e1d05dcdb26ed9df762491c6c239a1d524ca37657e4c2f",
+          "sha1": "243c07bc554a84a653745806225368b2717da201",
+          "md5": "8aff1162e7977c705bc4b1e205ed6dfa"
+        }
+      ]
+    }
+  ]
+}

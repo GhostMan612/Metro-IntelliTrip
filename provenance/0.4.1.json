@@ -1,0 +1,733 @@
+{
+  "artifacts": [
+    {
+      "path": "com/intellitrip/atlas/atlas-contracts/0.4.1/atlas-contracts-0.4.1-kotlin-tooling-metadata.json",
+      "sha256": "ed6c277634b5bf141a9c3f6977865e066d46d53943a88a70254537c1511f1b01",
+      "size": 977
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-contracts/0.4.1/atlas-contracts-0.4.1-sources.jar",
+      "sha256": "ebeb2c7e57d355e6a1eef3265682efd1ef607bc4fe7e4ede9643fb3fe88f5e0a",
+      "size": 6250
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-contracts/0.4.1/atlas-contracts-0.4.1.jar",
+      "sha256": "4bbdbdc8321e816bedc2fc101ef1be280af1b2547af697efb8bd291424e82256",
+      "size": 8239
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-contracts/0.4.1/atlas-contracts-0.4.1.module",
+      "sha256": "d69141df4a78ef60e65aa083b3fbd9cbb1016e2e0dbc15bc72c46726268f98b0",
+      "size": 6276
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-contracts/0.4.1/atlas-contracts-0.4.1.pom",
+      "sha256": "19c5ac52ef26e283f94d42ddff2d3acec79d4a5b36340be4bd7dea1d14a2b08e",
+      "size": 2418
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-contracts-jvm/0.4.1/atlas-contracts-jvm-0.4.1-sources.jar",
+      "sha256": "72baf5dda613019e2cb450048888e7a09963be4d9a47e0155671b1eb19aa2ffc",
+      "size": 7904
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-contracts-jvm/0.4.1/atlas-contracts-jvm-0.4.1.jar",
+      "sha256": "96736364c12e61b73eb82c1ee1881f8407d8f81aff8149d28e42d4c7847c26f8",
+      "size": 44988
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-contracts-jvm/0.4.1/atlas-contracts-jvm-0.4.1.module",
+      "sha256": "63a07f8ad115c617229fa489c95c0091ca90813a14c119efa711d16a2016eb15",
+      "size": 4819
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-contracts-jvm/0.4.1/atlas-contracts-jvm-0.4.1.pom",
+      "sha256": "0cf8fed2acdb68cb2f0fa32aa6a7abb0338ecacdf4731359c7f97df3887b8837",
+      "size": 2634
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-contracts-wasm-js/0.4.1/atlas-contracts-wasm-js-0.4.1-sources.jar",
+      "sha256": "2f170d86fca8bc24ab3d9802a17330b791b86544b2fabbada4bbd8f4fa9248e7",
+      "size": 10772
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-contracts-wasm-js/0.4.1/atlas-contracts-wasm-js-0.4.1.klib",
+      "sha256": "214e6542677f8c4cb3ea010f504d77cf5e12222150868da860d955953dc18916",
+      "size": 47096
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-contracts-wasm-js/0.4.1/atlas-contracts-wasm-js-0.4.1.module",
+      "sha256": "8b07b2131db105c87717d77d300dc777fbf001471c26237e41301bb708190c1b",
+      "size": 4502
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-contracts-wasm-js/0.4.1/atlas-contracts-wasm-js-0.4.1.pom",
+      "sha256": "62736ad51df277d9a1872184d9e370f95ec508d8107498dc4d662809476f79b0",
+      "size": 2484
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-domain/0.4.1/atlas-domain-0.4.1-kotlin-tooling-metadata.json",
+      "sha256": "ed6c277634b5bf141a9c3f6977865e066d46d53943a88a70254537c1511f1b01",
+      "size": 977
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-domain/0.4.1/atlas-domain-0.4.1-sources.jar",
+      "sha256": "c1c113307dc67264b3df989a160fc912f40aeed441b27ef7a7af40dfa66d3251",
+      "size": 19439
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-domain/0.4.1/atlas-domain-0.4.1.jar",
+      "sha256": "906b30d7c6796f7c39684dccbe348daa9d6fa9fa2d91aca7c4dc16ea9e4afe96",
+      "size": 18090
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-domain/0.4.1/atlas-domain-0.4.1.module",
+      "sha256": "fce5e7adcd146f7792258b642889d98b40982a5bd9730b3a7b599a5fd41e5bf2",
+      "size": 5862
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-domain/0.4.1/atlas-domain-0.4.1.pom",
+      "sha256": "7bdf655d69b760c6d633f35c747c77ced3ea1f38c066f195e9f84ef93f5ce776",
+      "size": 2032
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-domain-jvm/0.4.1/atlas-domain-jvm-0.4.1-sources.jar",
+      "sha256": "c1c113307dc67264b3df989a160fc912f40aeed441b27ef7a7af40dfa66d3251",
+      "size": 19439
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-domain-jvm/0.4.1/atlas-domain-jvm-0.4.1.jar",
+      "sha256": "ef54d70bb679473b3cc69bb92e4923559afb8c79cc93b2c43e6ed8b61148436a",
+      "size": 150628
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-domain-jvm/0.4.1/atlas-domain-jvm-0.4.1.module",
+      "sha256": "9436d964edcc6061e0317cfe93a1cf3ea8e60525592e8bce313ccf95bc4e8c22",
+      "size": 4101
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-domain-jvm/0.4.1/atlas-domain-jvm-0.4.1.pom",
+      "sha256": "df87f498891b07a56873ffe5562eb5062b913e295c7bbf3eb25bc1ecc6fff130",
+      "size": 2240
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-domain-wasm-js/0.4.1/atlas-domain-wasm-js-0.4.1-sources.jar",
+      "sha256": "c1c113307dc67264b3df989a160fc912f40aeed441b27ef7a7af40dfa66d3251",
+      "size": 19439
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-domain-wasm-js/0.4.1/atlas-domain-wasm-js-0.4.1.klib",
+      "sha256": "3ff91a88615cacbca68ee04b5682784871a4587ff64dd43e5b2f11828a4df12d",
+      "size": 143122
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-domain-wasm-js/0.4.1/atlas-domain-wasm-js-0.4.1.module",
+      "sha256": "d269ad712637090b30f256508d36b0f946dc286bef4f96d25a0173241b22d07a",
+      "size": 3783
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-domain-wasm-js/0.4.1/atlas-domain-wasm-js-0.4.1.pom",
+      "sha256": "acade660c039b48e18b36f8d87526778db9e0071bcaaed977b2844c46a704582",
+      "size": 2082
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-engine/0.4.1/atlas-engine-0.4.1-kotlin-tooling-metadata.json",
+      "sha256": "ed6c277634b5bf141a9c3f6977865e066d46d53943a88a70254537c1511f1b01",
+      "size": 977
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-engine/0.4.1/atlas-engine-0.4.1-sources.jar",
+      "sha256": "aee757494632fa0188d18cec4bd1a23a1bf8360cf0fb7712e96412ffec857c66",
+      "size": 3297
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-engine/0.4.1/atlas-engine-0.4.1.jar",
+      "sha256": "c8ad74c37cffeb64226094d7ff0cd53acab3669453b27d5c24717c0b5a5525ce",
+      "size": 3551
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-engine/0.4.1/atlas-engine-0.4.1.module",
+      "sha256": "224cbaec08a9753a3e8c41960c8904f552b9339b93208137ba6abaee0cc7ff1a",
+      "size": 6528
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-engine/0.4.1/atlas-engine-0.4.1.pom",
+      "sha256": "dd26d4614ff46386bdb7cac18ffa2a12359bf2f8f10c2ddf9d75d18d3f991201",
+      "size": 2772
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-engine-jvm/0.4.1/atlas-engine-jvm-0.4.1-sources.jar",
+      "sha256": "aee757494632fa0188d18cec4bd1a23a1bf8360cf0fb7712e96412ffec857c66",
+      "size": 3297
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-engine-jvm/0.4.1/atlas-engine-jvm-0.4.1.jar",
+      "sha256": "3fef0462c096d377cc712ca77203690c50649e4fed23296088ea7d00bc3afa0d",
+      "size": 20118
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-engine-jvm/0.4.1/atlas-engine-jvm-0.4.1.module",
+      "sha256": "e5db2c773a6fe2849cffa78f72f6c3588172e104bc34ca4958207b63fc0c329f",
+      "size": 6302
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-engine-jvm/0.4.1/atlas-engine-jvm-0.4.1.pom",
+      "sha256": "f662d4157dd68394fa7654c43f308e2c9857376ce9c61b907451c125b6978992",
+      "size": 3974
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-engine-wasm-js/0.4.1/atlas-engine-wasm-js-0.4.1-sources.jar",
+      "sha256": "aee757494632fa0188d18cec4bd1a23a1bf8360cf0fb7712e96412ffec857c66",
+      "size": 3297
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-engine-wasm-js/0.4.1/atlas-engine-wasm-js-0.4.1.klib",
+      "sha256": "e55f466c48a92da9a794b524ca74583811714734188cb3468734def3f20dae52",
+      "size": 19600
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-engine-wasm-js/0.4.1/atlas-engine-wasm-js-0.4.1.module",
+      "sha256": "aafe6e8f5aceabfae7ac343c1f6a4ae4d2ff70f51841de87ecbb32fdf69cd56b",
+      "size": 5467
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-engine-wasm-js/0.4.1/atlas-engine-wasm-js-0.4.1.pom",
+      "sha256": "dbcc438c1655987f942d6034b7132fb3cee35c69b5ba996e783549e120e9d681",
+      "size": 3257
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-realtime/0.4.1/atlas-gtfs-realtime-0.4.1-kotlin-tooling-metadata.json",
+      "sha256": "ed6c277634b5bf141a9c3f6977865e066d46d53943a88a70254537c1511f1b01",
+      "size": 977
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-realtime/0.4.1/atlas-gtfs-realtime-0.4.1-sources.jar",
+      "sha256": "91da8b7e8deee9b1314c275141e713b196989691e1e4168fea7ed3821329513a",
+      "size": 15533
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-realtime/0.4.1/atlas-gtfs-realtime-0.4.1.jar",
+      "sha256": "e868ac061e2a668c77337b3954f6b4d7d1ab6b22c5c2d5c36723aa4b695b58b3",
+      "size": 7975
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-realtime/0.4.1/atlas-gtfs-realtime-0.4.1.module",
+      "sha256": "9b462ca9cf734ce1fefd1c03fd9901fe874602e27599b1065f481fb46541a100",
+      "size": 6540
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-realtime/0.4.1/atlas-gtfs-realtime-0.4.1.pom",
+      "sha256": "d6c9a861eb3d04c4080aa0e34f026d4b2626c581ad44a2f17b74bd570a655038",
+      "size": 2611
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-realtime-jvm/0.4.1/atlas-gtfs-realtime-jvm-0.4.1-sources.jar",
+      "sha256": "983ceab9f0c5c23bd7b1c297595146a9114aa1a62e6d3b7e8045a41a3b19ffd1",
+      "size": 18966
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-realtime-jvm/0.4.1/atlas-gtfs-realtime-jvm-0.4.1.jar",
+      "sha256": "dbddd64b346e38437e0d142e7c0bde61b70237011fe1b73452519044f596c1a5",
+      "size": 92031
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-realtime-jvm/0.4.1/atlas-gtfs-realtime-jvm-0.4.1.module",
+      "sha256": "8646fd9a1a560b2accafa2962829b1253d4a07e009115aba2a448c3398c70fec",
+      "size": 5371
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-realtime-jvm/0.4.1/atlas-gtfs-realtime-jvm-0.4.1.pom",
+      "sha256": "97ee4a9a2e5977bfebc845d14059e7fbdd49185a8ba0ca192a414ca961aaacf1",
+      "size": 3022
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-realtime-wasm-js/0.4.1/atlas-gtfs-realtime-wasm-js-0.4.1-sources.jar",
+      "sha256": "61ad66b538b7ed6a139617ac6893e8fe849a4cee5871fbcb2f2e55f08e1cfdec",
+      "size": 17768
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-realtime-wasm-js/0.4.1/atlas-gtfs-realtime-wasm-js-0.4.1.klib",
+      "sha256": "be9c85b07b74aff371609e8a05452ec54ad9d40b189b4e4b504e3ba4328bb66c",
+      "size": 88179
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-realtime-wasm-js/0.4.1/atlas-gtfs-realtime-wasm-js-0.4.1.module",
+      "sha256": "bb2a78629afd979302ca6043b67a935b71c091c58fed3e4acc5adfd8beef8743",
+      "size": 4880
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-realtime-wasm-js/0.4.1/atlas-gtfs-realtime-wasm-js-0.4.1.pom",
+      "sha256": "10caca4582c3aa1aeb9bc8161ea47c2a80baf19fd2369ba46787a2a3152db29c",
+      "size": 2685
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-static/0.4.1/atlas-gtfs-static-0.4.1-kotlin-tooling-metadata.json",
+      "sha256": "ed6c277634b5bf141a9c3f6977865e066d46d53943a88a70254537c1511f1b01",
+      "size": 977
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-static/0.4.1/atlas-gtfs-static-0.4.1-sources.jar",
+      "sha256": "6149fa6881a07b313bf83113d04b6c384d1b9e31ae12497739691e745ccf7daf",
+      "size": 47922
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-static/0.4.1/atlas-gtfs-static-0.4.1.jar",
+      "sha256": "e747a10a361a29bb4162024b535eeec51486e503e8c43573d03d4c58174c7b70",
+      "size": 19551
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-static/0.4.1/atlas-gtfs-static-0.4.1.module",
+      "sha256": "b777900bb2b3198717847f44404535a8af065d7d5eeec2d9f33cc9d573fd697f",
+      "size": 6495
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-static/0.4.1/atlas-gtfs-static-0.4.1.pom",
+      "sha256": "531a8373d402eea8779ab297973b0314a7a6c43eec9c4e7108c712c33c582056",
+      "size": 2609
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-static-jvm/0.4.1/atlas-gtfs-static-jvm-0.4.1-sources.jar",
+      "sha256": "21fc1d376f96270e9434b797e6b6047192895d7f7df69dcacd587ea43da0264a",
+      "size": 50467
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-static-jvm/0.4.1/atlas-gtfs-static-jvm-0.4.1.jar",
+      "sha256": "e7c5115919bc2d008c085a3bb6e8ce5b4cdf466c2dd8fca6d8459a7d4be33620",
+      "size": 213476
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-static-jvm/0.4.1/atlas-gtfs-static-jvm-0.4.1.module",
+      "sha256": "97c9ad9d11b57d34c455f7589436c2e25710f5b0b8763f9f9b152a49244b66c4",
+      "size": 5182
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-static-jvm/0.4.1/atlas-gtfs-static-jvm-0.4.1.pom",
+      "sha256": "0b856532d102eeff4319f7d3902b722763f581d4ff3f628f425a58888e75e882",
+      "size": 2829
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-static-wasm-js/0.4.1/atlas-gtfs-static-wasm-js-0.4.1-sources.jar",
+      "sha256": "b4cebe0a272abfac804662262c0289071a8eb624f00082d7e815746a29e7866e",
+      "size": 50716
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-static-wasm-js/0.4.1/atlas-gtfs-static-wasm-js-0.4.1.klib",
+      "sha256": "761a90a8dbe83235dedfc6883694414c53647550069e1c2b897b34ec28633dc4",
+      "size": 280530
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-static-wasm-js/0.4.1/atlas-gtfs-static-wasm-js-0.4.1.module",
+      "sha256": "17e52162d05225d1cab636c5e9da7a09f43458a1855cb911df54d45613140be3",
+      "size": 4864
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-gtfs-static-wasm-js/0.4.1/atlas-gtfs-static-wasm-js-0.4.1.pom",
+      "sha256": "81fe9ad22181164e83028bd01748e0c2d1481acf5e89607c595e5aa7069de243",
+      "size": 2683
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map/0.4.1/atlas-map-0.4.1-kotlin-tooling-metadata.json",
+      "sha256": "ed6c277634b5bf141a9c3f6977865e066d46d53943a88a70254537c1511f1b01",
+      "size": 977
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map/0.4.1/atlas-map-0.4.1-sources.jar",
+      "sha256": "f2a54017ca5a998305d76c4b15d0f00d5e60f1040078a2f637bfa804dfa50908",
+      "size": 13156
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map/0.4.1/atlas-map-0.4.1.jar",
+      "sha256": "ca6ddf7a198201495e29973b7ecbc622a33831dd84661ab3adccbd4ea9d8f7db",
+      "size": 8120
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map/0.4.1/atlas-map-0.4.1.module",
+      "sha256": "765f3ecf673d5601ac1020f8f1bda74f3653128dbe6b58984865076eb33d203f",
+      "size": 5960
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map/0.4.1/atlas-map-0.4.1.pom",
+      "sha256": "b324587a28830f2fe6aa6af9a5c405b6d244d0e81d401818ff9ee3ecf6a56ca5",
+      "size": 2215
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-jvm/0.4.1/atlas-map-jvm-0.4.1-sources.jar",
+      "sha256": "f2a54017ca5a998305d76c4b15d0f00d5e60f1040078a2f637bfa804dfa50908",
+      "size": 13156
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-jvm/0.4.1/atlas-map-jvm-0.4.1.jar",
+      "sha256": "b66da967179beda404746293a65273bb41357878c00b6b5d18c8fd872b27e94a",
+      "size": 67313
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-jvm/0.4.1/atlas-map-jvm-0.4.1.module",
+      "sha256": "33a8368cec158d9814e785706bbcfb8076b0a856674c8bd90a4dac7fc762b770",
+      "size": 4408
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-jvm/0.4.1/atlas-map-jvm-0.4.1.pom",
+      "sha256": "396995821e500ddac43f763e19591e1a410536a452a55d695ebb68f481b6ce87",
+      "size": 2427
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-wasm-js/0.4.1/atlas-map-wasm-js-0.4.1-sources.jar",
+      "sha256": "f2a54017ca5a998305d76c4b15d0f00d5e60f1040078a2f637bfa804dfa50908",
+      "size": 13156
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-wasm-js/0.4.1/atlas-map-wasm-js-0.4.1.klib",
+      "sha256": "e79aa8f00537ac805d101cb7699fe6160e9bfeba5bdd5aff2e87994590493206",
+      "size": 73247
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-wasm-js/0.4.1/atlas-map-wasm-js-0.4.1.module",
+      "sha256": "b4e0c2601bcad2aedd9ccf431fbb2a825519e2ac859dac83885c05bcb0002b88",
+      "size": 4090
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-wasm-js/0.4.1/atlas-map-wasm-js-0.4.1.pom",
+      "sha256": "877c7ee53aa5d5b2eeb1f5e7d2a839a87d83a95ddb8dbba1411a29a9ca3866ba",
+      "size": 2273
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-web/0.4.1/atlas-map-web-0.4.1-kotlin-tooling-metadata.json",
+      "sha256": "ed6c277634b5bf141a9c3f6977865e066d46d53943a88a70254537c1511f1b01",
+      "size": 977
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-web/0.4.1/atlas-map-web-0.4.1-sources.jar",
+      "sha256": "963d39ed9c313968228573e13651632c7f7c7b4f2c94bad15a2fcedb9cf05358",
+      "size": 2331
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-web/0.4.1/atlas-map-web-0.4.1.jar",
+      "sha256": "2756332fdbd7bf3df798400b5a309be8610bb8b8e3225cf4a100e09c532d2a5b",
+      "size": 2907
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-web/0.4.1/atlas-map-web-0.4.1.module",
+      "sha256": "31356dceb98f499f65ce97babd1baa6b66cc517b5424eb40ada23fe7fa2bc4ae",
+      "size": 6048
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-web/0.4.1/atlas-map-web-0.4.1.pom",
+      "sha256": "5719421420e4e05b28b499035baebd6992fb043017db40c13484e2a08f39ef8f",
+      "size": 2216
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-web-jvm/0.4.1/atlas-map-web-jvm-0.4.1-sources.jar",
+      "sha256": "963d39ed9c313968228573e13651632c7f7c7b4f2c94bad15a2fcedb9cf05358",
+      "size": 2331
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-web-jvm/0.4.1/atlas-map-web-jvm-0.4.1.jar",
+      "sha256": "5beeb6c6dbecb058780da33ca116825bcaf999c950a4ac52f940a20e33d17c82",
+      "size": 8747
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-web-jvm/0.4.1/atlas-map-web-jvm-0.4.1.module",
+      "sha256": "9ee1c6675e066fb57080609c28a2375dc62ac8afc92593c078b2552be2bca5f6",
+      "size": 4071
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-web-jvm/0.4.1/atlas-map-web-jvm-0.4.1.pom",
+      "sha256": "681907b98428f7d693de79ab2aa94c3c7b1e07e04fb855d22332dc201be5e164",
+      "size": 2224
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-web-wasm-js/0.4.1/atlas-map-web-wasm-js-0.4.1-sources.jar",
+      "sha256": "5a9e40ede05a2a4e65e1d05dcdb26ed9df762491c6c239a1d524ca37657e4c2f",
+      "size": 6396
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-web-wasm-js/0.4.1/atlas-map-web-wasm-js-0.4.1.klib",
+      "sha256": "fba09ff9ec16d846be7740a15b21ce77c11ea7716a75ab4603f4916d5957f4a6",
+      "size": 18691
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-web-wasm-js/0.4.1/atlas-map-web-wasm-js-0.4.1.module",
+      "sha256": "c647754eff898bb5125274b215a2e787aa02704cf24150ffca9c866e0af610a5",
+      "size": 4425
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-map-web-wasm-js/0.4.1/atlas-map-web-wasm-js-0.4.1.pom",
+      "sha256": "9d9a2854941464f3f110165d6e905800140cc2a670b4cdf55964cc2c836b3923",
+      "size": 2683
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-offline/0.4.1/atlas-offline-0.4.1-kotlin-tooling-metadata.json",
+      "sha256": "ed6c277634b5bf141a9c3f6977865e066d46d53943a88a70254537c1511f1b01",
+      "size": 977
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-offline/0.4.1/atlas-offline-0.4.1-sources.jar",
+      "sha256": "ac5eeb6353420d93b29db814d7ecec694db79254a210bdc147d6e17c9e255974",
+      "size": 20658
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-offline/0.4.1/atlas-offline-0.4.1.jar",
+      "sha256": "b1e5183f01728358b8bc35d53e29d9b62565cb564e716a3107d071bab4ea6feb",
+      "size": 9970
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-offline/0.4.1/atlas-offline-0.4.1.module",
+      "sha256": "e51ed4c798cf7ffe27d8ec121f8402f66b3e2f09b7b745f50c285ad8e3c37da9",
+      "size": 6052
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-offline/0.4.1/atlas-offline-0.4.1.pom",
+      "sha256": "530ebe4ba990d2e92da9d557167e937bbcd373bfd8f211f2d70bdac6d9cad894",
+      "size": 2219
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-offline-jvm/0.4.1/atlas-offline-jvm-0.4.1-sources.jar",
+      "sha256": "2673f1793e4c32dfe4b26a66500217a618efb52c9e71f9e6867f788ed4297a08",
+      "size": 23989
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-offline-jvm/0.4.1/atlas-offline-jvm-0.4.1.jar",
+      "sha256": "22de288d4123512169db2d37e5f15406babebc1ab8ac5783e8baf82bf000d1f5",
+      "size": 83216
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-offline-jvm/0.4.1/atlas-offline-jvm-0.4.1.module",
+      "sha256": "7d7d7415774bc70799915d8bb43639ff8ce987608d64cd7f71426f6f05199631",
+      "size": 4617
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-offline-jvm/0.4.1/atlas-offline-jvm-0.4.1.pom",
+      "sha256": "3ac3db8a0ec827bc0d5f089936e59793ac4f81f55d59daf5c442735655022135",
+      "size": 2626
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-offline-wasm-js/0.4.1/atlas-offline-wasm-js-0.4.1-sources.jar",
+      "sha256": "afca8bed27e281463d7d5c80a5ab5d0ea64e91b60c4372d2daa882556bb3ea67",
+      "size": 26289
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-offline-wasm-js/0.4.1/atlas-offline-wasm-js-0.4.1.klib",
+      "sha256": "c4ab2170795ec488374b6e40515bccefbf2e56e2bce307a328f689c137df5e8a",
+      "size": 119226
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-offline-wasm-js/0.4.1/atlas-offline-wasm-js-0.4.1.module",
+      "sha256": "d6f9853fc1cd35fa93ffbefe62c6eb9264d56160c8126935e4c03f95c5eaee86",
+      "size": 4307
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-offline-wasm-js/0.4.1/atlas-offline-wasm-js-0.4.1.pom",
+      "sha256": "0daa8e07b869dcbcca827100a2148d01012cfef9ecdd98f0927f7cc26db0861f",
+      "size": 2482
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-routing/0.4.1/atlas-routing-0.4.1-kotlin-tooling-metadata.json",
+      "sha256": "ed6c277634b5bf141a9c3f6977865e066d46d53943a88a70254537c1511f1b01",
+      "size": 977
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-routing/0.4.1/atlas-routing-0.4.1-sources.jar",
+      "sha256": "d9d311c3fc32136a0abc5b1b083075f9e6b42b5d6a0c5f9d43e0fe70e7c43628",
+      "size": 37568
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-routing/0.4.1/atlas-routing-0.4.1.jar",
+      "sha256": "db3ed9b00dec341de96424fce3bef84ec0362e38c226b6f8ee640890fad4a4bd",
+      "size": 11649
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-routing/0.4.1/atlas-routing-0.4.1.module",
+      "sha256": "304c52ac9670a4252a15a46d20ce3d9eb629484c5391f78bbd9a3f306328ce82",
+      "size": 5713
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-routing/0.4.1/atlas-routing-0.4.1.pom",
+      "sha256": "90c94374696759b0358746ce313d66c348a5ac081d2f0d1e164ec7888868c138",
+      "size": 1843
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-routing-jvm/0.4.1/atlas-routing-jvm-0.4.1-sources.jar",
+      "sha256": "d9d311c3fc32136a0abc5b1b083075f9e6b42b5d6a0c5f9d43e0fe70e7c43628",
+      "size": 37568
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-routing-jvm/0.4.1/atlas-routing-jvm-0.4.1.jar",
+      "sha256": "30222edf9702b87f832f0e0e74df8a5cfce5f2f8c2415789cd251cea258afda6",
+      "size": 139618
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-routing-jvm/0.4.1/atlas-routing-jvm-0.4.1.module",
+      "sha256": "5fc1ef25dd1468b0deb640568227d91e4e483468e1ecc698b054230c71f55716",
+      "size": 4456
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-routing-jvm/0.4.1/atlas-routing-jvm-0.4.1.pom",
+      "sha256": "b58d71166053bd7850d450e01f6e8af1e3cab5ef0dcdede32dd2eab118ad9fef",
+      "size": 2825
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-routing-wasm-js/0.4.1/atlas-routing-wasm-js-0.4.1-sources.jar",
+      "sha256": "d9d311c3fc32136a0abc5b1b083075f9e6b42b5d6a0c5f9d43e0fe70e7c43628",
+      "size": 37568
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-routing-wasm-js/0.4.1/atlas-routing-wasm-js-0.4.1.klib",
+      "sha256": "32580e7b4cdab59fdd6a1073a01d23756f7171e34f6f3856dc0c2f722f49c0f9",
+      "size": 171083
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-routing-wasm-js/0.4.1/atlas-routing-wasm-js-0.4.1.module",
+      "sha256": "97d68dd70efdb6ad30ade44d3d397852e8ce765ffc82be49a854e22b180030bb",
+      "size": 4138
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-routing-wasm-js/0.4.1/atlas-routing-wasm-js-0.4.1.pom",
+      "sha256": "aaaf2c1aa4ca089691466ca9249e6e7f33a0e2e7355a529ad62995bb187731f5",
+      "size": 2679
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-scope/0.4.1/atlas-scope-0.4.1-kotlin-tooling-metadata.json",
+      "sha256": "ed6c277634b5bf141a9c3f6977865e066d46d53943a88a70254537c1511f1b01",
+      "size": 977
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-scope/0.4.1/atlas-scope-0.4.1-sources.jar",
+      "sha256": "da305c8b3573d7dca75f02631197d4c36299df6aca183a4b423f346f0142081e",
+      "size": 3783
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-scope/0.4.1/atlas-scope-0.4.1.jar",
+      "sha256": "728e90baa487be7014265a73503d307a693515250cdcd8f1a6c1da32bab99684",
+      "size": 3726
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-scope/0.4.1/atlas-scope-0.4.1.module",
+      "sha256": "068cfbcaf0461442bffead57f458b5dc8e364948489004ee0eec59158dce87c1",
+      "size": 6176
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-scope/0.4.1/atlas-scope-0.4.1.pom",
+      "sha256": "bd10625c05380b3ebb334a6b286ed688ed9087159070ebeb36f7bc2cfae866da",
+      "size": 2406
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-scope-jvm/0.4.1/atlas-scope-jvm-0.4.1-sources.jar",
+      "sha256": "da305c8b3573d7dca75f02631197d4c36299df6aca183a4b423f346f0142081e",
+      "size": 3783
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-scope-jvm/0.4.1/atlas-scope-jvm-0.4.1.jar",
+      "sha256": "4079eaf420eab7c91fa241b1aca11da7ed61a48d2bc95051e353b39ee8ea9c21",
+      "size": 13848
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-scope-jvm/0.4.1/atlas-scope-jvm-0.4.1.module",
+      "sha256": "7d12985ed3c2dfcf44705ef2928a4625b876971887a73a2902435529dbd91a0f",
+      "size": 4767
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-scope-jvm/0.4.1/atlas-scope-jvm-0.4.1.pom",
+      "sha256": "19bfde858b5478fc4083b132f65e21bf75e0d5cbf26be23f960f12d245b2d87c",
+      "size": 2622
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-scope-wasm-js/0.4.1/atlas-scope-wasm-js-0.4.1-sources.jar",
+      "sha256": "da305c8b3573d7dca75f02631197d4c36299df6aca183a4b423f346f0142081e",
+      "size": 3783
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-scope-wasm-js/0.4.1/atlas-scope-wasm-js-0.4.1.klib",
+      "sha256": "a270e7d9f6c38e433d81a0e3c3b9696d7d9b2d6fa6126eb1df2f606f878703de",
+      "size": 20588
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-scope-wasm-js/0.4.1/atlas-scope-wasm-js-0.4.1.module",
+      "sha256": "d7dbee8fd31980b1168ec586ea26595d19e1351f25690af5d859321c6e4d090d",
+      "size": 4449
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-scope-wasm-js/0.4.1/atlas-scope-wasm-js-0.4.1.pom",
+      "sha256": "82ead42c55d75109b15ea451bf39a230b3602312d41fff27310b7bcc7b73f85b",
+      "size": 2472
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-weather/0.4.1/atlas-weather-0.4.1-kotlin-tooling-metadata.json",
+      "sha256": "ed6c277634b5bf141a9c3f6977865e066d46d53943a88a70254537c1511f1b01",
+      "size": 977
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-weather/0.4.1/atlas-weather-0.4.1-sources.jar",
+      "sha256": "386b533c1d896dec38eadc3d5247f585821dc1d42b500ff61f65d39a8b8f58e8",
+      "size": 11176
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-weather/0.4.1/atlas-weather-0.4.1.jar",
+      "sha256": "a72896d9507f23fd8ea091b3576af1202d87008701b4cc4590e229e29e83eaad",
+      "size": 6925
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-weather/0.4.1/atlas-weather-0.4.1.module",
+      "sha256": "fef1ae16ceb1b906f5186dfc4c4ad41752c05a688d6d1ab2c632d8259d40496b",
+      "size": 6402
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-weather/0.4.1/atlas-weather-0.4.1.pom",
+      "sha256": "c5e98ab3bee2fa839b6f6484aef6bb63b7afd343788d3d4a7d7684ce67c7b7a6",
+      "size": 2605
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-weather-jvm/0.4.1/atlas-weather-jvm-0.4.1-sources.jar",
+      "sha256": "e3e1fb99fc07d9a3bca67f796a0b30cfb629e7a3dec8801f6ec4fb2f07f03bf6",
+      "size": 12553
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-weather-jvm/0.4.1/atlas-weather-jvm-0.4.1.jar",
+      "sha256": "e9855c388c26151eff3c509cdda7cb4b0438c13f2c311a3c827c305f6c4b5a8a",
+      "size": 62179
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-weather-jvm/0.4.1/atlas-weather-jvm-0.4.1.module",
+      "sha256": "7cca130f17bba1bb753f75f834f261d2356d55e01c49ef2e27f40349508b2892",
+      "size": 5326
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-weather-jvm/0.4.1/atlas-weather-jvm-0.4.1.pom",
+      "sha256": "2a29d82ea3e7cafe5440aa783551ddd3af9ae232e16327d7d04f94323b2be8db",
+      "size": 3029
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-weather-wasm-js/0.4.1/atlas-weather-wasm-js-0.4.1-sources.jar",
+      "sha256": "c327d14da5719dfc7b8da1696d0038b92c041899909ead71f37ee14235b33e55",
+      "size": 12393
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-weather-wasm-js/0.4.1/atlas-weather-wasm-js-0.4.1.klib",
+      "sha256": "2f9c6b2477619160eaa296b19b7268a75b762ad6f76d7591a502cbb71d03331e",
+      "size": 52665
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-weather-wasm-js/0.4.1/atlas-weather-wasm-js-0.4.1.module",
+      "sha256": "3a0eda59f3b2854feafbe0f706b0c33c0cdae4e74a88e323da285d2ff529d519",
+      "size": 5008
+    },
+    {
+      "path": "com/intellitrip/atlas/atlas-weather-wasm-js/0.4.1/atlas-weather-wasm-js-0.4.1.pom",
+      "sha256": "bb4b0ad575759fa7163a3ad4e4c7f3c9626fe6f183301f7f3a2b77d82e9f0c0e",
+      "size": 2887
+    }
+  ],
+  "build": {
+    "command": "./gradlew publishAtlasToLocalRepo",
+    "gradle": "8.10",
+    "java": "openjdk version 21.0.13.1 2026-11-17 LTS"
+  },
+  "groupId": "com.intellitrip.atlas",
+  "publishedAt": "2026-12-07T13:01:52+00:00",
+  "schemaVersion": 1,
+  "source": {
+    "commit": "663841644bbab12f3e6727b8760e448d18cbfa24",
+    "ref": "refs/tags/atlas-v0.4.1",
+    "repository": "https://github.com/GhostMan612/Metro-IntelliTrip"
+  },
+  "version": "0.4.1"
+}

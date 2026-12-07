@@ -1,0 +1,158 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../atlas-gtfs-realtime/0.4.1/atlas-gtfs-realtime-0.4.1.module",
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-gtfs-realtime",
+    "version": "0.4.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.1"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-contracts",
+          "version": {
+            "requires": "0.4.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-gtfs-realtime-wasm-js.klib",
+          "url": "atlas-gtfs-realtime-wasm-js-0.4.1.klib",
+          "size": 88179,
+          "sha512": "34689f38f25793e91319a623accd542f0f0e8260549e5b95d8b0a4c3a8207706cf67f2752423a70d262be61b9967e03fda33c8a1e6867ca704eac9ecd4a86f1b",
+          "sha256": "be9c85b07b74aff371609e8a05452ec54ad9d40b189b4e4b504e3ba4328bb66c",
+          "sha1": "1606728d7c16da3febfc6ac7a4cf2f2510522768",
+          "md5": "e19cea0562f39b0df9ef35f9a7b3e488"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.1"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-contracts",
+          "version": {
+            "requires": "0.4.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-gtfs-realtime-wasm-js.klib",
+          "url": "atlas-gtfs-realtime-wasm-js-0.4.1.klib",
+          "size": 88179,
+          "sha512": "34689f38f25793e91319a623accd542f0f0e8260549e5b95d8b0a4c3a8207706cf67f2752423a70d262be61b9967e03fda33c8a1e6867ca704eac9ecd4a86f1b",
+          "sha256": "be9c85b07b74aff371609e8a05452ec54ad9d40b189b4e4b504e3ba4328bb66c",
+          "sha1": "1606728d7c16da3febfc6ac7a4cf2f2510522768",
+          "md5": "e19cea0562f39b0df9ef35f9a7b3e488"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "files": [
+        {
+          "name": "atlas-gtfs-realtime-wasm-js-sources.jar",
+          "url": "atlas-gtfs-realtime-wasm-js-0.4.1-sources.jar",
+          "size": 17768,
+          "sha512": "fa0822cf33fa0bd3e191f857b95ec12285208ed240ef37a91c05adba378cbce992d0b1daa429a7f42cd52b77a7b1475a94904303434f942521ef2109b2dce4d2",
+          "sha256": "61ad66b538b7ed6a139617ac6893e8fe849a4cee5871fbcb2f2e55f08e1cfdec",
+          "sha1": "c9968f524ceada20ff6ba4c01b2768482ada23ee",
+          "md5": "1a78908cc09834b67174860a8a65477c"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../atlas-domain/0.4.1/atlas-domain-0.4.1.module",
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-domain",
+    "version": "0.4.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "jvmApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-core",
+          "version": {
+            "requires": "1.8.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-domain-jvm.jar",
+          "url": "atlas-domain-jvm-0.4.1.jar",
+          "size": 150628,
+          "sha512": "1559045fae18bab609d0c0b10b0b25a73c9591626ca4624e0c592ad9fd3eb33530bab7b09ce48fbd2438e3370dfcc0ec39d6f34338207e284809ad8caff9984d",
+          "sha256": "ef54d70bb679473b3cc69bb92e4923559afb8c79cc93b2c43e6ed8b61148436a",
+          "sha1": "50e3f9d1333aa8a7be58254c07d60c6354f1c36d",
+          "md5": "daa37c47384c20e853c5df0001a038db"
+        }
+      ]
+    },
+    {
+      "name": "jvmRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-core",
+          "version": {
+            "requires": "1.8.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-domain-jvm.jar",
+          "url": "atlas-domain-jvm-0.4.1.jar",
+          "size": 150628,
+          "sha512": "1559045fae18bab609d0c0b10b0b25a73c9591626ca4624e0c592ad9fd3eb33530bab7b09ce48fbd2438e3370dfcc0ec39d6f34338207e284809ad8caff9984d",
+          "sha256": "ef54d70bb679473b3cc69bb92e4923559afb8c79cc93b2c43e6ed8b61148436a",
+          "sha1": "50e3f9d1333aa8a7be58254c07d60c6354f1c36d",
+          "md5": "daa37c47384c20e853c5df0001a038db"
+        }
+      ]
+    },
+    {
+      "name": "jvmSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "files": [
+        {
+          "name": "atlas-domain-jvm-sources.jar",
+          "url": "atlas-domain-jvm-0.4.1-sources.jar",
+          "size": 19439,
+          "sha512": "25544594618b15be0747c0ab82ea41fb128cfe77e874ef4f5116a6f8fab5b2c704659347632ddf65541c00d5fad7f9fa1d539d59d2b8620ea6d9180b1c656789",
+          "sha256": "c1c113307dc67264b3df989a160fc912f40aeed441b27ef7a7af40dfa66d3251",
+          "sha1": "8d2c77d7d15a5eee652f81fc1dcaf95d0cca3da5",
+          "md5": "e08b915c52d817c6c7659380fdd2fa4d"
+        }
+      ]
+    }
+  ]
+}

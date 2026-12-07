@@ -1,0 +1,116 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../atlas-domain/0.4.1/atlas-domain-0.4.1.module",
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-domain",
+    "version": "0.4.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-domain-wasm-js.klib",
+          "url": "atlas-domain-wasm-js-0.4.1.klib",
+          "size": 143122,
+          "sha512": "1a420839b33eaf774b0085bce9e00f6e5f8bd0f89cb2eb68c7ab74c7c5bb8a0073b4c60cd61abb897233f5d285c7e94134e55f9f6be35e1c27161f5df762e7fe",
+          "sha256": "3ff91a88615cacbca68ee04b5682784871a4587ff64dd43e5b2f11828a4df12d",
+          "sha1": "ffbb7ae0a082831365aa013dc261462464f14390",
+          "md5": "07a76b05a5d35d72cc18b4d3ac16a8d9"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-domain-wasm-js.klib",
+          "url": "atlas-domain-wasm-js-0.4.1.klib",
+          "size": 143122,
+          "sha512": "1a420839b33eaf774b0085bce9e00f6e5f8bd0f89cb2eb68c7ab74c7c5bb8a0073b4c60cd61abb897233f5d285c7e94134e55f9f6be35e1c27161f5df762e7fe",
+          "sha256": "3ff91a88615cacbca68ee04b5682784871a4587ff64dd43e5b2f11828a4df12d",
+          "sha1": "ffbb7ae0a082831365aa013dc261462464f14390",
+          "md5": "07a76b05a5d35d72cc18b4d3ac16a8d9"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "files": [
+        {
+          "name": "atlas-domain-wasm-js-sources.jar",
+          "url": "atlas-domain-wasm-js-0.4.1-sources.jar",
+          "size": 19439,
+          "sha512": "25544594618b15be0747c0ab82ea41fb128cfe77e874ef4f5116a6f8fab5b2c704659347632ddf65541c00d5fad7f9fa1d539d59d2b8620ea6d9180b1c656789",
+          "sha256": "c1c113307dc67264b3df989a160fc912f40aeed441b27ef7a7af40dfa66d3251",
+          "sha1": "8d2c77d7d15a5eee652f81fc1dcaf95d0cca3da5",
+          "md5": "e08b915c52d817c6c7659380fdd2fa4d"
+        }
+      ]
+    }
+  ]
+}
