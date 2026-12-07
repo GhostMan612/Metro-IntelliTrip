@@ -18,6 +18,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.Instant
@@ -977,5 +978,56 @@ class DepartureBoardTest {
         ).single()
         assertFalse(departure.isWheelchairAccessible)
         assertNull(departure.accessibilityAlertHeadline)
+    }
+
+    // Stale badge (REA R1, OneBusAway `isStale`): the board keeps showing
+    // last-good departures with a badge instead of going blank. The badge
+    // text is the only thing tested here; the flag itself is owned by
+    // RealtimeStaleTracker (see StaleFallbackTest).
+
+    @Test
+    fun freshBoardHasNoStaleBadge() {
+        assertNull(DepartureBoard.staleBadgeText(false, null, now))
+        assertNull(DepartureBoard.staleBadgeText(false, now, now))
+    }
+
+    @Test
+    fun staleBoardWithoutReceiptTimeBadgesWithoutAge() {
+        assertEquals(
+            "Showing last good departures — live data unavailable",
+            DepartureBoard.staleBadgeText(true, null, now),
+        )
+    }
+
+    @Test
+    fun staleBoardJustReceivedBadgesAsJustNow() {
+        assertEquals(
+            "Showing last good departures — live data unavailable · updated just now",
+            DepartureBoard.staleBadgeText(true, now, now),
+        )
+    }
+
+    @Test
+    fun staleBoardBadgesAgeInMinutes() {
+        val threeMinutesAgo = now - 3.minutes
+        assertEquals(
+            "Showing last good departures — live data unavailable · updated 3 min ago",
+            DepartureBoard.staleBadgeText(true, threeMinutesAgo, now),
+        )
+        val oneMinuteAgo = now - 1.minutes
+        assertEquals(
+            "Showing last good departures — live data unavailable · updated 1 min ago",
+            DepartureBoard.staleBadgeText(true, oneMinuteAgo, now),
+        )
+    }
+
+    @Test
+    fun staleBoardWithFutureReceiptTimeClampsAgeToJustNow() {
+        // A provider clock ahead of the device must not produce a
+        // negative age: the badge says "just now", never "-2 min ago".
+        assertEquals(
+            "Showing last good departures — live data unavailable · updated just now",
+            DepartureBoard.staleBadgeText(true, now + 2.minutes, now),
+        )
     }
 }

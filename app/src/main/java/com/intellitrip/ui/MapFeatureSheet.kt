@@ -83,6 +83,12 @@ fun MapFeatureSheet(
     trackedVehicleKey: com.intellitrip.domain.VehicleKey? = null,
     trackingStatus: String? = null,
     onStopTrackingVehicle: () -> Unit = {},
+    /**
+     * Board-level stale badge text (see [DepartureBoard.staleBadgeText]),
+     * or null when the board is fresh. Threaded to the stop detail only:
+     * vehicle and journey detail do not show departures.
+     */
+    staleBadgeText: String? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     ModalBottomSheet(
@@ -96,7 +102,7 @@ fun MapFeatureSheet(
                     selection.feature, stops, vehicles, journeys, departures, now,
                     onSaveStop, onSelectJourney, onZoomToCluster, userLocation, onTrackVehicle,
                     trackedVehicleKey, trackingStatus, onStopTrackingVehicle,
-                    stopsByKey, routesByKey, tripsByKey,
+                    stopsByKey, routesByKey, tripsByKey, staleBadgeText,
                 )
 
                 is MapSelection.Ambiguous -> AmbiguousBody(
@@ -135,6 +141,7 @@ private fun SingleFeatureBody(
     stopsByKey: Map<StopKey, Stop> = emptyMap(),
     routesByKey: Map<RouteKey, Route> = emptyMap(),
     tripsByKey: Map<TripKey, Trip> = emptyMap(),
+    staleBadgeText: String? = null,
 ) {
     when (feature) {
         is MapFeature.Stop -> {
@@ -148,6 +155,7 @@ private fun SingleFeatureBody(
                 now = now,
                 onSaveStop = { stop?.let(onSaveStop) },
                 userLocation = userLocation,
+                staleBadgeText = staleBadgeText,
             )
         }
 
@@ -238,6 +246,7 @@ private fun StopDetailBody(
     now: Instant,
     onSaveStop: () -> Unit,
     userLocation: com.intellitrip.domain.GeoPoint? = null,
+    staleBadgeText: String? = null,
 ) {
     Text(text = stop?.name ?: fallbackName, style = MaterialTheme.typography.headlineMedium)
     if (stop != null && userLocation != null) {
@@ -248,6 +257,9 @@ private fun StopDetailBody(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+    if (staleBadgeText != null) {
+        StaleBadge(text = staleBadgeText)
     }
     if (departures.isEmpty()) {
         EmptyPanel(
