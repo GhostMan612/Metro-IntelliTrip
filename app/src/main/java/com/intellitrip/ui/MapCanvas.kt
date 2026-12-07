@@ -29,7 +29,6 @@ import com.intellitrip.weather.WeatherLayerState
 import kotlinx.datetime.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.maplibre.android.maps.MapView
 
@@ -209,38 +208,38 @@ fun MapCanvas(
     }
     // 60fps glide between polls (V2): re-render interpolation without refetch.
     // Lifecycle-gated (audit M17): the loop suspends while the activity is
-    // stopped, so no pipeline.render runs into a paused map. The check after
-    // the delay covers a stop that lands mid-delay; the suspend at the top
-    // covers a stop that lands between iterations.
+    // stopped, so no pipeline.render runs into a paused map. The gate itself
+    // lives in GlideLoopGate (JVM-tested); the check after the delay covers a
+    // stop that lands mid-delay, the suspend at the top covers a stop that
+    // lands between iterations.
     LaunchedEffect(renderer, ready, styleGeneration, state.vehicles, state.scope) {
         val active = renderer ?: return@LaunchedEffect
         if (!ready || state.vehicles.isEmpty()) return@LaunchedEffect
         val feed = state.staticFeed ?: return@LaunchedEffect
         val prev = previousVehicles
         while (true) {
-            lifecycleStarted.first { it }
-            kotlinx.coroutines.delay(200)
-            if (!lifecycleStarted.value) continue
-            val now = Clock.System.now()
-            val snapshot = withContext(Dispatchers.Default) {
-                pipeline.render(
-                    RenderInput(
-                        camera = CameraView(
-                            bounds = state.scope?.dataScope?.bounds ?: fallbackBounds(),
-                            zoom = state.scope?.cameraScope?.zoom ?: 11.0,
-                        ),
-                        vehicles = state.vehicles,
-                        stops = feed.stops,
-                        shapes = feed.shapes,
-                        routes = feed.routes,
-                        snapshotAt = now,
-                        previousVehicles = prev,
-                        fetchedAt = state.vehiclesFetchedAt,
+            GlideLoopGate.runGatedIteration(lifecycleStarted) {
+                val now = Clock.System.now()
+                val snapshot = withContext(Dispatchers.Default) {
+                    pipeline.render(
+                        RenderInput(
+                            camera = CameraView(
+                                bounds = state.scope?.dataScope?.bounds ?: fallbackBounds(),
+                                zoom = state.scope?.cameraScope?.zoom ?: 11.0,
+                            ),
+                            vehicles = state.vehicles,
+                            stops = feed.stops,
+                            shapes = feed.shapes,
+                            routes = feed.routes,
+                            snapshotAt = now,
+                            previousVehicles = prev,
+                            fetchedAt = state.vehiclesFetchedAt,
+                        )
                     )
-                )
+                }
+                if (!throttle.shouldEmit()) return@runGatedIteration
+                active.render(snapshot)
             }
-            if (!throttle.shouldEmit()) continue
-            active.render(snapshot)
         }
     }
 
