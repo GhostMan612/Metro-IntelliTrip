@@ -51,6 +51,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Supplies a trip's ordered stop times; backed by memory or by the disk index. */
@@ -1177,7 +1178,13 @@ class StaticNetworkPlanner(
      * [GtfsServiceTime.instantOn], never re-derived): 86,400 s except
      * across a DST transition. A date before the arriving leg's can
      * never carry a connection, and a date after the next would be a
-     * wait of more than a day.
+     * wait of more than a day. Within the next date the wait is bounded
+     * too: a departure more than the departure window
+     * ([departureWindowMinutes]) after the arrival is not a transfer —
+     * the overnight connection is minutes past midnight, not tomorrow's
+     * first bus. Without that bound a daily 08:10 departure reads as a
+     * catchable connection for an 08:10 arrival, and every "not offered"
+     * transfer test gains a next-day journey with a ~24 h wait.
      *
      * Boarding stops are the arrival stop plus:
      * - stops with the same parent station (GTFS station complexes),
@@ -1222,6 +1229,11 @@ class StaticNetworkPlanner(
         val nextDateAnchorDeltaSeconds =
             (GtfsServiceTime.instantOn(0, nextServiceDate, effectiveZone) -
                 GtfsServiceTime.instantOn(0, arrivingServiceDate, effectiveZone)).inWholeSeconds
+        // Absolute instant of the arrival, for the cross-date wait bound
+        // below. Read off the same anchor as the threshold shift, so the
+        // wait is exact across a DST transition too.
+        val arrivalInstant =
+            GtfsServiceTime.instantOn(arrivalSeconds, arrivingServiceDate, effectiveZone)
         val fromStop = network.stopsByKey[firstAlight.stopKey]
         val fromLocation = fromStop?.location
         // Candidate boarding stops with their required pre-departure buffer.
@@ -1335,6 +1347,18 @@ class StaticNetworkPlanner(
                         // the same calendar day, and across a DST transition
                         // the two service days are not 86,400 s apart.
                         val departureInstant = departureTime.instantOn(connectionDate, effectiveZone)
+                        // A next-date connection is the overnight bus just
+                        // past midnight, not tomorrow's first bus: a
+                        // departure more than the departure window after
+                        // the arrival is a wait of hours, not a transfer.
+                        // Same-date candidates are untouched — a long
+                        // same-date wait is pre-existing behaviour, not
+                        // this PR's regression.
+                        if (connectionDate == nextServiceDate &&
+                            departureInstant - arrivalInstant > departureWindowMinutes.minutes
+                        ) {
+                            continue
+                        }
                         if (bestDeparture == null || departureInstant < bestDeparture) {
                             bestDeparture = departureInstant
                             best = ConnectionResult(trip, candidate, requiredSeconds.seconds, shifted, connectionDate)
