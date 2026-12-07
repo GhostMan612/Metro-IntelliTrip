@@ -82,7 +82,7 @@ evidence of a GitHub merge, release approval, or closure of a workchain.
 | W-06 | Partial | Coverage handling exists; Android alert geometry is not drawn on the map. |
 | W-07 | Adapter only | No version-pinned live OTP service, verified identity mapping, or real integration receipt. |
 | W-08 | Implemented in source | Presets use a deliberate map viewport before a fresh location, with current map scope and system fallback; resolver tests cover precedence. Gesture/camera behavior still needs device verification. |
-| W-09 | Partial | Production browser entry/data path and renderer lifecycle code exist; radar frame replacement, restyle replay, omitted-layer clearing, and unchanged-source suppression are implemented. Chromium end-to-end and packaging verification are still required. |
+| W-09 | Partial | Production browser entry/data path and renderer lifecycle code exist; radar frame replacement, restyle replay, omitted-layer clearing, and unchanged-source suppression are implemented. Lifecycle hardened (queued pre-load, safe post-dispose no-ops, idempotent destroy, remount) with ChromeHeadless lifecycle tests against a stubbed MapLibre boundary (WebGL probe: available); host bootstrap wires `OfflineFileStore.open()`/flush. Real MapLibre GL rendering and Chromium eye-check still required. |
 | W-10 | Partial | Local Maven publication and JVM sample host exist; an independent consumer and Play/release gates remain open. |
 
 Work-order follow-ups in this branch:

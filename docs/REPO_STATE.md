@@ -7,10 +7,9 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `7e49cdd` — docs: place Geospatial/MapLibre/MBTiles
-  masterbook v1.2 (#56), on top of `4111fbb` (decision-log #54).
-  This snapshot update is carried by the Testing & QA handbook
-  placement (this PR).
+- **master:** `93e4d3c` — docs: Testing & QA masterbook v1.2 + state
+  to `7e49cdd` (#57). This snapshot update is carried by the
+  W-09 / WO-015 change.
 - CI for #56: **success** (all three jobs green on head `3b69e77`).
 
 ## Open pull requests and issues
@@ -135,6 +134,22 @@ verified parent head below; the snapshot commit itself is its child.
     Proof: `OfflineFileStoreWasmTest` in real Chrome headless
     (`wasmJsBrowserTest`, local + CI). Production-host wiring and
     end-to-end offline rendering remain W-09/WO-015.
+  - **W-09 / WO-015 (+ W-03 browser proof) — substantially complete.**
+    The web host now bootstraps the durable store at startup
+    (`open()` hydration, manifest persisted + flushed after feed
+    activation, quota failures surfaced as status — never a startup
+    crash). `WebMapRenderer` lifecycle is hardened: pre-load updates
+    queue and replay, post-dispose updates no-op, `destroy()` is
+    single-guarded/idempotent (state clears even if JS removal
+    throws), and remount works. Browser proof in real ChromeHeadless
+    (local + CI, feeding D15 receipts): Wasm static GTFS decode of
+    `mini_gtfs.zip`, portable GTFS-RT decode of known bytes, host
+    bootstrap reload durability, and renderer lifecycle — the last
+    against an explicit MapLibre JS stub at the GL boundary (the
+    vendored lib is not on atlas-map-web's test classpath), while a
+    probe confirms this Chrome creates real WebGL contexts.
+    Remaining: real MapLibre GL rendering/Chromium eye-check and
+    production-host basemap rendering (W-09 remainder).
   - **Geo D14:** pin the glyph builder to an exact version in
     `package.json`. No `package.json` in this repo (builder lives
     elsewhere); not actionable here.
