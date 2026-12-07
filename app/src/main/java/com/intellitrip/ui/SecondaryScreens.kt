@@ -1,6 +1,7 @@
 package com.intellitrip.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -235,9 +237,18 @@ private fun ToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            // 48dp floor so the switch is comfortably tappable, not just the row text.
+            // 48dp floor so the row is comfortably tappable. The whole row
+            // toggles, not just the switch: a rider tapping the label expects
+            // the setting to change, and the QA-M14 rotation test taps the
+            // row text. A tap on the switch itself is consumed by the switch,
+            // so the two toggleables never double-fire.
             .heightIn(min = 56.dp)
             .padding(vertical = Space.xs)
+            .toggleable(
+                value = checked,
+                onValueChange = onCheckedChange,
+                role = Role.Switch,
+            )
             .semantics(mergeDescendants = true) {
                 contentDescription = "$title. $subtitle"
             },

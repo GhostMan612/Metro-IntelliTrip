@@ -182,6 +182,10 @@ class RotationStateInstrumentedTest {
         compose.onNodeWithContentDescription("More").performClick()
         // ToggleRow merges its descendants: the text node carries the click.
         compose.onNodeWithText("Auto refresh").performClick()
+        // The click must have toggled the intent before the poll is awaited:
+        // if the row was not tappable this fails here, instead of timing out
+        // below on the poll and hiding which half broke.
+        assertTrue(model().state.value.autoRefresh)
         awaitModel(what = "refresh poll running after toggle-on") { it.isRefreshActive }
         assertTrue(model().state.value.autoRefresh)
         val retained = model()
