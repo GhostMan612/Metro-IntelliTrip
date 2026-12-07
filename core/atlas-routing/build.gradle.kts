@@ -62,6 +62,14 @@ kotlin {
                 // Runtime for datetime serializers on JVM/Android (R8 needs it).
                 // JVM-only: serialization-core in commonMain breaks wasm compile.
                 api("org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.0")
+                // R8: GraphHopper embeddable engine (Apache-2.0, same license
+                // as Metro), JVM/Android only — the provider lives in jvmMain
+                // and commonMain/WasmJs never see it. 12.0-pre2 is the latest
+                // published release; HEAD is an unreleased 12.0-SNAPSHOT, and
+                // the API wired to was verified identical in both (see the
+                // GraphHopperRoutingProvider KDoc). graphhopper-web-api
+                // (GHRequest/GHResponse) arrives transitively via core.
+                implementation("com.graphhopper:graphhopper-core:12.0-pre2")
             }
         }
         val wasmJsMain by getting

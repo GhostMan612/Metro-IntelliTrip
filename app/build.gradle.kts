@@ -16,6 +16,20 @@ require(otpEndpoint.isEmpty() || otpEndpoint.startsWith("http://") || otpEndpoin
     "intellitrip.otpEndpoint must be an http(s) URL, got '$otpEndpoint'"
 }
 
+// GraphHopper (R8) is opt-in like the OTP endpoint: the default empty
+// location keeps the app exactly as it is — no graph ships in-repo and no
+// engine is constructed. An operator builds with
+// -Pintellitrip.graphHopperLocation=<device path to a prebuilt graph> and
+// optionally -Pintellitrip.graphHopperOsmFile=<OSM PBF to import on first
+// run>. These are device paths, not URLs: the engine reads them on-device.
+// This is deliberately a build-time property, not a user-facing toggle.
+val graphHopperLocation: String = (project.findProperty("intellitrip.graphHopperLocation") as String?)
+    ?.trim()
+    .orEmpty()
+val graphHopperOsmFile: String = (project.findProperty("intellitrip.graphHopperOsmFile") as String?)
+    ?.trim()
+    .orEmpty()
+
 android {
     namespace = "com.intellitrip"
     compileSdk = 35
@@ -30,6 +44,16 @@ android {
             "String",
             "OTP_ENDPOINT",
             "\"${otpEndpoint.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
+        )
+        buildConfigField(
+            "String",
+            "GRAPH_HOPPER_LOCATION",
+            "\"${graphHopperLocation.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
+        )
+        buildConfigField(
+            "String",
+            "GRAPH_HOPPER_OSM_FILE",
+            "\"${graphHopperOsmFile.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
     }
     buildFeatures {
