@@ -128,11 +128,51 @@ data class Transfer(
     val toStopKey: StopKey,
     val type: TransferType,
     val minTransferSeconds: Int?,
+    /**
+     * GTFS `from_trip_id` / `to_trip_id` (REA pass 2, OTP transfers
+     * types 4/5 + block inference, IDEAS-ONLY): the specific trips a
+     * transfer row scopes itself to. Null when the row names no trip
+     * (a stop-to-stop row) or the feed omits the columns — the case
+     * for every type 0–3 row in practice. Types 4 (stay-seated) and
+     * 5 (stay-seated-not-allowed) are meaningless without them: a
+     * stay-seated edge is a trip-to-trip edge, and a type-5 veto
+     * names an exact trip pair, so the parser drops a type 4/5 row
+     * that names no trip pair. Nothing reads these yet: the planner
+     * treats [TransferType.STAY_SEATED] and
+     * [TransferType.STAY_SEATED_NOT_ALLOWED] as ordinary allowed
+     * transfers until the D5 Phase B boarding step gives them
+     * stay-seated semantics (and block-derived edges).
+     */
+    val fromTripKey: TripKey? = null,
+    val toTripKey: TripKey? = null,
 )
 
 enum class ServiceExceptionType { ADDED, REMOVED }
 
-enum class TransferType { RECOMMENDED, TIMED, TRANSFER, NO_TRANSFER }
+enum class TransferType {
+    RECOMMENDED,
+    TIMED,
+    TRANSFER,
+    NO_TRANSFER,
+    /**
+     * GTFS `transfer_type` 4, stay-seated (in-vehicle / interlined):
+     * the rider stays on the vehicle from [Transfer.fromTripKey] to
+     * [Transfer.toTripKey] — no walk, no slack. Parsed and carried
+     * since REA pass 2; the planner does not act on it yet (D5
+     * Phase B). Previously collapsed to [RECOMMENDED], which planned
+     * a stay-seated continuation as an ordinary walk transfer.
+     */
+    STAY_SEATED,
+    /**
+     * GTFS `transfer_type` 5, stay-seated-not-allowed: staying seated
+     * from [Transfer.fromTripKey] to [Transfer.toTripKey] is
+     * prohibited — the veto side of a type-4 edge (and of
+     * block-derived interlining). Parsed and carried since REA pass
+     * 2; the veto itself is D5 Phase B work. Previously collapsed
+     * to [TIMED], which planned a prohibition as a timed connection.
+     */
+    STAY_SEATED_NOT_ALLOWED,
+}
 
 /**
  * One GTFS `pathways.txt` row (audit M12 / Plan L): a step-by-step

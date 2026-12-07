@@ -5,6 +5,7 @@ import com.intellitrip.domain.FeedMetadata
 import com.intellitrip.domain.GtfsServiceTime
 import com.intellitrip.domain.ShapeKey
 import com.intellitrip.domain.StopKey
+import com.intellitrip.domain.TransferType
 import com.intellitrip.domain.TripKey
 import kotlinx.datetime.Instant
 import kotlin.test.Test
@@ -222,6 +223,69 @@ class GtfsStaticParserTest {
         assertTrue(exact.isScheduleBased)
         assertEquals(0, inexact.exactTimes)
         assertTrue(!inexact.isScheduleBased)
+    }
+
+    @Test
+    fun transferTypesFourAndFiveKeepStaySeatedIdentityAndTripIds() {
+        // REA pass 2 (OTP transfers types 4/5, IDEAS-ONLY): type 4 is
+        // stay-seated and type 5 is its veto — both are trip-to-trip
+        // rows, and collapsing them into RECOMMENDED/TIMED planned a
+        // stay-seated continuation as a walk transfer and a veto as a
+        // timed connection. The type identity and the trip pair must
+        // survive the parse. Types 0–3 are unchanged by this fix, and
+        // a type 0–3 row that names trips keeps them too.
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["trips.txt"] = "route_id,service_id,trip_id,trip_headsign,direction_id,shape_id\n" +
+                "901,S1,1001,Northbound,0,SH1\n" +
+                "901,S1,1002,Southbound,1,SH1\n"
+            this["transfers.txt"] = "from_stop_id,to_stop_id,transfer_type,from_trip_id,to_trip_id,min_transfer_time\n" +
+                "34,39,4,1001,1002,\n" +
+                "34,39,5,1001,1002,\n" +
+                "34,39,0,,,\n" +
+                "34,39,1,,,120\n" +
+                "34,39,2,1001,1002,300\n" +
+                "34,39,3,,,\n"
+        }
+        val feed = parse(files)
+        assertEquals(6, feed.transfers.size)
+        val staySeated = feed.transfers.first { it.type == TransferType.STAY_SEATED }
+        assertEquals(TripKey(feedId, "1001"), staySeated.fromTripKey)
+        assertEquals(TripKey(feedId, "1002"), staySeated.toTripKey)
+        assertEquals(null, staySeated.minTransferSeconds)
+        val veto = feed.transfers.first { it.type == TransferType.STAY_SEATED_NOT_ALLOWED }
+        assertEquals(TripKey(feedId, "1001"), veto.fromTripKey)
+        assertEquals(TripKey(feedId, "1002"), veto.toTripKey)
+        val recommended = feed.transfers.first { it.type == TransferType.RECOMMENDED }
+        assertEquals(null, recommended.fromTripKey)
+        assertEquals(null, recommended.toTripKey)
+        val timed = feed.transfers.first { it.type == TransferType.TIMED }
+        assertEquals(120, timed.minTransferSeconds)
+        assertEquals(null, timed.fromTripKey)
+        val minTime = feed.transfers.first { it.type == TransferType.TRANSFER }
+        assertEquals(300, minTime.minTransferSeconds)
+        assertEquals(TripKey(feedId, "1001"), minTime.fromTripKey)
+        assertEquals(TripKey(feedId, "1002"), minTime.toTripKey)
+        val notAllowed = feed.transfers.first { it.type == TransferType.NO_TRANSFER }
+        assertEquals(null, notAllowed.fromTripKey)
+        assertEquals(null, notAllowed.toTripKey)
+    }
+
+    @Test
+    fun staySeatedTransferWithoutBothTripIdsIsDropped() {
+        // OTP's TransferMapper rejects a type-4 row missing either
+        // trip id as an invalid transfer; the same applies to the
+        // type-5 veto. A type-2 row without trip ids is a plain
+        // stop-to-stop minimum time and is kept.
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["transfers.txt"] = "from_stop_id,to_stop_id,transfer_type,from_trip_id,to_trip_id\n" +
+                "34,39,4,1001,\n" +
+                "34,39,4,,1002\n" +
+                "34,39,5,1001,\n" +
+                "34,39,2,,\n"
+        }
+        val feed = parse(files)
+        assertEquals(1, feed.transfers.size)
+        assertEquals(TransferType.TRANSFER, feed.transfers.single().type)
     }
 
     @Test

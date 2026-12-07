@@ -3,6 +3,8 @@ package com.intellitrip.gtfs
 import com.intellitrip.domain.FeedId
 import com.intellitrip.domain.FeedMetadata
 import com.intellitrip.domain.StopKey
+import com.intellitrip.domain.TransferType
+import com.intellitrip.domain.TripKey
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlin.test.Test
@@ -51,8 +53,8 @@ class StaticFeedBinaryCacheTest {
         )
         assertEquals(2, feed.trips.single().bikesAllowed)
         val bytes = StaticFeedBinaryCache.write(feed)
-        assertEquals(5, StaticFeedBinaryCache.VERSION)
-        assertEquals(5, StaticFeedBinaryCache.versionOf(bytes))
+        assertEquals(6, StaticFeedBinaryCache.VERSION)
+        assertEquals(6, StaticFeedBinaryCache.versionOf(bytes))
         val read = StaticFeedBinaryCache.read(bytes)
         assertNotNull(read)
         assertEquals(feed.trips, read.trips)
@@ -79,8 +81,8 @@ class StaticFeedBinaryCacheTest {
         assertEquals(1, feed.stopsByKey[StopKey(feedId, "34")]?.wheelchairBoarding)
         assertEquals(2, feed.stopsByKey[StopKey(feedId, "39")]?.wheelchairBoarding)
         val bytes = StaticFeedBinaryCache.write(feed)
-        assertEquals(5, StaticFeedBinaryCache.VERSION)
-        assertEquals(5, StaticFeedBinaryCache.versionOf(bytes))
+        assertEquals(6, StaticFeedBinaryCache.VERSION)
+        assertEquals(6, StaticFeedBinaryCache.versionOf(bytes))
         val read = StaticFeedBinaryCache.read(bytes)
         assertNotNull(read)
         assertEquals(feed.stops, read.stops)
@@ -109,8 +111,8 @@ class StaticFeedBinaryCacheTest {
         )
         assertEquals(2, feed.pathways.size)
         val bytes = StaticFeedBinaryCache.write(feed)
-        assertEquals(5, StaticFeedBinaryCache.VERSION)
-        assertEquals(5, StaticFeedBinaryCache.versionOf(bytes))
+        assertEquals(6, StaticFeedBinaryCache.VERSION)
+        assertEquals(6, StaticFeedBinaryCache.versionOf(bytes))
         val read = StaticFeedBinaryCache.read(bytes)
         assertNotNull(read)
         assertEquals(feed.pathways, read.pathways)
@@ -128,6 +130,43 @@ class StaticFeedBinaryCacheTest {
         assertNotNull(minimalRead)
         assertTrue(minimalRead.pathways.isEmpty())
         assertTrue(minimalRead.levels.isEmpty())
+    }
+
+    @Test
+    fun staySeatedTransferTripIdsSurviveBinaryCacheRoundTrip() {
+        // REA pass 2: the binary cache is v6 because Transfer gained
+        // from/to trip ids; a parsed stay-seated row must survive
+        // write -> read, or a cold start would silently lose the trip
+        // pair that makes the row a stay-seated edge instead of a
+        // walk transfer. (The version assertions above track the
+        // current version.)
+        val feedId = FeedId("metro-transit-regional")
+        val metadata = FeedMetadata(feedId, null, null, null, "1", "hash", Clock.System.now(), null, null, null)
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["trips.txt"] = "route_id,service_id,trip_id,trip_headsign,direction_id,shape_id\n" +
+                "901,S1,1001,Northbound,0,SH1\n" +
+                "901,S1,1002,Southbound,1,SH1\n"
+            this["transfers.txt"] = "from_stop_id,to_stop_id,transfer_type,from_trip_id,to_trip_id\n" +
+                "34,39,4,1001,1002\n" +
+                "34,39,5,1001,1002\n" +
+                "34,39,0,,\n"
+        }
+        val feed = GtfsStaticParser.parse(
+            feedId,
+            files.mapValues { it.value.toByteArray() }.toMutableMap(),
+            metadata,
+        )
+        assertEquals(3, feed.transfers.size)
+        val bytes = StaticFeedBinaryCache.write(feed)
+        assertEquals(6, StaticFeedBinaryCache.VERSION)
+        assertEquals(6, StaticFeedBinaryCache.versionOf(bytes))
+        val read = StaticFeedBinaryCache.read(bytes)
+        assertNotNull(read)
+        assertEquals(feed.transfers, read.transfers)
+        val staySeated = read.transfers.first { it.type == TransferType.STAY_SEATED }
+        assertEquals(TripKey(feedId, "1001"), staySeated.fromTripKey)
+        assertEquals(TripKey(feedId, "1002"), staySeated.toTripKey)
+        assertEquals(TransferType.STAY_SEATED_NOT_ALLOWED, read.transfers.first { it.type == TransferType.STAY_SEATED_NOT_ALLOWED }.type)
     }
 
     @Test
