@@ -120,6 +120,44 @@ internal object RealtimeProtoFixtures {
             .build()
             .toByteArray()
 
+    /**
+     * An `ACCESSIBILITY_ISSUE` alert (Alert.Effect wire 11) built
+     * with the generated bindings: the parity test proves the
+     * portable decoder reads the same effect number off the same
+     * bytes, and the mapper test proves the domain translation.
+     */
+    fun accessibilityAlertsFeed(): ByteArray =
+        GtfsRealtime.FeedMessage.newBuilder()
+            .setHeader(
+                GtfsRealtime.FeedHeader.newBuilder()
+                    .setGtfsRealtimeVersion("2.0")
+                    .setTimestamp(1_760_000_000)
+            )
+            .addEntity(
+                GtfsRealtime.FeedEntity.newBuilder()
+                    .setId("alert-access")
+                    .setAlert(
+                        GtfsRealtime.Alert.newBuilder()
+                            .setHeaderText(
+                                GtfsRealtime.TranslatedString.newBuilder()
+                                    .addTranslation(
+                                        GtfsRealtime.TranslatedString.Translation.newBuilder()
+                                            .setText("Elevator out of service")
+                                            .setLanguage("en")
+                                    )
+                            )
+                            .setSeverityLevel(GtfsRealtime.Alert.SeverityLevel.WARNING)
+                            .setEffect(GtfsRealtime.Alert.Effect.ACCESSIBILITY_ISSUE)
+                            .addInformedEntity(
+                                GtfsRealtime.EntitySelector.newBuilder()
+                                    .setRouteId("901")
+                                    .setStopId("34")
+                            )
+                    )
+            )
+            .build()
+            .toByteArray()
+
     fun loopTripUpdatesFeed(): ByteArray =
         GtfsRealtime.FeedMessage.newBuilder()
             .setHeader(

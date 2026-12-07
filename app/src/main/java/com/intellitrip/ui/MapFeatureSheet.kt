@@ -280,6 +280,11 @@ private fun StopDetailBody(
                                     DepartureStatus.SCHEDULED -> MaterialTheme.status.scheduled
                                 },
                             )
+                            // Audit M12 / Plan L UI half: the same
+                            // step-free chip / access-alert note as the
+                            // Explore board rows, so the two surfaces
+                            // never disagree about a departure.
+                            AccessibilityBadge(d)
                         }
                         Text(text = boardWaitText(d), style = MaterialTheme.typography.titleMedium)
                     }

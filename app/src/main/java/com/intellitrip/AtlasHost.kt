@@ -233,6 +233,8 @@ class AtlasHost(val context: Context) {
             calendarDates = feed.calendarDates,
             agencies = feed.agencies,
             frequencies = feed.frequencies,
+            pathways = feed.pathways,
+            levels = feed.levels,
         )
     }
 

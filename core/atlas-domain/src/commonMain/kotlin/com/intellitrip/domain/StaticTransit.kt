@@ -40,9 +40,12 @@ data class Stop(
      * boarding/alighting/transfer at a stop with this value `2`
      * (never `0`/unknown: unknown is not a ban, and never a badge:
      * only `1` on the trip, with no `2` veto from the stop, badges
-     * a departure). Station-internal step-free routing still needs
-     * `pathways.txt`/`levels.txt`, which this fix deliberately does
-     * not parse — a stop flag alone cannot promise it.
+     * a departure). Station-internal step-free routing uses
+     * `pathways.txt`/`levels.txt` ([Pathway], [Level]): a transfer
+     * between two stops is refused in step-free mode when every
+     * pathway connecting them is not step-free. That is still not
+     * a promise of a full station-internal route — only the
+     * transfer the plan actually offers is checked.
      */
     val wheelchairBoarding: Int? = null,
 )
@@ -130,6 +133,73 @@ data class Transfer(
 enum class ServiceExceptionType { ADDED, REMOVED }
 
 enum class TransferType { RECOMMENDED, TIMED, TRANSFER, NO_TRANSFER }
+
+/**
+ * One GTFS `pathways.txt` row (audit M12 / Plan L): a step-by-step
+ * link between two stops inside a station complex (platform to
+ * concourse, concourse to entrance, ...).
+ *
+ * GTFS defines NO `wheelchair_accessible` column on pathways.txt —
+ * the step-free signal is [mode] (2 = stairs, 4 = escalator) plus
+ * [stairCount]. The optional [wheelchairAccessible] field is honored
+ * when a producer ships that non-standard column (2 bans, as on
+ * stops/trips); absent it is unknown, never a ban. See [isStepFree].
+ *
+ * `levels.txt` ([Level]) names the floors these endpoints sit on;
+ * no routing decision reads levels yet — they are parsed, cached
+ * and carried so a future station navigator can label a pathway's
+ * endpoints by level.
+ */
+data class Pathway(
+    val pathwayId: String,
+    val fromStopKey: StopKey,
+    val toStopKey: StopKey,
+    /** GTFS `pathway_mode`: 1 walkway, 2 stairs, 3 moving sidewalk, 4 escalator, 5 elevator, 6 fare gate, 7 exit gate. Null when the feed omits it. */
+    val mode: Int?,
+    /** GTFS `is_bidirectional`: 1 means the pathway is traversable both ways. */
+    val isBidirectional: Boolean,
+    val traversalTimeSeconds: Int?,
+    val stairCount: Int?,
+    val maxSlope: Double?,
+    val minWidth: Double?,
+    /**
+     * Non-standard `wheelchair_accessible` column, honored when a
+     * producer ships it: 2 bans. Absent (null) is unknown, never a
+     * ban — the GTFS spec carries no such column on pathways.txt.
+     */
+    val wheelchairAccessible: Int? = null,
+) {
+    companion object {
+        const val MODE_WALKWAY = 1
+        const val MODE_STAIRS = 2
+        const val MODE_MOVING_SIDEWALK = 3
+        const val MODE_ESCALATOR = 4
+        const val MODE_ELEVATOR = 5
+        const val MODE_FARE_GATE = 6
+        const val MODE_EXIT_GATE = 7
+    }
+
+    /**
+     * True when this pathway can be traversed step-free. Only explicit
+     * bans count: stairs (mode 2), escalators (mode 4), any stair
+     * count, or a producer-supplied `wheelchair_accessible == 2`.
+     * An unknown mode, or a pathway with no accessibility data at
+     * all, is step-free by this rule — banning the unknown would ban
+     * every station whose feed publishes pathways without modes,
+     * the same only-explicit-2-bans rule as stops and trips.
+     */
+    val isStepFree: Boolean get() =
+        wheelchairAccessible != 2 && mode != MODE_STAIRS && mode != MODE_ESCALATOR &&
+            (stairCount ?: 0) <= 0
+}
+
+/** One GTFS `levels.txt` row: a named floor of a station complex. */
+data class Level(
+    val levelId: String,
+    /** GTFS `level_index`: 0 is the street level, negative below it. */
+    val index: Double?,
+    val name: String?,
+)
 
 data class FeedMetadata(
     val feedId: FeedId,

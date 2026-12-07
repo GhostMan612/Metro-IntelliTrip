@@ -3,6 +3,7 @@ package com.intellitrip.gtfsrt
 import com.intellitrip.contracts.FreshnessMetadata
 import com.intellitrip.contracts.ProviderError
 import com.intellitrip.contracts.ProviderResult
+import com.intellitrip.domain.AlertEffect
 import com.intellitrip.domain.AlertSeverity
 import com.intellitrip.domain.DataScope
 import com.intellitrip.domain.FeedId
@@ -179,6 +180,7 @@ class GtfsRealtimeMapper(
                     selector.stopId.takeIf { it.isNotBlank() }?.let { StopKey(feedId, it) }
                 }.toSet(),
                 affectsAgency = null,
+                effect = alertEffect(alert.effectNumber),
             )
         }
 
@@ -192,6 +194,29 @@ class GtfsRealtimeMapper(
         SEVERITY_SEVERE -> AlertSeverity.SEVERE
         SEVERITY_WARNING -> AlertSeverity.WARNING
         else -> AlertSeverity.INFO
+    }
+
+    /**
+     * GTFS-Realtime `Alert.Effect` wire numbers: NO_SERVICE=1,
+     * REDUCED_SERVICE=2, SIGNIFICANT_DELAYS=3, DETOUR=4,
+     * ADDITIONAL_SERVICE=5, MODIFIED_SERVICE=6, OTHER_EFFECT=7,
+     * UNKNOWN_EFFECT=8, STOP_MOVED=9, NO_EFFECT=10,
+     * ACCESSIBILITY_ISSUE=11. An omitted field decodes as 8, and an
+     * unknown future number degrades to UNKNOWN_EFFECT — never a
+     * crash, and never a badge suppression the feed did not ask for.
+     */
+    private fun alertEffect(value: Int): AlertEffect = when (value) {
+        1 -> AlertEffect.NO_SERVICE
+        2 -> AlertEffect.REDUCED_SERVICE
+        3 -> AlertEffect.SIGNIFICANT_DELAYS
+        4 -> AlertEffect.DETOUR
+        5 -> AlertEffect.ADDITIONAL_SERVICE
+        6 -> AlertEffect.MODIFIED_SERVICE
+        7 -> AlertEffect.OTHER_EFFECT
+        9 -> AlertEffect.STOP_MOVED
+        10 -> AlertEffect.NO_EFFECT
+        11 -> AlertEffect.ACCESSIBILITY_ISSUE
+        else -> AlertEffect.UNKNOWN_EFFECT
     }
 
     /**

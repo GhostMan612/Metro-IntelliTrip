@@ -122,6 +122,7 @@ fun MapChrome(
     onSetTravelMode: (TravelMode) -> Unit,
     onSetPlanningTimeMode: (PlanningTimeMode) -> Unit,
     onSetPlanningTime: (kotlinx.datetime.Instant?) -> Unit,
+    onToggleStepFree: () -> Unit,
     onStopTracking: () -> Unit,
     onSelectJourney: (String) -> Unit,
     onToggleDepartures: () -> Unit,
@@ -272,6 +273,7 @@ fun MapChrome(
                         onSetTravelMode = onSetTravelMode,
                         onSetPlanningTimeMode = onSetPlanningTimeMode,
                         onSetPlanningTime = onSetPlanningTime,
+                        onToggleStepFree = onToggleStepFree,
                         onSelectJourney = onSelectJourney,
                     )
                     Sheet.None -> Unit
@@ -572,6 +574,7 @@ private fun PlanSheet(
     onSetTravelMode: (TravelMode) -> Unit,
     onSetPlanningTimeMode: (PlanningTimeMode) -> Unit,
     onSetPlanningTime: (kotlinx.datetime.Instant?) -> Unit,
+    onToggleStepFree: () -> Unit,
     onSelectJourney: (String) -> Unit,
 ) {
     SheetHeader("Plan a trip")
@@ -624,6 +627,21 @@ private fun PlanSheet(
             onMode = onSetPlanningTimeMode,
             onTime = onSetPlanningTime,
         )
+        // Audit M12 / Plan L UI half: the step-free toggle. Transit
+        // only — a walk estimate has no vehicle or platform to make
+        // step-free. Flipping it re-plans when a plan is on screen.
+        SheetToggle("Step-free", state.stepFree, onToggleStepFree)
+        if (state.stepFree) {
+            Text(
+                text = "Step-free: only trips and stops the feed marks " +
+                    "accessible, and station transfers with a step-free " +
+                    "pathway where the feed publishes one. A stop or " +
+                    "trip the feed says nothing about is still offered.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
     }
 
     PlaceRow("From", labelFor(state.origin), state.origin) {

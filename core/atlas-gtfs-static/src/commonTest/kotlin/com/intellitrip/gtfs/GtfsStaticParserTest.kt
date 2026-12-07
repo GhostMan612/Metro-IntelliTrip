@@ -79,6 +79,70 @@ class GtfsStaticParserTest {
     }
 
     @Test
+    fun pathwaysAndLevelsAreParsedFromOptionalFiles() {
+        // Audit M12 / Plan L UI half: pathways.txt links stops inside
+        // a station; levels.txt names the floors. Both files are
+        // optional, and the pathway mode is the spec's step-free
+        // signal (2 stairs, 4 escalator) — there is no
+        // wheelchair_accessible column on pathways.txt in GTFS.
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["pathways.txt"] = "pathway_id,from_stop_id,to_stop_id,pathway_mode,is_bidirectional,length,traversal_time,stair_count,max_slope,min_width,wheelchair_accessible\n" +
+                "PW1,34,39,2,1,50,60,12,0.1,1.2,\n" +
+                "PW2,39,34,5,0,40,45,,,,1\n"
+            this["levels.txt"] = "level_id,level_index,level_name\n" +
+                "L0,0,Street\n" +
+                "L1,1,Mezzanine\n" +
+                "LB,-1,Lower\n"
+        }
+        val feed = parse(files)
+        assertEquals(2, feed.pathways.size)
+        val stairs = feed.pathways.first { it.pathwayId == "PW1" }
+        assertEquals(StopKey(feedId, "34"), stairs.fromStopKey)
+        assertEquals(StopKey(feedId, "39"), stairs.toStopKey)
+        assertEquals(2, stairs.mode)
+        assertTrue(stairs.isBidirectional)
+        assertEquals(60, stairs.traversalTimeSeconds)
+        assertEquals(12, stairs.stairCount)
+        assertEquals(0.1, stairs.maxSlope)
+        assertEquals(1.2, stairs.minWidth)
+        assertTrue(!stairs.isStepFree)
+        val lift = feed.pathways.first { it.pathwayId == "PW2" }
+        assertEquals(5, lift.mode)
+        assertTrue(!lift.isBidirectional)
+        assertEquals(1, lift.wheelchairAccessible)
+        assertTrue(lift.isStepFree)
+        assertEquals(3, feed.levels.size)
+        assertEquals(0.0, feed.levels.first { it.levelId == "L0" }.index)
+        assertEquals("Mezzanine", feed.levels.first { it.levelId == "L1" }.name)
+        assertEquals(-1.0, feed.levels.first { it.levelId == "LB" }.index)
+    }
+
+    @Test
+    fun pathwaysWithoutModeAreStepFreeByUnknownNotBanned() {
+        // A pathway that publishes no mode and no stair count carries
+        // no explicit ban: unknown is not a ban, the same rule as
+        // stops and trips. A producer-supplied wheelchair_accessible
+        // column of 2 is honored as a ban even when the mode is fine.
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["pathways.txt"] = "pathway_id,from_stop_id,to_stop_id,pathway_mode,is_bidirectional,wheelchair_accessible\n" +
+                "PW1,34,39,,1,\n" +
+                "PW2,34,39,1,1,2\n"
+        }
+        val feed = parse(files)
+        assertTrue(feed.pathways.first { it.pathwayId == "PW1" }.isStepFree)
+        assertTrue(!feed.pathways.first { it.pathwayId == "PW2" }.isStepFree)
+    }
+
+    @Test
+    fun pathwaysAndLevelsAbsentAreEmpty() {
+        // The minimal feed ships neither file: no pathways, no levels,
+        // and no failure — both files are optional.
+        val feed = parse(GtfsFixtures.minimalFeed)
+        assertTrue(feed.pathways.isEmpty())
+        assertTrue(feed.levels.isEmpty())
+    }
+
+    @Test
     fun feedIdRemainsStableAcrossSnapshots() {
         val feed = parse(GtfsFixtures.minimalFeed)
         assertEquals(feedId, feed.routes.first().key.feedId)

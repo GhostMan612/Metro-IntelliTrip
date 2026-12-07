@@ -4,6 +4,7 @@ import com.intellitrip.contracts.ProviderResult
 import com.intellitrip.domain.GeoPoint
 import com.intellitrip.domain.Leg
 import com.intellitrip.domain.RealtimeStatus
+import com.intellitrip.domain.Stop
 import com.intellitrip.domain.StopKey
 import com.intellitrip.domain.StopTimeUpdate
 import com.intellitrip.domain.TripKey
@@ -2245,6 +2246,169 @@ class StaticNetworkPlannerTest {
         val off = planOn(RoutingFixtures.network, RoutingFixtures.request())
         val on = planOn(RoutingFixtures.network, RoutingFixtures.request().copy(stepFree = true))
         assertEquals(off.map { it.id }, on.map { it.id })
+    }
+
+    // ---- Audit M12 / Plan L UI half: step-free pathway transfers ----
+
+    /**
+     * Variant of the fixture where the T1+T2 transfer moves between
+     * two distinct platforms of one station: T1 alights at S2, T2
+     * boards at S2X, and the two share parent station ST. The
+     * [pathways] connect S2 to S2X (or, when [reversed], S2X to S2).
+     */
+    private fun pathwayNetwork(
+        pathways: List<com.intellitrip.domain.Pathway> = emptyList(),
+    ): RoutingNetwork {
+        val feedId = RoutingFixtures.feedId
+        val parent = StopKey(feedId, "ST")
+        val stops = listOf(
+            RoutingFixtures.stops[0],
+            RoutingFixtures.stops[1].copy(parentStation = parent),
+            Stop(
+                key = StopKey(feedId, "S2X"),
+                code = "S2X",
+                name = "Second platform",
+                description = null,
+                location = GeoPoint(44.9861, -93.2650),
+                url = null,
+                locationType = 0,
+                parentStation = parent,
+                zoneId = null,
+            ),
+            RoutingFixtures.stops[2],
+        )
+        val stopTimes = RoutingFixtures.stopTimes.map { row ->
+            if (row.tripKey.tripId == "T2" && row.stopKey.stopId == "S2") {
+                row.copy(stopKey = StopKey(feedId, "S2X"))
+            } else {
+                row
+            }
+        }
+        return RoutingNetwork(
+            feedId = feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = stops,
+            trips = RoutingFixtures.network.trips,
+            stopTimes = stopTimes,
+            pathways = pathways,
+        )
+    }
+
+    private fun pathway(
+        from: String,
+        to: String,
+        mode: Int?,
+        bidirectional: Boolean = false,
+        wheelchairAccessible: Int? = null,
+    ) = com.intellitrip.domain.Pathway(
+        pathwayId = "PW-$from-$to-$mode",
+        fromStopKey = StopKey(RoutingFixtures.feedId, from),
+        toStopKey = StopKey(RoutingFixtures.feedId, to),
+        mode = mode,
+        isBidirectional = bidirectional,
+        traversalTimeSeconds = null,
+        stairCount = null,
+        maxSlope = null,
+        minWidth = null,
+        wheelchairAccessible = wheelchairAccessible,
+    )
+
+    private fun hasTransferJourney(journeys: List<com.intellitrip.domain.JourneyOption>) =
+        journeys.any { it.id.endsWith("transfer") }
+
+    @Test
+    fun stepFreeOffOffersTransferOverStairsPathway() {
+        // Control: with step-free off, a stairs-only pathway between
+        // the alighting and boarding platforms is irrelevant — the
+        // transfer journey is offered exactly as before.
+        val net = pathwayNetwork(pathways = listOf(pathway("S2", "S2X", 2)))
+        assertTrue(hasTransferJourney(planOn(net, RoutingFixtures.request())))
+    }
+
+    @Test
+    fun stepFreeRefusesTransferOverStairsPathway() {
+        // GTFS pathways.txt has no wheelchair_accessible column; the
+        // spec's step-free signal is pathway_mode, and mode 2 is
+        // stairs. A transfer whose only connecting pathway is stairs
+        // is refused in step-free mode, while the direct T3 still runs.
+        val net = pathwayNetwork(pathways = listOf(pathway("S2", "S2X", 2)))
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(!hasTransferJourney(journeys))
+        assertTrue(transitLegs(journeys).any { it.tripKey == RoutingFixtures.tripC1.key })
+    }
+
+    @Test
+    fun stepFreeRefusesTransferOverEscalatorPathway() {
+        // Mode 4 is an escalator: not step-free either.
+        val net = pathwayNetwork(pathways = listOf(pathway("S2", "S2X", 4)))
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(!hasTransferJourney(journeys))
+    }
+
+    @Test
+    fun stepFreeAllowsTransferOverElevatorPathway() {
+        // Mode 5 is an elevator: the transfer stands in step-free mode.
+        val net = pathwayNetwork(pathways = listOf(pathway("S2", "S2X", 5)))
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(hasTransferJourney(journeys))
+    }
+
+    @Test
+    fun stepFreeAllowsTransferWhenElevatorBesideStairs() {
+        // Two pathways connect the platforms — stairs and an elevator.
+        // The rider takes the elevator, so the transfer stands: a
+        // transfer is refused only when NO connecting pathway is
+        // step-free.
+        val net = pathwayNetwork(
+            pathways = listOf(pathway("S2", "S2X", 2), pathway("S2", "S2X", 5)),
+        )
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(hasTransferJourney(journeys))
+    }
+
+    @Test
+    fun stepFreeRefusesTransferOverReversedBidirectionalStairsPathway() {
+        // The pathway is published S2X -> S2 with is_bidirectional=1:
+        // the rider traverses it S2 -> S2X, and the gate must see it
+        // in that direction too.
+        val net = pathwayNetwork(
+            pathways = listOf(pathway("S2X", "S2", 2, bidirectional = true)),
+        )
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(!hasTransferJourney(journeys))
+    }
+
+    @Test
+    fun stepFreeAllowsTransferOverReversedOneWayPathway() {
+        // The pathway is published S2X -> S2 with is_bidirectional=0:
+        // it does not connect the rider's S2 -> S2X direction, so
+        // there is no pathway data for the move — unknown, not a ban.
+        val net = pathwayNetwork(
+            pathways = listOf(pathway("S2X", "S2", 2, bidirectional = false)),
+        )
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(hasTransferJourney(journeys))
+    }
+
+    @Test
+    fun stepFreeAllowsTransferWhenNoPathwayPublished() {
+        // No pathways.txt at all: the transfer is allowed — unknown
+        // is not a ban, the same rule as stops and trips.
+        val net = pathwayNetwork()
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(hasTransferJourney(journeys))
+    }
+
+    @Test
+    fun stepFreeRefusesTransferWhenPathwayMarksWheelchairInaccessible() {
+        // A producer-supplied (non-standard) wheelchair_accessible=2
+        // on a walkway pathway is honored as a ban.
+        val net = pathwayNetwork(
+            pathways = listOf(pathway("S2", "S2X", 1, wheelchairAccessible = 2)),
+        )
+        val journeys = planOn(net, RoutingFixtures.request().copy(stepFree = true))
+        assertTrue(!hasTransferJourney(journeys))
     }
 }
 

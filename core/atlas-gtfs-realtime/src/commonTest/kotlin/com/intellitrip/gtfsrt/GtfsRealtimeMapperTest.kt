@@ -86,6 +86,44 @@ class GtfsRealtimeMapperTest {
     }
 
     @Test
+    fun mapsAlertEffectAccessibilityIssue() {
+        // Audit M12 / Plan L UI half: Alert.effect wire 11 is
+        // ACCESSIBILITY_ISSUE, the one effect that suppresses the
+        // board's step-free badge. The fixture alert informs route
+        // 901 and stop 34, so both selectors map feed-scoped.
+        val alert = mapper.alerts(RealtimeFixtures.accessibilityAlertFeed()).single()
+        assertEquals("Elevator out of service", alert.headline)
+        assertEquals(com.intellitrip.domain.AlertEffect.ACCESSIBILITY_ISSUE, alert.effect)
+        assertEquals(setOf(RouteKey(feedId, "901")), alert.affectedRoutes)
+        assertEquals(
+            setOf(com.intellitrip.domain.StopKey(feedId, "34")),
+            alert.affectedStops,
+        )
+    }
+
+    @Test
+    fun alertWithoutEffectMapsToUnknownEffect() {
+        // No effect on the wire decodes as UNKNOWN_EFFECT (wire 8),
+        // never as an accessibility issue: an alert that says nothing
+        // about access must not suppress the badge.
+        val alert = mapper.alerts(RealtimeFixtures.alertsFeed()).single()
+        assertEquals(com.intellitrip.domain.AlertEffect.UNKNOWN_EFFECT, alert.effect)
+    }
+
+    @Test
+    fun unknownAlertEffectNumberMapsToUnknownEffect() {
+        // A future effect number the mapper does not know degrades to
+        // UNKNOWN_EFFECT rather than crashing the feed.
+        val feed = RealtimeFixtures.accessibilityAlertFeed().copy(
+            entities = RealtimeFixtures.accessibilityAlertFeed().entities.map { entity ->
+                RtFeedEntity(entity.id, alert = entity.alert?.copy(effectNumber = 99))
+            },
+        )
+        val alert = mapper.alerts(feed).single()
+        assertEquals(com.intellitrip.domain.AlertEffect.UNKNOWN_EFFECT, alert.effect)
+    }
+
+    @Test
     fun vehicleIdsFromDifferentFeedsDoNotCollide() {
         val other = GtfsRealtimeMapper(FeedId("other-feed"))
         val mine = mapper.vehicles(RealtimeFixtures.vehiclePositionsFeed())

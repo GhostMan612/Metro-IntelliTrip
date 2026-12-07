@@ -100,6 +100,16 @@ data class RtAlert(
      * the Java bindings.
      */
     val severityLevelNumber: Int = 1,
+    /**
+     * Raw `Alert.Effect` number (wire field 7 — not field 5, which is
+     * `informed_entity`).
+     *
+     * The proto numbers the enum 1..11 with `UNKNOWN_EFFECT = 8` as the
+     * default, so an omitted field reads as 8 on both decoders, never 0.
+     * Only 11 (`ACCESSIBILITY_ISSUE`) suppresses the board's step-free
+     * badge; the mapper translates the number into [AlertEffect].
+     */
+    val effectNumber: Int = 8,
     val informedEntities: List<RtEntitySelector> = emptyList(),
 )
 
