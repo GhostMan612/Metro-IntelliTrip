@@ -7,15 +7,12 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `4abcad5b023b5bbefc0d4dabf1e37922028d83d5`
-  (`4abcad5b` — fix(cue): arrival-cue latch, audit T4-m1 Plan R,
-  #48). This snapshot is the Wave 2 reconciliation update to the
-  new master head; the Atlas 0.4.0 release bump (#43) and the CI
-  actions v5 bump (#46) have both merged since the previous
-  snapshot.
+- **master:** `6a09fee` — docs: reconcile repo state snapshot to
+  `4abcad5b` (Wave 2, #49), on top of `4abcad5b` (arrival-cue latch,
+  #48). This snapshot update is carried by the QA D15 change.
 - CI on `4abcad5b`: **success** (run 47698095276, Build and verify +
   Instrumented tests). Local `gradlew.bat test` passes at
-  `48fccf7`; this bump changes no code.
+  `48fccf7`; the D15 change touches no Kotlin source.
 
 ## Open pull requests and issues
 
@@ -61,9 +58,10 @@ verified parent head below; the snapshot commit itself is its child.
   minor bump.
 - Publication: tag `atlas-v0.4.0` triggered `atlas-publish.yml`,
   and `atlas-maven` now contains `com.intellitrip.atlas` 0.4.0 —
-  including the C1 `stop_sequence` fix (#31) and the #35–#48
-  planner/time fixes missing from 0.3.3. Per the immutable
-  contract, 0.3.3 is not republished.
+  including the C1 `stop_sequence` fix (#31) and the #35–#44
+  planner/time fixes missing from 0.3.3 (#45+ landed after the
+  `12aaeb1` publish source and ride the next release). Per the
+  immutable contract, 0.3.3 is not republished.
 
 ## Landed since the previous snapshot (`55eb754`)
 
@@ -89,8 +87,12 @@ verified parent head below; the snapshot commit itself is its child.
 
 - **Masterbook closeout (Glenn, 6 Dec 2026)** —
   `docs/decisions/masterbook-closeout-2026-12-06.md`. Still open:
-  - **QA D15:** one JSON file per QA run at
-    `docs/qa/runs/<date>_<sha>.json`. No `docs/qa/` exists yet.
+  - **QA D15 — complete.** Canonical v1.2 schema at `docs/qa/SCHEMA.md`;
+    committed receipts in `docs/qa/runs/` (one JSON per run,
+    `<date>_<short-sha>.json`); stdlib emitter/validator at
+    `scripts/qa/emit_qa_run.py`; CI validates committed receipts and
+    uploads a fresh `qa-run-receipt` artifact per run (never
+    auto-commits to `master`).
   - **Geo D14:** pin the glyph builder to an exact version in
     `package.json`. No `package.json` in this repo (builder lives
     elsewhere); not actionable here.
