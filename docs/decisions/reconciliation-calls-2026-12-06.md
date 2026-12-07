@@ -10,6 +10,7 @@ Step-free routing is implemented, tested, and green on master (`cbd6952c`). No r
 
 ## D-E1 — Plan E Stage B / D1 (STIDX vs SQLite): Stage B DONE; D1 deferred to RAPTOR (D5). CLOSED as a Stage B item; D1 OPEN, bundled with D5.
 PR #52 (`812bfd1`) landed spec-compliant 3-tier interpolation. The live feed having 0 nulls out of 1,035,864 stop_times rows validates the call: future/third-party GTFS feeds are covered without touching the disk index format. Do not churn STIDX vs SQLite until full RAPTOR (D5) actually dictates the index layout.
+**Phase A update:** ADR-008 (`ADR-008-raptor-stidx-v5.md`) locks D1 to STIDX v5 flat-binary CSR + pattern grouping and pins the D5 round-based RAPTOR scope, with live-feed baselines measured (467 patterns; STIDX v4 26,649,988 bytes vs projected v5 14,057,062; warm planner median 396ms). D1/D5 remain open for Phases B–C (engine, then v5 writer/reader cutover).
 
 ## Plan U (M22, CI trigger gap): FIXED.
 Verified live at master `6c92176`: `.github/workflows/ci.yml` had
