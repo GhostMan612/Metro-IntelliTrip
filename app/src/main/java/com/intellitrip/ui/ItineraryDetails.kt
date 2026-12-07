@@ -220,7 +220,7 @@ private fun GapRow(content: @Composable () -> Unit) {
 @Composable
 private fun legRailColor(leg: Leg, routesByKey: Map<RouteKey, Route>): Color =
     when (leg) {
-        is Leg.Transit -> parseRouteColor(routesByKey[leg.routeKey]?.color)
+        is Leg.Transit -> parseAgencyRouteColor(routesByKey[leg.routeKey]?.color)
             ?: MaterialTheme.colorScheme.primary
         is Leg.WalkLeg -> MaterialTheme.colorScheme.onSurfaceVariant
         is Leg.Other -> MaterialTheme.status.scheduled
@@ -256,7 +256,7 @@ private fun TransitInstructions(
     val trip = tripsByKey[leg.tripKey]
     val fromStop = stopsByKey[leg.fromStopKey]
     val toStop = stopsByKey[leg.toStopKey]
-    val routeColor = parseRouteColor(route?.color) ?: MaterialTheme.colorScheme.primary
+    val routeColor = parseAgencyRouteColor(route?.color) ?: MaterialTheme.colorScheme.primary
     val (statusText, statusColor) = realtimeStatusText(leg)
 
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -345,10 +345,11 @@ private fun realtimeStatusText(leg: Leg.Transit): Pair<String, Color> {
  * Agency `route_color` hex ("RRGGBB", with or without "#") to a [Color],
  * or null when the feed publishes none or a malformed value. Colour is
  * never the only identifier — every use pairs it with the route number
- * in text. (ExploreScreen carries its own private copy for its chip;
- * this one is shared by the itinerary list and timeline.)
+ * in text. (ExploreScreen carries its own private `parseRouteColor` for its chip;
+ * this one is named differently so the two do not collide, and is shared
+ * by the itinerary list and timeline.)
  */
-internal fun parseRouteColor(hex: String?): Color? {
+internal fun parseAgencyRouteColor(hex: String?): Color? {
     val cleaned = hex?.trim()?.removePrefix("#") ?: return null
     if (cleaned.length != 6) return null
     val value = cleaned.toLongOrNull(16) ?: return null

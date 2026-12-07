@@ -257,7 +257,7 @@ private fun ModeBar(journey: JourneyOption, routesByKey: Map<RouteKey, Route>) {
             val share = (leg.duration.inWholeMilliseconds.toDouble() / totalMs)
                 .coerceAtLeast(0.02)
             val color = when (leg) {
-                is Leg.Transit -> parseRouteColor(routesByKey[leg.routeKey]?.color)
+                is Leg.Transit -> parseAgencyRouteColor(routesByKey[leg.routeKey]?.color)
                     ?: MaterialTheme.colorScheme.primary
                 is Leg.WalkLeg -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                 is Leg.Other -> MaterialTheme.status.scheduled
