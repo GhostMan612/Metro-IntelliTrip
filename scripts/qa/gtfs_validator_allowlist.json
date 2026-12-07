@@ -1,0 +1,4 @@
+{
+  "allowlisted_error_codes": {},
+  "_comment": "No ERROR codes are allowlisted. mini_gtfs.zip validates with zero ERROR notices under MobilityData gtfs-validator 9.0.1 (the missing feed_publisher_url column error was fixed in the fixture generator, tools/generate_mini_gtfs.py). WARNINGs never gate (e.g. stops_too_close for the intentionally co-located transfer-hub stops). Add a narrow entry here only for an intentional minimal-fixture omission, with its rationale."
+}

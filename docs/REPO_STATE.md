@@ -7,12 +7,13 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `6a09fee` — docs: reconcile repo state snapshot to
-  `4abcad5b` (Wave 2, #49), on top of `4abcad5b` (arrival-cue latch,
-  #48). This snapshot update is carried by the QA D15 change.
-- CI on `4abcad5b`: **success** (run 47698095276, Build and verify +
-  Instrumented tests). Local `gradlew.bat test` passes at
-  `48fccf7`; the D15 change touches no Kotlin source.
+- **master:** `5d865f9` — feat(qa): canonical QA D15 receipt schema,
+  emitter/validator, and CI gate (#50). This snapshot update is
+  carried by the M20 / Plan S change.
+- CI for #50: **success** (run 47722258651, Build and verify +
+  Instrumented tests, with `qa-run-receipt` artifact uploaded).
+  Local `gradlew.bat test` passes at `48fccf7` ancestry; the M20
+  change touches only test/CI/docs/tooling.
 
 ## Open pull requests and issues
 
@@ -21,7 +22,7 @@ verified parent head below; the snapshot commit itself is its child.
 - PRs #24 (MBTiles offline basemap) and #25 (handbook masterbook)
   merged 2026-12-06; audit fixes #35–#40 (M9, M1, M2, M4, M10, M5),
   #42 (M13), #44 (M14), #45 (M12), #47 (M15–M17) and #48 (T4-m1)
-  merged the same day.
+  merged the same day. QA D15 receipts landed in #50.
 
 ## Branches and tags
 
@@ -93,6 +94,15 @@ verified parent head below; the snapshot commit itself is its child.
     `scripts/qa/emit_qa_run.py`; CI validates committed receipts and
     uploads a fresh `qa-run-receipt` artifact per run (never
     auto-commits to `master`).
+  - **M20 / Plan S — complete.** MobilityData gtfs-validator 9.0.1
+    (pinned JAR + SHA-256) gates `mini_gtfs.zip` at zero
+    unallowlisted ERRORs in CI (`scripts/qa/gtfs_validator_gate.py`,
+    allowlist currently empty — the one genuine fixture error was
+    fixed in the generator); the live feed is advisory-only
+    (step-summary counts, `gtfs-validator-reports` artifact).
+    `RealFeed*` tests skip via JUnit assumption only on
+    fetch/transport failure; bytes-arrived decode/assertion
+    failures still fail.
   - **Geo D14:** pin the glyph builder to an exact version in
     `package.json`. No `package.json` in this repo (builder lives
     elsewhere); not actionable here.
