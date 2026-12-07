@@ -75,7 +75,19 @@ kotlin {
                 implementation(project(":core:atlas-gtfs-static"))
             }
         }
-        val wasmJsMain by getting
+        val wasmJsMain by getting {
+            dependencies {
+                // IndexedDB persistence in OfflineFileStore.wasmJs (async
+                // transaction bridging); same pinned version as the other
+                // KMP modules. wasmJs-only: commonMain stays coroutines-free.
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
+            }
+        }
+        val wasmJsTest by getting {
+            dependencies {
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+            }
+        }
         val commonTest by getting {
             dependencies {
                 implementation(kotlin("test"))

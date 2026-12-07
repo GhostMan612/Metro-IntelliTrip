@@ -53,6 +53,28 @@
   the ViewModel still consumes `StaleSuccess` like `Success`, so until then
   the TTL's user-visible effect is expiry to Schedule, not a stale badge.
 
+### WasmJs offline file store durability (W-04 / WO-016)
+
+- `OfflineFileStore` (atlas-offline basemap seam) is synchronous in common
+  code, so the wasmJs actual is a write-through cache over IndexedDB:
+  reads/writes hit memory immediately with the previous stub's semantics,
+  and every mutation also launches an IndexedDB write
+  (database `atlas_offline_store`, stores `files`/`dirs`, payloads stored
+  natively as `Uint8Array`).
+- Hydration boundary: a wasmJs host must `await open()` once at bootstrap
+  before reads that depend on a previous browser session; sync reads
+  before `open()` see only this session's cache. `awaitDurableWrites()`
+  resolves only after each launched transaction's `oncomplete` (never on
+  request success alone) and surfaces the first failure — quota rejections
+  as `OfflineStoreQuotaException`, with previously committed files intact.
+- Failure behavior: corrupt stored records (non-binary values) are skipped
+  at load and fail closed as missing files; unavailable/blocked IndexedDB
+  degrades to memory-only with a diagnostic log instead of throwing.
+- Verification: `OfflineFileStoreWasmTest` runs in real Chrome headless
+  (`:core:atlas-offline:wasmJsBrowserTest`, locally and in CI) covering
+  reload persistence, overwrite/delete durability, corruption, quota
+  mapping, and the memory-only fallback.
+
 ## Static GTFS refresh
 - Run a lightweight conditional check daily using `If-Modified-Since` / `If-None-Match` validators.
 - Validators are persisted per feed in `validators.properties` beside the snapshot, written

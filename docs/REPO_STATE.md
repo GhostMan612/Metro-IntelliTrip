@@ -7,9 +7,10 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `6c92176` — feat(gtfs-rt): ETag conditional polling
-  with 304 reaffirmation (T2-m9, #53), on top of `812bfd1`
-  (Plan E Stage B, #52).
+- **master:** `4111fbb` — docs: lock reconciliation calls
+  (D-M1, D-L1, D-E1) + REPO_STATE to `6c92176` (#54), on top of
+  `6c92176` (T2-m9, #53). This snapshot update is carried by the
+  W-04 change.
 - CI for #53: **success** (all three jobs green on head `d247ebe`).
 
 ## Open pull requests and issues
@@ -120,6 +121,15 @@ verified parent head below; the snapshot commit itself is its child.
     signature break), JVM `HttpURLConnection` + wasmJs browser
     bridge implementations (CORS-hidden ETag degrades to
     unconditional polling). See `docs/OFFLINE_MODEL.md`.
+  - **W-04 / WO-016 (OfflineFileStore) — complete at the store seam.**
+    The sync common contract is unchanged (0.4.1-safe): the wasmJs
+    actual is an IndexedDB write-through cache (native `Uint8Array`
+    payloads, writes resolve on transaction completion) hydrated by
+    `open()` and flushed by `awaitDurableWrites()`, with quota
+    mapping, corruption fail-closed, and memory-only degradation.
+    Proof: `OfflineFileStoreWasmTest` in real Chrome headless
+    (`wasmJsBrowserTest`, local + CI). Production-host wiring and
+    end-to-end offline rendering remain W-09/WO-015.
   - **Geo D14:** pin the glyph builder to an exact version in
     `package.json`. No `package.json` in this repo (builder lives
     elsewhere); not actionable here.
