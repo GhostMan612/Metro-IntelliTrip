@@ -7,10 +7,11 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `93e4d3c` — docs: Testing & QA masterbook v1.2 + state
-  to `7e49cdd` (#57). This snapshot update is carried by the
-  W-09 / WO-015 change.
-- CI for #56: **success** (all three jobs green on head `3b69e77`).
+- **master:** `a9086bd` — fix(ci): drop master-only branch filters
+  (Plan U, #65), on top of `93e4d3c` (#57). This snapshot update is
+  carried by the Atlas 0.4.1 release bump.
+- CI for #65: **success** (push + PR runs 47822765199 / 47822840861,
+  all jobs green).
 
 ## Open pull requests and issues
 
@@ -41,26 +42,28 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Atlas SDK publication state
 
-- `atlasVersion=0.4.0` on master (bump #43, merged); previous release
-  0.3.3: tag `atlas-v0.3.3` → `55eb754`, `atlas-maven` tip
-  `8a0e2ae` published from `55eb754`.
-- **0.4.0 published:** tag `atlas-v0.4.0` exists and `atlas-maven`
-  tip is `eebd4ec` ("Atlas SDK 0.4.0 from `12aaeb1e`").
-- **Why 0.4.0, not 0.3.4:** public-API diff of `core/` between
-  `55eb754` and the parent head is additive-with-defaults or
-  internal throughout (new trailing constructor params all carry
-  defaults; #31's `stop_sequence` fields included) — except #36
-  (M1), which removed the public top-level extension
-  `GtfsServiceTime.instantOn(...): Instant?` (atlas-routing) and
-  replaced it with a domain member returning `Instant`. That is
-  a binary signature change, so per the release rule this is a
-  minor bump.
-- Publication: tag `atlas-v0.4.0` triggered `atlas-publish.yml`,
-  and `atlas-maven` now contains `com.intellitrip.atlas` 0.4.0 —
-  including the C1 `stop_sequence` fix (#31) and the #35–#44
-  planner/time fixes missing from 0.3.3 (#45+ landed after the
-  `12aaeb1` publish source and ride the next release). Per the
-  immutable contract, 0.3.3 is not republished.
+- `atlasVersion=0.4.1` on master (this bump, patch); previous release
+  0.4.0: tag `atlas-v0.4.0` → `12aaeb1`, `atlas-maven` tip
+  `eebd4ec` published from `12aaeb1`.
+- **0.4.1 published on tag:** merging this bump and pushing tag
+  `atlas-v0.4.1` triggers `atlas-publish.yml`, after which
+  `atlas-maven` contains `com.intellitrip.atlas` 0.4.1 — covering
+  #45–#64 (Plan L wheelchair + UI half, Plan O lifecycle, Plan E
+  Stage B interpolation, T2-m9 ETag polling, W-04 IndexedDB store,
+  W-09 web host/lifecycle) and Plan U (#65), all missing from
+  0.4.0. Per the immutable contract, 0.4.0 and 0.3.3 are not
+  republished.
+- **Why patch 0.4.1:** public-API diff of `core/` between `12aaeb1`
+  and the parent head `a9086bd` is strictly additive — no removed
+  or changed public signatures (new `interpolateStopTimes` engine,
+  conditional-fetch result + default interface method, trailing-
+  default fields `stepFree`/`wheelchairBoarding`/`effect`, new
+  `Pathway`/`Level`/`AlertEffect` types). Binary-compatible per
+  the release rule.
+- **Why 0.4.0 was minor:** the `55eb754`→`12aaeb1` diff contained
+  one binary signature change (#36 replaced the public
+  `GtfsServiceTime.instantOn(...): Instant?` extension with a
+  domain member returning `Instant`), so 0.4.0 was a minor bump.
 
 ## Landed since the previous snapshot (`55eb754`)
 
@@ -84,7 +87,9 @@ verified parent head below; the snapshot commit itself is its child.
   ETag conditional polling with 304 reaffirmation (#53, T2-m9),
   decision-log locking D-M1/D-L1/D-E1 (#54), Geospatial/MapLibre/
   MBTiles masterbook v1.2 placed (#56), Testing & QA masterbook
-  v1.2 placed (this PR).
+  v1.2 placed (#57), IndexedDB-backed OfflineFileStore (#55, W-04),
+  web host bootstrap + MapLibre lifecycle + Chrome E2E (#62, W-09),
+  Plan U CI triggers (#65), Atlas 0.4.1 bump (this PR).
   Binary cache format is v4 (`bikes_allowed` in v3,
   `wheelchair_boarding` in v4).
 
@@ -132,8 +137,8 @@ verified parent head below; the snapshot commit itself is its child.
     `open()` and flushed by `awaitDurableWrites()`, with quota
     mapping, corruption fail-closed, and memory-only degradation.
     Proof: `OfflineFileStoreWasmTest` in real Chrome headless
-    (`wasmJsBrowserTest`, local + CI). Production-host wiring and
-    end-to-end offline rendering remain W-09/WO-015.
+    (`wasmJsBrowserTest`, local + CI). Host wiring landed with
+    W-09 (#62, below).
   - **W-09 / WO-015 (+ W-03 browser proof) — substantially complete.**
     The web host now bootstraps the durable store at startup
     (`open()` hydration, manifest persisted + flushed after feed
@@ -150,6 +155,18 @@ verified parent head below; the snapshot commit itself is its child.
     probe confirms this Chrome creates real WebGL contexts.
     Remaining: real MapLibre GL rendering/Chromium eye-check and
     production-host basemap rendering (W-09 remainder).
+  - **Wave 2 decisions locked (D-M1 / D-L1 / D-E1).** Plan M: the
+    merged 3-axis Pareto rule stands (arrival + strictly-fewer-
+    transfers + walking) — audit flag closed. Plan L: the built
+    step-free implementation stands (#45 + UI half #64) —
+    build-vs-delete flag closed. Plan E Stage B closed via #52;
+    D1 (STIDX vs SQLite) deferred until D5 full RAPTOR dictates
+    the index layout. Record:
+    `docs/decisions/reconciliation-calls-2026-12-06.md`.
+  - **Plan U — complete (#65).** CI branch filters removed: `push`
+    and `pull_request` trigger on every ref (plus
+    `workflow_dispatch`), so non-master-base PRs get CI. The
+    decision-doc Plan U section is updated accordingly.
   - **Geo D14:** pin the glyph builder to an exact version in
     `package.json`. No `package.json` in this repo (builder lives
     elsewhere); not actionable here.
