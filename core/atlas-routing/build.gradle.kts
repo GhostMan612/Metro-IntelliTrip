@@ -64,20 +64,25 @@ kotlin {
                 api("org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.0")
                 // R8: GraphHopper embeddable engine (Apache-2.0, same license
                 // as Metro), JVM/Android only — the provider lives in jvmMain
-                // and commonMain/WasmJs never see it. 12.0-pre2 is the latest
-                // published release; HEAD is an unreleased 12.0-SNAPSHOT, and
-                // the API wired to was verified identical in both (see the
-                // GraphHopperRoutingProvider KDoc). graphhopper-web-api
-                // (GHRequest/GHResponse) arrives transitively via core.
+                // and commonMain/WasmJs never see it. Pinned to 11.1, NOT the
+                // latest 12.0-pre2: 12.x ships Java 25 bytecode (class major
+                // 69) which D8 cannot dex ("Unsupported class file major
+                // version 69", mergeExtDexDebug red), and its transitive
+                // kotlin-stdlib 2.2.21 / osm-legal-default-speeds 1.5
+                // (Kotlin 2.3.0 metadata) are rejected by this project's
+                // Kotlin 2.1.20 compiler. 11.1 is Java 17 bytecode (major
+                // 61, dexable) with kotlin-stdlib 1.6.20 / osm-legal 1.4
+                // (Kotlin 1.8 metadata) — both accepted. The wired API was
+                // verified identical at HEAD 4a0064b4, 12.0-pre2 and 11.1
+                // (see the GraphHopperRoutingProvider KDoc).
+                // graphhopper-web-api (GHRequest/GHResponse) arrives
+                // transitively via core.
                 // Exclude org.jetbrains.kotlin: core is pure Java (no .kt
-                // files) and only drags kotlin-stdlib 2.2.21 in for
-                // client-hc/okhttp — but this project compiles with Kotlin
-                // 2.1.20, whose compiler rejects the newer stdlib metadata
-                // ("Incompatible classes were found in dependencies",
-                // compileKotlinJvm red on the first push). The project's own
-                // 2.1.20 stdlib stays on the classpath; GraphHopper's own
-                // POM does the same ("force older but same kotlin").
-                implementation("com.graphhopper:graphhopper-core:12.0-pre2") {
+                // files) and only drags kotlin-stdlib in for client-hc /
+                // okhttp; the project's own 2.1.20 stdlib stays on the
+                // classpath. (GraphHopper's own POM does the same for
+                // osm-legal: "force older but same kotlin".)
+                implementation("com.graphhopper:graphhopper-core:11.1") {
                     exclude(group = "org.jetbrains.kotlin")
                 }
             }

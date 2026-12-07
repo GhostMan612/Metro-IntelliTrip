@@ -132,8 +132,10 @@ class GraphHopperRoutingProvider(
  * model ([GHUtility.loadCustomModelFromJar]) — the same setup as upstream's
  * `RoutingExample` (`setOSMFile`, `setGraphHopperLocation`,
  * `setEncodedValuesString`, `setProfiles`, `importOrLoad` / `load`,
- * `route(GHRequest)`, `close`), verified against HEAD 4a0064b4 and the
- * published 12.0-pre2 artifact those signatures also ship in.
+ * `route(GHRequest)`, `close`), verified against HEAD 4a0064b4, the published
+ * 12.0-pre2 artifact, and the pinned 11.1 artifact (identical signatures in
+ * all three; 11.1 is pinned because 12.x ships Java 25 bytecode D8 cannot
+ * dex — see the atlas-routing build file).
  *
  * Loading is lazy and exactly once: construction is cheap (no import, no
  * disk access), the first [route] call imports (when [osmFile] is set) or
@@ -224,11 +226,13 @@ class RealGraphHopperEngine(
         /**
          * Encoded values `foot.json` needs, verbatim from that file's header
          * comment (`core/src/main/resources/com/graphhopper/custom_models/foot.json`,
-         * HEAD 4a0064b4). `average_slope` reads 0 without an elevation
+         * tag 11.1 — the pinned artifact). 11.1's foot model is simpler than
+         * HEAD's: no sidewalk rescue, no ferry rules, so no `sidewalk` /
+         * `ferry_speed` here. `average_slope` reads 0 without an elevation
          * provider — noted, not fatal: the foot model still routes.
          */
         const val FOOT_ENCODED_VALUES =
             "foot_access, foot_priority, foot_average_speed, foot_road_access, " +
-                "sidewalk, hike_rating, mtb_rating, average_slope, country, road_class, ferry_speed"
+                "hike_rating, mtb_rating, average_slope, country, road_class"
     }
 }
