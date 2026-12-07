@@ -323,7 +323,10 @@ private fun MapPane(
             onSelectBasemap = onSelectBasemap,
             onRemoveBasemap = onRemoveBasemap,
             onLocateMe = requestLocation,
-            locationPermissionGranted = permissionGranted,
+            // Read at composition, so opening the Data sheet re-reads provider
+            // state (a rider may have toggled location in Settings since the
+            // last recomposition). No Flow observes provider toggles yet.
+            locationState = host.location.locationState(),
             onSetOrigin = model::setOrigin,
             onSetDestination = model::setDestination,
             onSwapEndpoints = model::swapEndpoints,
