@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.intellitrip.contracts.LocationProvider
+import com.intellitrip.contracts.LocationState
 import com.intellitrip.domain.GeoPoint
 import com.intellitrip.domain.UserLocation
 import kotlinx.datetime.Clock
@@ -42,6 +43,25 @@ class AndroidLocationProvider(context: Context) : LocationProvider {
      * never get a position.
      */
     override fun hasPermission(): Boolean = hasFinePermission() || hasCoarsePermission()
+
+    /**
+     * The providers-off distinction the contract default cannot see: permission
+     * held but neither GPS nor network enabled is DISABLED, not "no fix yet".
+     * Asking whether a provider is switched on needs no permission, so this
+     * stays answerable even where a fix is not.
+     */
+    override fun locationState(): LocationState = LocationState.resolve(
+        permissionGranted = hasPermission(),
+        anyProviderEnabled = isAnyProviderEnabled(),
+    )
+
+    private fun isAnyProviderEnabled(): Boolean {
+        val locationManager = manager ?: return false
+        return runCatching {
+            locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        }.getOrDefault(false)
+    }
 
     private fun hasFinePermission(): Boolean =
         manager != null && ContextCompat.checkSelfPermission(

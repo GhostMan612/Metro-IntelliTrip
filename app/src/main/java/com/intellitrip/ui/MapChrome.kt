@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.intellitrip.AppState
+import com.intellitrip.contracts.LocationState
 import com.intellitrip.PlanningTimeMode
 import com.intellitrip.ScopePreset
 import com.intellitrip.TravelMode
@@ -114,7 +115,7 @@ fun MapChrome(
     onSelectBasemap: (String) -> Unit,
     onRemoveBasemap: (String) -> Unit,
     onLocateMe: () -> Unit,
-    locationPermissionGranted: Boolean,
+    locationState: LocationState,
     onSetOrigin: (GeoPoint) -> Unit,
     onSetDestination: (GeoPoint) -> Unit,
     onSwapEndpoints: () -> Unit,
@@ -261,7 +262,7 @@ fun MapChrome(
                         onSelectBasemap = onSelectBasemap,
                         onRemoveBasemap = onRemoveBasemap,
                         onLocateMe = onLocateMe,
-                        locationPermissionGranted = locationPermissionGranted,
+                        locationState = locationState,
                     )
                     Sheet.Scope -> ScopeSheet(state = state, onScope = onScope)
                     Sheet.Plan -> PlanSheet(
@@ -378,7 +379,7 @@ private fun DataSheet(
     onSelectBasemap: (String) -> Unit,
     onRemoveBasemap: (String) -> Unit,
     onLocateMe: () -> Unit,
-    locationPermissionGranted: Boolean,
+    locationState: LocationState,
 ) {
     SheetHeader("Data")
     SheetRow("Static network", state.staticFeed?.let { "${it.routes.size} routes" } ?: "not loaded", onLoadStatic)
@@ -471,7 +472,8 @@ private fun DataSheet(
             state.userLocation != null ->
                 "±${state.userLocation.accuracyMeters.toInt()} m"
             state.locationDenied -> "permission denied"
-            locationPermissionGranted -> "tap to locate"
+            locationState == LocationState.DISABLED -> "location is off"
+            locationState == LocationState.ENABLED -> "tap to locate"
             else -> "permission needed"
         },
         onLocateMe,
