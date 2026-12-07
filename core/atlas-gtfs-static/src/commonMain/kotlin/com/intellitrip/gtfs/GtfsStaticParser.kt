@@ -409,6 +409,10 @@ object GtfsStaticParser {
                 // rider actually needs. Absent column reads as unknown
                 // (null), never as accessible and never as a ban.
                 wheelchairBoarding = GtfsCsv.int(values, columns, "wheelchair_boarding"),
+                // Itinerary leg timeline (REA pass 2, Digitransit B3/B6):
+                // the platform/bay the stop sits on. Absent column reads
+                // as unknown (null), never as an invented platform.
+                platformCode = GtfsCsv.value(values, columns, "platform_code"),
             )
         })
         return result
