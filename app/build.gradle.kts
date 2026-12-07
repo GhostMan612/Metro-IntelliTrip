@@ -128,6 +128,10 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
+    // GlideLoopGateTest runs on virtual time; version matches the
+    // kotlinx-coroutines-android 1.9.0 implementation dep above and the
+    // core/atlas-engine commonTest precedent.
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
 
     androidTestImplementation("androidx.test:core:1.6.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
