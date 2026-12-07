@@ -129,7 +129,7 @@ class HybridRoutingProvider(
                 throw e
             } catch (e: Exception) {
                 ProviderResult.NetworkFailure(
-                    ProviderError("Secondary remote planner failed", e),
+                    com.intellitrip.contracts.ProviderError("Secondary remote planner failed", e),
                 )
             }
             val secondaryJourneys = secondaryResult.dataOrEmpty()
