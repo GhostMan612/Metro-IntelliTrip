@@ -656,23 +656,45 @@ object GtfsStaticParser {
     }
 
     private fun parseTransfers(feedId: FeedId, bytes: ByteArray): List<Transfer> {
+        // REA pass 2 (OTP transfers types 4/5 + block inference,
+        // IDEAS-ONLY): GTFS transfer types 4 (stay-seated) and 5
+        // (stay-seated-not-allowed) used to collapse into RECOMMENDED
+        // and TIMED, and the trip ids that give them meaning were
+        // dropped. They keep their identity now, and the from/to trip
+        // ids ride on the value. The live feed ships no transfers.txt
+        // today, so this is a contract for when it does — and for
+        // block-derived stay-seated edges (D5 Phase B), which need
+        // the same trip-to-trip shape. Types 0–3 are unchanged.
         val typeMap = mapOf(
             0 to TransferType.RECOMMENDED,
             1 to TransferType.TIMED,
             2 to TransferType.TRANSFER,
             3 to TransferType.NO_TRANSFER,
-            4 to TransferType.RECOMMENDED,
-            5 to TransferType.TIMED,
+            4 to TransferType.STAY_SEATED,
+            5 to TransferType.STAY_SEATED_NOT_ALLOWED,
         )
         val result = mutableListOf<Transfer>()
         GtfsCsv.forEachRow(bytes, onHeader = {}, onRow = { columns, values ->
             val fromStop = GtfsCsv.value(values, columns, "from_stop_id") ?: return@forEachRow
             val toStop = GtfsCsv.value(values, columns, "to_stop_id") ?: return@forEachRow
+            val type = typeMap[GtfsCsv.int(values, columns, "transfer_type")] ?: TransferType.RECOMMENDED
+            val fromTripId = GtfsCsv.value(values, columns, "from_trip_id")
+            val toTripId = GtfsCsv.value(values, columns, "to_trip_id")
+            // A stay-seated row (4) or its veto (5) names a trip pair;
+            // without both trip ids it cannot mean anything, so it is
+            // dropped as an invalid transfer — the same rejection OTP's
+            // TransferMapper applies. Types 0–3 carry trip ids when a
+            // producer ships them and are trip-agnostic when it does not.
+            if ((type == TransferType.STAY_SEATED || type == TransferType.STAY_SEATED_NOT_ALLOWED) &&
+                (fromTripId == null || toTripId == null)
+            ) return@forEachRow
             result += Transfer(
                 fromStopKey = StopKey(feedId, fromStop),
                 toStopKey = StopKey(feedId, toStop),
-                type = typeMap[GtfsCsv.int(values, columns, "transfer_type")] ?: TransferType.RECOMMENDED,
+                type = type,
                 minTransferSeconds = GtfsCsv.int(values, columns, "min_transfer_time"),
+                fromTripKey = fromTripId?.let { TripKey(feedId, it) },
+                toTripKey = toTripId?.let { TripKey(feedId, it) },
             )
         })
         return result

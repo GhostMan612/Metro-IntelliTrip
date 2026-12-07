@@ -45,10 +45,13 @@ import kotlinx.datetime.TimeZone
  * version 4 caches remain readable, with pathways and levels read back
  * empty. Pathways and levels sit between `transfers` and `shapes` so the
  * `includeShapes = false` tail-skip still stops exactly before the shape
- * bytes.
+ * bytes. Version 6 adds `Transfer.fromTripKey`/`toTripKey` (REA pass 2
+ * stay-seated parser fix); version 5 caches remain readable, with the
+ * trip ids read back as null (unknown).
  */
 object StaticFeedBinaryCache {
-    const val VERSION = 5
+    const val VERSION = 6
+    const val LEGACY_VERSION_5 = 5
     const val LEGACY_VERSION_4 = 4
     const val LEGACY_VERSION_3 = 3
     const val LEGACY_VERSION_2 = 2
@@ -98,7 +101,7 @@ object StaticFeedBinaryCache {
         return try {
             val input = ByteArrayCursor(bytes)
             val version = input.readInt()
-            if (version != VERSION && version != LEGACY_VERSION_4 && version != LEGACY_VERSION_3 && version != LEGACY_VERSION_2 && version != LEGACY_VERSION_1) {
+            if (version != VERSION && version != LEGACY_VERSION_5 && version != LEGACY_VERSION_4 && version != LEGACY_VERSION_3 && version != LEGACY_VERSION_2 && version != LEGACY_VERSION_1) {
                 throw IllegalArgumentException("cache version $version")
             }
             val feedId = FeedId(input.readUtf8String())
@@ -118,13 +121,13 @@ object StaticFeedBinaryCache {
                 val parsedShapes = List(input.readInt()) { readShape(input, feedId) }
                 shapes = if (includeShapes) parsedShapes else emptyList()
                 frequencies = List(input.readInt()) { readFrequency(input, feedId) }
-                transfers = List(input.readInt()) { readTransfer(input, feedId) }
+                transfers = List(input.readInt()) { readTransfer(input, feedId, version) }
                 // v1 caches carry no pathway/level bytes.
                 pathways = emptyList()
                 levels = emptyList()
             } else {
                 frequencies = List(input.readInt()) { readFrequency(input, feedId) }
-                transfers = List(input.readInt()) { readTransfer(input, feedId) }
+                transfers = List(input.readInt()) { readTransfer(input, feedId, version) }
                 // v5 added pathways and levels between transfers and
                 // shapes; v2/v3/v4 caches carry no such bytes, so they
                 // read back as no pathways and no levels.
@@ -290,10 +293,15 @@ object StaticFeedBinaryCache {
 
     private fun writeTransfer(o: GrowableBytes, t: Transfer) {
         o.writeUtf8String(t.fromStopKey.stopId); o.writeUtf8String(t.toStopKey.stopId); o.writeUtf8String(t.type.name); o.writeOptInt(t.minTransferSeconds)
+        // v6: the trip pair that scopes the transfer (stay-seated rows).
+        o.writeOptStr(t.fromTripKey?.tripId); o.writeOptStr(t.toTripKey?.tripId)
     }
-    private fun readTransfer(i: ByteArrayCursor, feedId: FeedId): Transfer = Transfer(
+    private fun readTransfer(i: ByteArrayCursor, feedId: FeedId, version: Int): Transfer = Transfer(
         fromStopKey = StopKey(feedId, i.readUtf8String()), toStopKey = StopKey(feedId, i.readUtf8String()),
         type = TransferType.valueOf(i.readUtf8String()), minTransferSeconds = i.readOptInt(),
+        // v6 added the trip pair; older caches carry no such bytes.
+        fromTripKey = if (version >= VERSION) i.readOptStr()?.let { TripKey(feedId, it) } else null,
+        toTripKey = if (version >= VERSION) i.readOptStr()?.let { TripKey(feedId, it) } else null,
     )
 
     private fun writePathway(o: GrowableBytes, p: Pathway) {
