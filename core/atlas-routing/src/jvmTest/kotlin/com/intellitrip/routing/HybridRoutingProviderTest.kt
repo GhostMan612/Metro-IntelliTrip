@@ -302,4 +302,79 @@ class HybridRoutingProviderTest {
         assertEquals(0, remote.calls)
         assertEquals(listOf("local-1"), result.dataOrEmpty().map { it.id })
     }
+
+    // R9: second online leg (MOTIS/Transitous). It runs only after the first
+    // remote yields nothing, and is gated by the same remoteFallback flag.
+
+    @Test
+    fun secondaryRemoteCoversWhatPrimaryRemoteCannot() = runBlocking {
+        val local = Stub(emptyPartial("stub"))
+        val remote = Stub(
+            com.intellitrip.contracts.ProviderResult.Success(
+                emptyList(),
+                com.intellitrip.contracts.FreshnessMetadata(
+                    Clock.System.now(), Clock.System.now(),
+                    Duration.ZERO, "otp",
+                ),
+            ),
+            providerId = "otp",
+        )
+        val secondary = success("motis-transitous", "motis-1")
+        val result = HybridRoutingProvider(local, remote, secondaryRemote = secondary).plan(request)
+        assertEquals(1, remote.calls)
+        assertEquals(1, secondary.calls)
+        assertEquals(listOf("motis-1"), result.dataOrEmpty().map { it.id })
+    }
+
+    @Test
+    fun secondaryRemoteNotTriedWhenPrimaryRemoteAnswers() = runBlocking {
+        val local = Stub(emptyPartial("stub"))
+        val remote = success("otp", "remote-1")
+        val secondary = success("motis-transitous", "motis-1")
+        val result = HybridRoutingProvider(local, remote, secondaryRemote = secondary).plan(request)
+        assertEquals(1, remote.calls)
+        assertEquals(0, secondary.calls)
+        assertEquals(listOf("remote-1"), result.dataOrEmpty().map { it.id })
+    }
+
+    @Test
+    fun secondaryRemoteGatedByStrictOfflineMode() = runBlocking {
+        val local = Stub(emptyPartial("stub"))
+        val remote = success("otp", "remote-1")
+        val secondary = success("motis-transitous", "motis-1")
+        val result = HybridRoutingProvider(
+            local, remote, remoteFallback = false, secondaryRemote = secondary,
+        ).plan(request)
+        // Strict offline gates both remotes: neither is consulted.
+        assertEquals(0, remote.calls)
+        assertEquals(0, secondary.calls)
+        assertTrue(result is com.intellitrip.contracts.ProviderResult.PartialResult)
+    }
+
+    @Test
+    fun bothRemotesEmptyRecordsBothGaps() = runBlocking {
+        val local = Stub(emptyPartial("stub"))
+        val fresh = com.intellitrip.contracts.FreshnessMetadata(
+            Clock.System.now(), Clock.System.now(),
+            Duration.ZERO, "stub",
+        )
+        val remote = Stub(
+            com.intellitrip.contracts.ProviderResult.Success(emptyList(), fresh),
+            providerId = "otp",
+        )
+        val secondary = Stub(
+            com.intellitrip.contracts.ProviderResult.Success(emptyList(), fresh),
+            providerId = "motis-transitous",
+        )
+        val result = HybridRoutingProvider(local, remote, secondaryRemote = secondary).plan(request)
+        assertTrue(result is com.intellitrip.contracts.ProviderResult.PartialResult)
+        assertTrue(
+            result.missingOrNull().contains("remote-routing-no-result"),
+            "expected the primary remote gap recorded, got ${result.missingOrNull()}",
+        )
+        assertTrue(
+            result.missingOrNull().contains("motis-transitous-no-result"),
+            "expected the secondary remote gap recorded, got ${result.missingOrNull()}",
+        )
+    }
 }

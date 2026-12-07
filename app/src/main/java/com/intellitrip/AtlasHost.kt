@@ -20,6 +20,7 @@ import com.intellitrip.offline.JvmOfflineSnapshotPort
 import com.intellitrip.offline.OfflineRegistry
 import com.intellitrip.routing.GraphHopperRoutingProvider
 import com.intellitrip.routing.HybridRoutingProvider
+import com.intellitrip.routing.MotisRoutingProvider
 import com.intellitrip.routing.OpenTripPlannerRoutingProvider
 import com.intellitrip.routing.RealGraphHopperEngine
 import com.intellitrip.routing.StaticNetworkPlanner
@@ -251,11 +252,14 @@ class AtlasHost(val context: Context) {
     /**
      * Engine whose routing provider is the local static planner over [network].
      *
-     * Remote routing is opt-in at build time. When `OTP_ENDPOINT` is blank the
-     * engine only ever runs the in-process planner, so origin/destination never
-     * leave the device. When it is set, [HybridRoutingProvider] still answers
-     * locally first and only sends a request when the local planner has no
-     * journeys to offer.
+     * Remote routing is opt-in at build time. When `OTP_ENDPOINT` and
+     * `MOTIS_ENDPOINT` are both blank the engine only ever runs the in-process
+     * planner, so origin/destination never leave the device. When either is
+     * set, [HybridRoutingProvider] still answers locally first and only sends
+     * a request when the local planner has no journeys to offer. OTP answers
+     * first among the remotes; MOTIS/Transitous (R9) is the second online leg,
+     * tried only after OTP yields nothing. Transitous coverage for the Twin
+     * Cities is unverified — see [MotisRoutingProvider].
      */
     fun engineForRouting(network: RoutingNetwork): AtlasEngine {
         // Plan E Stage B: see routingPlanner above.
@@ -280,22 +284,55 @@ class AtlasHost(val context: Context) {
                 }.onFailure { Log.w(TAG, "GraphHopper provider unavailable: ${it.message}") }.getOrNull()
             }
         val endpoint = BuildConfig.OTP_ENDPOINT.trim()
-        if (endpoint.isEmpty()) {
+        val motisEndpoint = BuildConfig.MOTIS_ENDPOINT.trim()
+        if (endpoint.isEmpty() && motisEndpoint.isEmpty()) {
             // No remote. When configured, GraphHopper occupies the fallback
             // slot: it is on-device, so no origin/destination leaves the device.
             val routing = if (graphHopper == null) local
                 else HybridRoutingProvider(local = local, remote = graphHopper)
             return engine(AtlasProviders(routing = routing))
         }
-        val remote = OpenTripPlannerRoutingProvider(
-            baseUrl = endpoint,
-            feedId = feedId,
-            transport = HttpRoutingTransport(),
-            network = network,
-        )
+        // R9: MOTIS/Transitous as the second online leg, after OTP. When only
+        // MOTIS is configured it occupies the remote slot directly; when both
+        // are configured OTP answers first and MOTIS covers what OTP cannot.
+        // Blank by default: off unless the build opts in, like OTP. An
+        // operator builds with -Pintellitrip.motisEndpoint=
+        // https://api.transitous.org (community instance, usage policy, no
+        // SLA; Twin Cities coverage unverified).
+        val remote: com.intellitrip.contracts.RoutingProvider
+        val secondaryRemote: com.intellitrip.contracts.RoutingProvider?
+        if (endpoint.isNotEmpty()) {
+            remote = OpenTripPlannerRoutingProvider(
+                baseUrl = endpoint,
+                feedId = feedId,
+                transport = HttpRoutingTransport(),
+                network = network,
+            )
+            secondaryRemote = motisEndpoint.takeIf { it.isNotEmpty() }?.let {
+                MotisRoutingProvider(
+                    baseUrl = it,
+                    feedId = feedId,
+                    transport = HttpRoutingTransport(),
+                )
+            }
+        } else {
+            // Only MOTIS configured: it occupies the remote slot directly.
+            // (Both-empty returned above, so motisEndpoint is non-empty here.)
+            remote = MotisRoutingProvider(
+                baseUrl = motisEndpoint,
+                feedId = feedId,
+                transport = HttpRoutingTransport(),
+            )
+            secondaryRemote = null
+        }
         return engine(
             AtlasProviders(
-                routing = HybridRoutingProvider(local = local, remote = remote, localFallback = graphHopper),
+                routing = HybridRoutingProvider(
+                    local = local,
+                    remote = remote,
+                    localFallback = graphHopper,
+                    secondaryRemote = secondaryRemote,
+                ),
             ),
         )
     }
