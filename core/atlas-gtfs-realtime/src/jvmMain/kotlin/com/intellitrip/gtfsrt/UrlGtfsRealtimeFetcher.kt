@@ -1,13 +1,17 @@
 package com.intellitrip.gtfsrt
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * JVM HTTP actual: synchronous `HttpURLConnection` GET. Non-200 surfaces as
- * [IOException] (as before); the polling client maps fetcher failures to
- * [com.intellitrip.contracts.ProviderResult.NetworkFailure].
+ * JVM HTTP actual: synchronous `HttpURLConnection` GET. Non-200/304 surfaces
+ * as [IOException] (as before); the polling client maps fetcher failures to
+ * [com.intellitrip.contracts.ProviderResult.NetworkFailure]. Conditional
+ * requests (audit T2-m9) send `If-None-Match` when a validator is supplied
+ * and surface `304 Not Modified` as [ConditionalFetchResult.NotModified].
  */
 actual class UrlGtfsRealtimeFetcher actual constructor(
     connectTimeoutMillis: Int,
@@ -23,7 +27,21 @@ actual class UrlGtfsRealtimeFetcher actual constructor(
     private val userAgent: String = userAgent
     private val authHeaderProvider: () -> String? = authHeaderProvider
 
-    actual override fun fetch(url: String): ByteArray {
+    actual override fun fetch(url: String): ByteArray =
+        when (val result = execute(url, ifNoneMatch = null)) {
+            is ConditionalFetchResult.Modified -> result.bytes
+            is ConditionalFetchResult.NotModified ->
+                throw IOException("Unexpected HTTP 304 for $url")
+        }
+
+    override suspend fun fetchConditional(
+        url: String,
+        ifNoneMatch: String?,
+    ): ConditionalFetchResult = withContext(Dispatchers.IO) {
+        execute(url, ifNoneMatch)
+    }
+
+    private fun execute(url: String, ifNoneMatch: String?): ConditionalFetchResult {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "GET"
@@ -31,11 +49,22 @@ actual class UrlGtfsRealtimeFetcher actual constructor(
             connection.readTimeout = readTimeoutMillis
             connection.setRequestProperty("User-Agent", userAgent)
             authHeaderProvider()?.let { connection.setRequestProperty("Authorization", it) }
-            val status = connection.responseCode
-            if (status != HttpURLConnection.HTTP_OK) {
-                throw IOException("Unexpected HTTP $status for $url")
+            if (!ifNoneMatch.isNullOrBlank()) {
+                connection.setRequestProperty("If-None-Match", ifNoneMatch)
             }
-            return connection.inputStream.use { it.readBytes() }
+            val status = connection.responseCode
+            // getHeaderField lookup is case-insensitive: HTTP field names
+            // are, regardless of the casing the server sent.
+            val etag = connection.getHeaderField("ETag")?.takeIf { it.isNotBlank() }
+            return when (status) {
+                HttpURLConnection.HTTP_NOT_MODIFIED ->
+                    ConditionalFetchResult.NotModified(etag)
+                HttpURLConnection.HTTP_OK -> ConditionalFetchResult.Modified(
+                    bytes = connection.inputStream.use { it.readBytes() },
+                    etag = etag,
+                )
+                else -> throw IOException("Unexpected HTTP $status for $url")
+            }
         } finally {
             connection.disconnect()
         }

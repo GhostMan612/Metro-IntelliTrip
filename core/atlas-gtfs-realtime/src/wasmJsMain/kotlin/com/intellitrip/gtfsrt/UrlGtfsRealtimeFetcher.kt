@@ -41,4 +41,36 @@ actual class UrlGtfsRealtimeFetcher actual constructor(
             throw GtfsRealtimeException("fetch failed: ${e.message}", e)
         }
     }
+
+    /**
+     * Conditional fetch (audit T2-m9) over the browser bridge's
+     * status-aware response. `If-None-Match` is sent only when a validator
+     * is stored; the bridge reads the response `ETag` via
+     * `Headers.get('ETag')`, which returns null when CORS does not expose
+     * the header — the result then carries no ETag and polling gracefully
+     * stays on the unconditional path.
+     */
+    override suspend fun fetchConditional(
+        url: String,
+        ifNoneMatch: String?,
+    ): ConditionalFetchResult {
+        val headers = buildList {
+            add("User-Agent" to userAgent)
+            authHeaderProvider()?.let { add("Authorization" to it) }
+            if (!ifNoneMatch.isNullOrBlank()) {
+                add("If-None-Match" to ifNoneMatch)
+            }
+        }.toMap()
+        val response = try {
+            com.intellitrip.contracts.platformFetchResponse(url, headers)
+        } catch (e: Exception) {
+            throw GtfsRealtimeException("fetch failed: ${e.message}", e)
+        }
+        val etag = conditionalEtag(response.headers)
+        return when (response.status) {
+            304 -> ConditionalFetchResult.NotModified(etag)
+            200 -> ConditionalFetchResult.Modified(response.body, etag)
+            else -> throw GtfsRealtimeException("Unexpected HTTP ${response.status} for $url")
+        }
+    }
 }

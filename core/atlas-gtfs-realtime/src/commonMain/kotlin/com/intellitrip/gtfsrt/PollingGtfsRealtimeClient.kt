@@ -28,6 +28,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
@@ -50,6 +52,24 @@ fun interface GtfsRealtimeFetcher {
      */
     suspend fun fetchAsync(url: String): ByteArray =
         kotlinx.coroutines.withContext(ioDispatcherForFetch()) { fetch(url) }
+
+    /**
+     * Conditional variant (audit T2-m9): fetch [url], sending
+     * `If-None-Match: [ifNoneMatch]` when a validator is supplied, and
+     * report whether the payload changed.
+     *
+     * The default implementation preserves the legacy unconditional
+     * behavior — a plain [fetchAsync] reported as
+     * [ConditionalFetchResult.Modified] with no ETag — so existing
+     * fetchers, fakes, and SAM lambdas keep compiling and behaving
+     * exactly as before. Platform fetchers override this to send the
+     * validator and honor `304 Not Modified`.
+     */
+    suspend fun fetchConditional(
+        url: String,
+        ifNoneMatch: String? = null,
+    ): ConditionalFetchResult =
+        ConditionalFetchResult.Modified(fetchAsync(url), etag = null)
 
     private fun ioDispatcherForFetch(): kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default
 }
@@ -267,6 +287,18 @@ class PollingGtfsRealtimeClient(
 
     private val mapper = GtfsRealtimeMapper(feedId)
 
+    // Conditional-fetch state (audit T2-m9), keyed by feed URL so
+    // TripUpdates, VehiclePositions and ServiceAlerts never share a
+    // validator or a cached snapshot.
+    private val conditionalLock = Mutex()
+    private val etagsByUrl = mutableMapOf<String, String>()
+    private val snapshotsByUrl = mutableMapOf<String, CachedSnapshot>()
+
+    private class CachedSnapshot(
+        val feed: RtFeedMessage,
+        val sourceTimestamp: Instant?,
+    )
+
     fun vehiclePositions(): Flow<ProviderResult<List<Vehicle>>> =
         poll(urls.vehiclePositions, mapper::vehicles)
 
@@ -285,45 +317,108 @@ class PollingGtfsRealtimeClient(
                     // acquisition and parsing run off the caller's thread so callers
                     // may collect from the main dispatcher without blocking it.
                     withContext(ioDispatcher) {
-                        val bytes = try {
-                            fetcher.fetchAsync(url)
+                        val storedEtag = conditionalLock.withLock { etagsByUrl[url] }
+                        val outcome = try {
+                            fetcher.fetchConditional(url, storedEtag)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             throw FetchFailure(e)
                         }
-                        val feed = decoder.decode(bytes)
-                        val sourceTimestamp = feed.headerTimestamp.takeIf { it > 0 }
-                            ?.let { Instant.fromEpochSeconds(it) }
-                        val freshness = FreshnessMetadata(
-                            sourceTimestamp = sourceTimestamp,
-                            fetchedAt = fetchedAt,
-                            age = fetchedAt - (sourceTimestamp ?: fetchedAt),
-                            providerId = providerId,
-                        )
-                        // M8: feed-level TTL. A frozen feed (fixed header
-                        // timestamp, HTTP 200) used to arrive as a plain
-                        // Success and render stale LIVE ETAs indefinitely.
-                        // Past the TTL it is StaleSuccess instead — the
-                        // data is still delivered (consumers keep the last
-                        // snapshot), but it is labelled stale. A feed with
-                        // no header timestamp at all has unknowable age and
-                        // is stale by the same rule the vehicle path uses
-                        // (missing timestamp -> DISTANT_PAST): unknown age
-                        // is not fresh. A header dated in the future
-                        // (provider clock ahead of the device) yields a
-                        // negative age and stays Success.
-                        val feedAge = sourceTimestamp?.let { fetchedAt - it }
-                        if (feedAge == null || feedAge.inWholeSeconds > FEED_TTL_SECONDS) {
-                            ProviderResult.StaleSuccess(
-                                data = transform(feed),
-                                freshness = freshness,
-                            )
-                        } else {
-                            ProviderResult.Success(
-                                data = transform(feed),
-                                freshness = freshness,
-                            )
+                        when (outcome) {
+                            is ConditionalFetchResult.Modified -> {
+                                val feed = decoder.decode(outcome.bytes)
+                                val sourceTimestamp = feed.headerTimestamp.takeIf { it > 0 }
+                                    ?.let { Instant.fromEpochSeconds(it) }
+                                // Store validator + snapshot only after the
+                                // payload decoded: a malformed 200 must not
+                                // leave behind an ETag that suppresses the
+                                // retry that replaces it.
+                                conditionalLock.withLock {
+                                    val etag = outcome.etag?.takeIf { it.isNotBlank() }
+                                    if (etag != null) {
+                                        etagsByUrl[url] = etag
+                                    } else {
+                                        etagsByUrl.remove(url)
+                                    }
+                                    snapshotsByUrl[url] = CachedSnapshot(feed, sourceTimestamp)
+                                }
+                                val freshness = FreshnessMetadata(
+                                    sourceTimestamp = sourceTimestamp,
+                                    fetchedAt = fetchedAt,
+                                    age = fetchedAt - (sourceTimestamp ?: fetchedAt),
+                                    providerId = providerId,
+                                )
+                                // M8: feed-level TTL. A frozen feed (fixed header
+                                // timestamp, HTTP 200) used to arrive as a plain
+                                // Success and render stale LIVE ETAs indefinitely.
+                                // Past the TTL it is StaleSuccess instead — the
+                                // data is still delivered (consumers keep the last
+                                // snapshot), but it is labelled stale. A feed with
+                                // no header timestamp at all has unknowable age and
+                                // is stale by the same rule the vehicle path uses
+                                // (missing timestamp -> DISTANT_PAST): unknown age
+                                // is not fresh. A header dated in the future
+                                // (provider clock ahead of the device) yields a
+                                // negative age and stays Success.
+                                val feedAge = sourceTimestamp?.let { fetchedAt - it }
+                                if (feedAge == null || feedAge.inWholeSeconds > FEED_TTL_SECONDS) {
+                                    ProviderResult.StaleSuccess(
+                                        data = transform(feed),
+                                        freshness = freshness,
+                                    )
+                                } else {
+                                    ProviderResult.Success(
+                                        data = transform(feed),
+                                        freshness = freshness,
+                                    )
+                                }
+                            }
+
+                            is ConditionalFetchResult.NotModified -> {
+                                val cached = conditionalLock.withLock { snapshotsByUrl[url] }
+                                if (cached == null) {
+                                    // 304 with nothing cached is a malformed
+                                    // server/edge response: fail closed as a
+                                    // fetch error and drop the validator so
+                                    // the next poll starts unconditional.
+                                    // Never emit an empty snapshot.
+                                    conditionalLock.withLock { etagsByUrl.remove(url) }
+                                    throw FetchFailure(
+                                        GtfsRealtimeException(
+                                            "304 Not Modified for $url without a cached snapshot"
+                                        )
+                                    )
+                                }
+                                outcome.etag?.takeIf { it.isNotBlank() }?.let { refreshed ->
+                                    conditionalLock.withLock { etagsByUrl[url] = refreshed }
+                                }
+                                // The 304 reaffirms the cached snapshot at the
+                                // poll instant: freshness.fetchedAt is now, so
+                                // a live feed answering 304 does not decay to
+                                // StaleSuccess. Per-entity timestamps inside the
+                                // cached payload are untouched — consumers'
+                                // own aging windows still apply to them. A
+                                // cached feed whose age was never knowable
+                                // stays StaleSuccess: unknown age is not fresh.
+                                val freshness = FreshnessMetadata(
+                                    sourceTimestamp = cached.sourceTimestamp,
+                                    fetchedAt = fetchedAt,
+                                    age = fetchedAt - (cached.sourceTimestamp ?: fetchedAt),
+                                    providerId = providerId,
+                                )
+                                if (cached.sourceTimestamp == null) {
+                                    ProviderResult.StaleSuccess(
+                                        data = transform(cached.feed),
+                                        freshness = freshness,
+                                    )
+                                } else {
+                                    ProviderResult.Success(
+                                        data = transform(cached.feed),
+                                        freshness = freshness,
+                                    )
+                                }
+                            }
                         }
                     }
                 } catch (e: FetchFailure) {
