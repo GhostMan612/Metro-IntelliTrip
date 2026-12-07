@@ -1382,10 +1382,13 @@ class StaticNetworkPlannerTest {
         )
     }
 
-    // Audit M5 / Plan E Stage A acceptance: a null alighting arrival must
-    // never become a zero-duration leg, and a boarding with no time at all
-    // must be skipped with a logged reason — on the planner surface as
-    // well as the board. Fixtures are single-trip networks, so the journeys
+    // Audit M5 / Plan E Stage B acceptance: a departure-only alighting row
+    // gets its arrival from the shared interpolator (its own published
+    // departure), so the leg exists with the published span — never a
+    // zero-duration fabrication and never a silent skip. Rows the
+    // interpolator leaves null (leading/trailing/backwards gaps) are the
+    // ones skipped with a logged reason, on the planner surface as well
+    // as the board. Fixtures are single-trip networks, so the journeys
     // under test cannot be crowded out by the shared fixture trips
     // (maxJourneys = 5).
 
@@ -1426,7 +1429,7 @@ class StaticNetworkPlannerTest {
     )
 
     @Test
-    fun nullArrivalAtAlightingStopProducesNoZeroDurationLeg() {
+    fun departureOnlyAlightingArrivalIsInterpolatedFromDeparture() {
         // Control first: the same trip with a published arrival plans a
         // 10-minute direct leg, so the fixture would show the bug.
         val control = nullTimeTrip("T9", "08:00:00", "08:00:00", "08:10:00", "08:10:00")
@@ -1437,8 +1440,10 @@ class StaticNetworkPlannerTest {
         assertNotNull(controlLeg, "control fixture must plan one transit leg, got ${controlResult.data.map { it.id }}")
         assertEquals(10.minutes, controlLeg.duration)
 
-        // The null-arrival variant must plan no transit leg at all — the
-        // old code returned this trip as a zero-duration leg.
+        // Stage B: the departure-only S2 row is a partial row; the shared
+        // interpolator fills its arrival from its published departure
+        // (08:10), so the same 10-minute leg plans — interpolated, never
+        // zero-duration, and with no null-time skip reason.
         val reasons = mutableListOf<String>()
         val planner = StaticNetworkPlanner(
             nullTimeTrip("T9", "08:00:00", "08:00:00", null, "08:10:00"),
@@ -1447,25 +1452,31 @@ class StaticNetworkPlannerTest {
         )
         val result = runBlocking { planner.plan(s1ToS2Request()) }
         assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
-        assertTrue(
-            result.data.none { it.legs.any { leg -> leg is Leg.Transit } },
-            "a null alighting arrival must not produce a transit leg, got ${result.data.map { it.id }}",
+        val leg = result.data
+            .flatMap { it.legs }.filterIsInstance<Leg.Transit>().singleOrNull()
+        assertNotNull(leg, "departure-only alighting must plan via interpolation, got ${result.data.map { it.id }}")
+        assertEquals(10.minutes, leg.duration)
+        assertEquals(
+            LocalDateTime(2026, 10, 5, 8, 10).toInstant(RoutingFixtures.zone),
+            leg.arrival,
         )
         assertTrue(
-            result.data.flatMap { it.legs }.none { it.duration == Duration.ZERO },
-            "no zero-duration leg anywhere",
+            result.data.flatMap { it.legs }.filterIsInstance<Leg.Transit>().none { it.duration == Duration.ZERO },
+            "no zero-duration transit leg anywhere",
         )
         assertTrue(
-            reasons.any { it.contains("T9") && it.contains("null stop time") },
-            "the skip must be reported with a reason, got $reasons",
+            reasons.none { it.contains("T9") && it.contains("null stop time") },
+            "an interpolated partial row must not report a null-time skip, got $reasons",
         )
     }
 
     @Test
     fun bothTimesNullBoardingIsSkippedWithLoggedReason() {
-        // The only trip boards at S1 with neither time published. The
-        // planner must skip it — and say why — rather than silently
-        // returning "no journeys" with no trace of the feed gap.
+        // The only trip boards at S1 with neither time published — a
+        // leading gap with no preceding anchor, which interpolation
+        // leaves null by contract. The planner must skip it — and say
+        // why — rather than silently returning "no journeys" with no
+        // trace of the feed gap.
         val reasons = mutableListOf<String>()
         val planner = StaticNetworkPlanner(
             nullTimeTrip("T9", null, null, "08:10:00", "08:10:00"),
@@ -1511,7 +1522,7 @@ class StaticNetworkPlannerTest {
     }
 
     @Test
-    fun nullArrivalOnSecondLegSkipsTheTransferJourney() {
+    fun departureOnlySecondLegArrivalIsInterpolatedFromDeparture() {
         // Control: the same pair of trips with a published S3 arrival
         // plans a T1 -> T2 transfer journey.
         val controlJourneys = planSingleTransfer(nullArrivalTransferNetwork("08:25:00"))
@@ -1523,35 +1534,110 @@ class StaticNetworkPlannerTest {
             "control fixture must plan a T1 -> T2 transfer, got ${controlJourneys.map { it.id }}",
         )
 
-        // With the S3 arrival null, no journey may ride T2: the old code
-        // built a zero-duration second leg for it.
-        val reasons = mutableListOf<String>()
-        val planner = StaticNetworkPlanner(
-            nullArrivalTransferNetwork(null),
-            RoutingFixtures.zone,
-            onNullTimeSkip = { reasons += it },
-        )
-        val result = runBlocking { planner.plan(RoutingFixtures.request()) }
-        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        // Stage B: with the S3 arrival null but departure published, the
+        // shared interpolator fills the arrival from that departure, so
+        // the transfer leg plans with its published 13-minute span
+        // (08:12 -> 08:25) instead of being skipped or zero-duration.
+        val journeys = planSingleTransfer(nullArrivalTransferNetwork(null))
+        val secondLeg = journeys
+            .flatMap { it.legs }.filterIsInstance<Leg.Transit>()
+            .firstOrNull { it.tripKey == RoutingFixtures.tripB1.key }
+        assertNotNull(secondLeg, "interpolated second leg must plan, got ${journeys.map { it.id }}")
+        assertEquals(13.minutes, secondLeg.duration)
+        assertEquals(LocalDateTime(2026, 10, 5, 8, 25).toInstant(RoutingFixtures.zone), secondLeg.arrival)
         assertTrue(
-            result.data.flatMap { it.legs }.filterIsInstance<Leg.Transit>()
-                .none { it.tripKey == RoutingFixtures.tripB1.key },
-            "no journey may ride the null-arrival trip, got ${result.data.map { it.id }}",
-        )
-        // Transit legs only: the access walk is legitimately zero-length
-        // when the request origin stands exactly at the boarding stop
-        // (this fixture's origin is S1's own coordinates), so a blanket
-        // "no zero-duration leg" check would fail on a real walk, not on
-        // a fabricated transit leg — the thing audit M5 is about.
-        assertTrue(
-            result.data.flatMap { it.legs }.filterIsInstance<Leg.Transit>()
+            journeys.flatMap { it.legs }.filterIsInstance<Leg.Transit>()
                 .none { it.duration == Duration.ZERO },
             "no zero-duration transit leg anywhere",
         )
-        assertTrue(
-            reasons.any { it.contains("T2") && it.contains("null stop time") },
-            "the skip must be reported with a reason, got $reasons",
+    }
+
+    // Plan E Stage B integration: an interior both-null stop boards at the
+    // shared interpolator's time (Tier 1 shape distances in this fixture),
+    // and a realtime update at that stop annotates over the interpolated
+    // schedule without rewriting it. The departure board runs the same
+    // engine, so its S2 time is the same 08:10 (asserted board-side in
+    // DepartureBoardTest).
+    private fun interpolatedGapNetwork(): RoutingNetwork {
+        val trip = com.intellitrip.domain.Trip(
+            key = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "T9"),
+            routeKey = RoutingFixtures.routeA.key,
+            serviceKey = RoutingFixtures.tripA1.serviceKey,
+            headsign = null, directionId = 0, blockId = null, shapeKey = null, wheelchairAccessible = null,
         )
+        fun time(value: String?) = value?.let { com.intellitrip.domain.GtfsServiceTime.parse(it) }
+        val times = listOf(
+            com.intellitrip.domain.StopTime(trip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S1"), 1, null, time("08:00:00"), null, null, null, 0.0),
+            com.intellitrip.domain.StopTime(trip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"), 2, null, null, null, null, null, 5.0),
+            com.intellitrip.domain.StopTime(trip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S3"), 3, time("08:20:00"), time("08:20:00"), null, null, null, 10.0),
+        )
+        return RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = RoutingFixtures.network.stops,
+            trips = listOf(trip),
+            stopTimes = times,
+        )
+    }
+
+    private fun s2ToS3Request() = com.intellitrip.domain.TripPlanRequest(
+        origin = GeoPoint(44.9860, -93.2650),
+        destination = GeoPoint(44.9950, -93.2650),
+        departAt = LocalDateTime(2026, 10, 5, 7, 0).toInstant(RoutingFixtures.zone),
+        arriveBy = null,
+        maxTransfers = 1,
+    )
+
+    @Test
+    fun interiorNullStopBoardsAtInterpolatedTime() {
+        val network = interpolatedGapNetwork()
+        val planner = StaticNetworkPlanner(network, RoutingFixtures.zone)
+        val result = runBlocking { planner.plan(s2ToS3Request()) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        val leg = result.data
+            .flatMap { it.legs }.filterIsInstance<Leg.Transit>()
+            .firstOrNull { it.fromStopKey.stopId == "S2" }
+        assertNotNull(leg, "interior null stop must board via interpolation, got ${result.data.map { it.id }}")
+        assertEquals(com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"), leg.fromStopKey)
+        assertEquals(LocalDateTime(2026, 10, 5, 8, 10).toInstant(RoutingFixtures.zone), leg.departure)
+        assertEquals(LocalDateTime(2026, 10, 5, 8, 20).toInstant(RoutingFixtures.zone), leg.arrival)
+        assertEquals(10.minutes, leg.duration)
+        // Agreement with the shared engine the departure board uses.
+        val expected = com.intellitrip.domain.interpolateStopTimes(
+            network.stopTimesFor(com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "T9")),
+        ) { stopKey -> network.stopsByKey[stopKey]?.location }
+        assertEquals(8 * 3600 + 600, expected.stopTimes[1].departureTime?.secondsSinceServiceDayStart)
+        assertTrue(2 in expected.interpolatedSequences)
+    }
+
+    @Test
+    fun realtimeUpdateAnnotatesInterpolatedBoarding() {
+        val network = interpolatedGapNetwork()
+        val planner = StaticNetworkPlanner(network, RoutingFixtures.zone)
+        val delayed = TripUpdate(
+            tripKey = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "T9"),
+            routeKey = RoutingFixtures.routeA.key,
+            vehicleKey = null,
+            directionId = 0,
+            startDate = null,
+            startTime = null,
+            timestamp = Instant.DISTANT_PAST,
+            scheduleRelationship = com.intellitrip.domain.ScheduleRelationship.SCHEDULED,
+            stopTimeUpdates = listOf(
+                StopTimeUpdate(com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"), null, 300, stopSequence = 2),
+            ),
+        )
+        val result = planner.planWithRealtime(s2ToS3Request(), listOf(delayed))
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        val leg = result.data
+            .flatMap { it.legs }.filterIsInstance<Leg.Transit>()
+            .firstOrNull { it.fromStopKey.stopId == "S2" }
+        assertNotNull(leg, "realtime-annotated interpolated leg must plan, got ${result.data.map { it.id }}")
+        // The interpolated schedule stays the base; realtime annotates it.
+        assertEquals(LocalDateTime(2026, 10, 5, 8, 10).toInstant(RoutingFixtures.zone), leg.scheduledDeparture)
+        assertEquals(300, leg.delaySeconds)
+        assertEquals(com.intellitrip.domain.RealtimeStatus.DELAYED, leg.realtimeStatus)
     }
 
     // Audit M13 / Plan M acceptance: a slower 0-transfer direct bus must

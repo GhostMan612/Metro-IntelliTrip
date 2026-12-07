@@ -13,6 +13,7 @@ import com.intellitrip.domain.Frequency
 import com.intellitrip.domain.GeoPoint
 import com.intellitrip.domain.GeoMath
 import com.intellitrip.domain.GtfsServiceTime
+import com.intellitrip.domain.interpolateStopTimes
 import com.intellitrip.domain.JourneyOption
 import com.intellitrip.domain.Leg
 import com.intellitrip.domain.RealtimeStatus
@@ -203,8 +204,9 @@ class StaticNetworkPlanner(
     override val providerId: String = "static-network",
     /**
      * Called with a human-readable reason whenever a boarding or a leg is
-     * skipped because the feed published no time for it (audit M5 / Plan E
-     * Stage A). The planner is KMP common code with no logging framework,
+     * skipped because no usable time remains after Plan E Stage B
+     * interpolation (leading/trailing/backwards gaps stay null). The
+     * planner is KMP common code with no logging framework,
      * so the reason is delivered here: the app wires it to logcat, and
      * tests collect it. Null by default — no behaviour change for callers
      * that do not care why a trip was skipped.
@@ -372,7 +374,7 @@ class StaticNetworkPlanner(
                 checkCancelled()
                 if (!stepFreeAllowsTrip(trip, request)) continue
                 if (!context.isServiceActive(trip.serviceKey)) continue
-                val times = network.stopTimesFor(trip.key)
+                val times = context.interpolatedTimes(trip.key)
                 if (times.isEmpty()) continue
                 val boardIndex = times.indexOfFirst { it.stopKey == origin.stop.key }
                 if (boardIndex < 0) continue
@@ -382,12 +384,12 @@ class StaticNetworkPlanner(
                 // repetition as its own candidate (bounded, window-filtered).
                 for ((board, shiftedTimes) in expandedRuns(trip.key, times, boardIndex, checkCancelled)) {
                     checkCancelled()
-                    // Audit M5 / Plan E Stage A: a boarding with no
-                    // departure time is skipped, never invented — and the
-                    // skip carries a reason instead of happening silently.
-                    // A row with an arrival but no departure is skipped
-                    // here too: the planner boards on published departures
-                    // only (the board may still show it as approximate).
+                    // Plan E Stage B: [times] already passed through the
+                    // shared interpolator, so this departure may be an
+                    // interpolated estimate shared with the departure
+                    // board. Only a still-null departure (leading gap, or
+                    // a backwards anchor span) is skipped — with a reason,
+                    // never silently.
                     val boardInstant = board.departureTime?.instantOn(serviceDate, effectiveZone)
                     if (boardInstant == null) {
                         onNullTimeSkip?.invoke(
@@ -573,6 +575,7 @@ class StaticNetworkPlanner(
         )
         private val activeServiceMemo = HashMap<ServiceKey, Boolean>()
         private val tripsAtMemo = HashMap<StopKey, List<Trip>>()
+        private val interpolatedTimesMemo = HashMap<TripKey, List<com.intellitrip.domain.StopTime>>()
         private val destinationServiceMemo = HashMap<StopKey, Boolean>()
         private val transferServiceMemo = HashMap<TransferServiceKey, Boolean>()
 
@@ -637,6 +640,22 @@ class StaticNetworkPlanner(
             checkCancelled()
             return tripsAtMemo.getOrPut(stop) { network.tripsServing(stop) }
         }
+
+        /**
+         * Stop times for [tripKey] with interior nulls interpolated by the
+         * shared Plan E Stage B engine (atlas-domain), memoized per plan.
+         * The departure board runs the same engine over the same rows, so
+         * boarding and alighting times agree by construction. Rows the
+         * engine leaves null (leading/trailing/backwards gaps) stay null
+         * and are skipped with a reason at the call sites.
+         */
+        fun interpolatedTimes(tripKey: TripKey): List<com.intellitrip.domain.StopTime> =
+            interpolatedTimesMemo.getOrPut(tripKey) {
+                checkCancelled()
+                interpolateStopTimes(network.stopTimesFor(tripKey)) { stopKey ->
+                    network.stopsByKey[stopKey]?.location
+                }.stopTimes
+            }
 
         /** True when some trip serving [stop] can reach the destination. */
         fun destinationServiceAt(stop: StopKey): Boolean =
@@ -1204,7 +1223,7 @@ class StaticNetworkPlanner(
                 // step-free onward leg, however early it departs.
                 if (stepFree && trip.wheelchairAccessible == 2) continue
                 if (trip.key == firstAlight.tripKey) continue
-                val times = network.stopTimesFor(trip.key)
+                val times = context.interpolatedTimes(trip.key)
                 if (times.isEmpty()) continue
                 // Consider every stop at this boarding stop, expanded for frequencies.
                 // A stop that prohibits pickup can never be a boarding point.
@@ -1217,9 +1236,9 @@ class StaticNetworkPlanner(
                     val departureSeconds =
                         candidate.departureTime?.secondsSinceServiceDayStart?.toLong()
                     if (departureSeconds == null) {
-                        // Audit M5 / Plan E Stage A: same rule as the
-                        // first-leg boarding above — a connection boarding
-                        // with no departure time is skipped with a reason.
+                        // Plan E Stage B: same rule as first-leg boarding —
+                        // interpolated template times reach here; only a
+                        // still-null departure is skipped, with a reason.
                         onNullTimeSkip?.invoke(
                             "skipped connection boarding with no departure time: " +
                                 "trip=${trip.key.tripId} stop=${candidate.stopKey.stopId} " +
@@ -1264,9 +1283,9 @@ class StaticNetworkPlanner(
         val templateDeparture =
             templateBoard.departureTime?.secondsSinceServiceDayStart?.toLong()
         if (templateDeparture == null) {
-            // Audit M5 / Plan E Stage A: a template run with no boarding
-            // time cannot be caught, so it yields no candidate — with a
-            // reason, not silently.
+            // Plan E Stage B: a template boarding time that interpolation
+            // left null (no anchor on one side, or a backwards span) yields
+            // no candidate — with a reason, not silently.
             onNullTimeSkip?.invoke(
                 "skipped connection boarding with no departure time: " +
                     "trip=${tripKey.tripId} stop=${templateBoard.stopKey.stopId} " +
@@ -1281,8 +1300,9 @@ class StaticNetworkPlanner(
         val firstDeparture =
             times.firstOrNull()?.departureTime?.secondsSinceServiceDayStart?.toLong()
         if (firstDeparture == null) {
-            // Audit M5 / Plan E Stage A: a frequency template whose first
-            // stop carries no departure cannot be anchored to a run start.
+            // Plan E Stage B: a frequency template whose first stop still
+            // carries no departure after interpolation (leading gap)
+            // cannot be anchored to a run start.
             onNullTimeSkip?.invoke(
                 "skipped frequency template with no first departure: trip=${tripKey.tripId}",
             )
@@ -1360,13 +1380,14 @@ class StaticNetworkPlanner(
     }
 
     /**
-     * One transit leg, or null when the feed published no time for it.
+     * One transit leg, or null when no usable time remains for it.
      *
-     * Audit M5 / Plan E Stage A: a null alighting arrival used to become
-     * `arrival = departure` — a zero-duration leg the feed never
-     * published — and a null boarding departure became
-     * `Instant.DISTANT_PAST`. Both are fabrications; a leg with no
-     * published times is skipped instead, with a reason. Callers treat a
+     * Audit M5 / Plan E: a null alighting arrival must never become a
+     * zero-duration leg, and a null boarding departure must never become
+     * `Instant.DISTANT_PAST`. Stage B interpolation (shared with the
+     * departure board) fills interior gaps and partial rows before this
+     * point; rows it leaves null — leading/trailing gaps and backwards
+     * anchor spans — skip the leg instead, with a reason. Callers treat a
      * null leg as "this journey does not exist".
      */
     private fun transitLeg(

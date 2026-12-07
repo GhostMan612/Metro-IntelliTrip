@@ -73,9 +73,10 @@ data class Departure(
     /** Straight-line walk time in minutes at 1.35 m/s, when distance is known. */
     val walkMinutes: Int? = null,
     /**
-     * True when [scheduledTime] was borrowed from the row's arrival time
-     * because the feed published no departure time (audit M5 / Plan E
-     * Stage A). The time is approximate, never a published departure.
+     * True when [scheduledTime] is an interpolated estimate from the shared
+     * Plan E Stage B engine (a stop time the feed did not publish), or was
+     * borrowed from the row's arrival time on the direct-call path. The
+     * time is approximate, never a published departure.
      * Kept last so existing positional constructions keep compiling.
      */
     val isApproximate: Boolean = false,
@@ -260,11 +261,11 @@ object DepartureBoard {
         /** Frequency run start, used to match a stop update to its run. */
         val frequencyRunStartSeconds: Int? = null,
         /**
-         * True when [departure] was borrowed from the row's arrival time
-         * because the feed published no departure time (audit M5 / Plan E
-         * Stage A). A borrowed time is approximate: it is never presented
-         * as a published departure. Stage B may supply real interpolated
-         * times; until then this is the only borrowing the board does.
+         * True when [departure] is an interpolated estimate from the shared
+         * Plan E Stage B engine (or, on the direct-call path, borrowed from
+         * the row's arrival time because the feed published no departure
+         * time). An interpolated time is approximate: it is never presented
+         * as a published departure.
          * Kept last so existing positional constructions keep compiling.
          */
         val isApproximate: Boolean = false,
@@ -292,11 +293,11 @@ object DepartureBoard {
         /** Static `stop_sequence` of the stop-time row being expanded. */
         stopSequence: Int? = null,
         /**
-         * True when [serviceTime] was borrowed from the row's arrival time
-         * because the feed published no departure time (audit M5 / Plan E
-         * Stage A). Carried onto every occurrence so the board can mark
-         * the departure approximate instead of presenting a borrowed time
-         * as published.
+         * True when [serviceTime] is an interpolated estimate from the
+         * shared Plan E Stage B engine (or borrowed from the row's arrival
+         * time on the direct-call path). Carried onto every occurrence so
+         * the board can mark the departure approximate instead of
+         * presenting an estimate as published.
          */
         isApproximate: Boolean = false,
     ): List<ScheduledDeparture> {
@@ -393,17 +394,34 @@ object DepartureBoard {
         serviceTime.instantOn(serviceDate, zone)
 
     /**
-     * The boardable time for one stop-time row (audit M5 / Plan E Stage A).
+     * The boardable time for one stop-time row.
      *
-     * The published departure wins. A row with an arrival but no departure
-     * still boards at the arrival time, marked [BoardTime.isApproximate]
-     * so the board never presents a borrowed time as published. A row with
-     * neither time cannot be boarded and resolves to null: the caller
-     * drops it with a logged reason instead of silently.
+     * With [isInterpolated] false (the direct-call path): the published
+     * departure wins exactly; a row with an arrival but no departure
+     * boards at the arrival time, marked [BoardTime.isApproximate] so the
+     * board never presents a borrowed time as published.
+     *
+     * With [isInterpolated] true: the row already passed through the
+     * shared Plan E Stage B engine
+     * ([com.intellitrip.domain.interpolateStopTimes]), so whichever time
+     * it now carries — departure preferred — is an interpolated estimate
+     * and is always marked approximate. The planner runs the same engine
+     * over the same rows, so board and planner times agree while both
+     * stay honest about provenance.
+     *
+     * A row with neither time cannot be boarded and resolves to null: the
+     * caller drops it with a logged reason instead of silently.
      */
     data class BoardTime(val time: GtfsServiceTime, val isApproximate: Boolean)
 
-    fun boardTime(stopTime: com.intellitrip.domain.StopTime): BoardTime? {
+    fun boardTime(
+        stopTime: com.intellitrip.domain.StopTime,
+        isInterpolated: Boolean = false,
+    ): BoardTime? {
+        if (isInterpolated) {
+            val time = stopTime.departureTime ?: stopTime.arrivalTime ?: return null
+            return BoardTime(time, isApproximate = true)
+        }
         stopTime.departureTime?.let { return BoardTime(it, isApproximate = false) }
         val arrival = stopTime.arrivalTime ?: return null
         return BoardTime(arrival, isApproximate = true)

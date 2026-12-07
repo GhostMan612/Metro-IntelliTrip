@@ -953,6 +953,7 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
         val routesByKey = feed.routes.associate { it.key.routeId to it }
         val tripsByKey = feed.trips.associate { it.key.tripId to it }
         val frequenciesByTrip = feed.frequencies.groupBy { it.tripKey.tripId }
+        val stopCoordinates = feed.stops.associate { it.key to it.location }
         // GTFS times are agency-local, not device-local. Use the feed's zone so
         // a device in another timezone does not shift every departure.
         val agencyZone = feed.agencies.firstOrNull { it.timezone != null }?.timezone
@@ -979,6 +980,9 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
             val index = reader
             // Template first-departure per frequency trip, cached for this board.
             val firstDepartureSec = mutableMapOf<String, Int>()
+            // Interpolated stop times per trip (Plan E Stage B shared engine),
+            // cached for this board build; the planner runs the same engine.
+            val interpolatedByTrip = mutableMapOf<String, com.intellitrip.domain.InterpolatedStopTimes>()
             com.intellitrip.ui.DepartureBoard.build(
                 now = now,
                 origin = origin,
@@ -986,20 +990,28 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                 radiusMeters = NEARBY_RADIUS_METERS,
                 departuresFor = { stop ->
                     index.tripsServing(stop.key).flatMap { tripKey ->
+                        val interpolated = interpolatedByTrip.getOrPut(tripKey.tripId) {
+                            com.intellitrip.domain.interpolateStopTimes(
+                                index.stopTimesFor(tripKey) { stopId ->
+                                    com.intellitrip.domain.StopKey(feed.feedId, stopId)
+                                },
+                            ) { stopCoordinates[it] }
+                        }
                         com.intellitrip.ui.DepartureBoard.boardableRowsAt(
-                            index.stopTimesFor(tripKey) { stopId ->
-                                com.intellitrip.domain.StopKey(feed.feedId, stopId)
-                            },
+                            interpolated.stopTimes,
                             stop.key,
-                        )
-                    }.flatMap { stopTime ->
+                        ).map { row -> row to interpolated }
+                    }.flatMap { (stopTime, interpolated) ->
                         val trip = tripsByKey[stopTime.tripKey.tripId] ?: return@flatMap emptyList()
-                        // Audit M5 / Plan E Stage A: resolve the board time
-                        // through DepartureBoard.boardTime, so a departure
-                        // borrowed from the arrival is marked approximate
-                        // and a row with neither time is dropped with a
-                        // logged reason instead of silently.
-                        val boardTime = com.intellitrip.ui.DepartureBoard.boardTime(stopTime)
+                        // Plan E Stage B: rows already passed through the
+                        // shared interpolator above, so a filled time is
+                        // marked approximate via the interpolated set; a
+                        // row the engine left with neither time is dropped
+                        // with a logged reason instead of silently.
+                        val boardTime = com.intellitrip.ui.DepartureBoard.boardTime(
+                            stopTime,
+                            isInterpolated = stopTime.stopSequence in interpolated.interpolatedSequences,
+                        )
                         if (boardTime == null) {
                             Log.w(
                                 TAG,
@@ -1020,9 +1032,8 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                             null
                         } else {
                             firstDepartureSec.getOrPut(stopTime.tripKey.tripId) {
-                                index.stopTimesFor(stopTime.tripKey) { stopId ->
-                                    com.intellitrip.domain.StopKey(feed.feedId, stopId)
-                                }.minByOrNull { it.stopSequence }
+                                interpolatedByTrip.getValue(stopTime.tripKey.tripId).stopTimes
+                                    .minByOrNull { it.stopSequence }
                                     ?.let { it.departureTime ?: it.arrivalTime }
                                     ?.secondsSinceServiceDayStart
                                     ?: scheduled.secondsSinceServiceDayStart
@@ -1050,9 +1061,8 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                             // for frequency runs too.
                             val boardTemplate = scheduled.instantOn(date, agencyZone)
                             val runShift = occurrence.departure - boardTemplate
-                            val tripStops = index.stopTimesFor(stopTime.tripKey) { stopId ->
-                                com.intellitrip.domain.StopKey(feed.feedId, stopId)
-                            }.map { row ->
+                            val tripStops = interpolatedByTrip.getValue(stopTime.tripKey.tripId).stopTimes
+                                .map { row ->
                                 val template = (row.departureTime ?: row.arrivalTime)
                                     ?.let { it.instantOn(date, agencyZone) }
                                 DepartureRealtime.TripStop(

@@ -2,6 +2,7 @@ package com.intellitrip.ui
 
 import com.intellitrip.domain.GeoPoint
 import com.intellitrip.domain.GtfsServiceTime
+import com.intellitrip.domain.interpolateStopTimes
 import com.intellitrip.domain.Route
 import com.intellitrip.domain.RouteKey
 import com.intellitrip.domain.FeedId
@@ -692,6 +693,45 @@ class DepartureBoardTest {
         assertNotNull(resolved)
         assertEquals(GtfsServiceTime.parse("08:06:00"), resolved!!.time)
         assertFalse(resolved.isApproximate)
+    }
+
+    // Plan E Stage B: a row the shared interpolator filled is approximate
+    // even though it now carries a departure time, and the board shows
+    // the interpolator's exact time.
+
+    @Test
+    fun interpolatedBoardTimeIsApproximateEvenWhenDeparturePresent() {
+        val resolved = DepartureBoard.boardTime(nullTimeRow("08:09:00", "08:10:00"), isInterpolated = true)
+        assertNotNull(resolved)
+        assertEquals(GtfsServiceTime.parse("08:10:00"), resolved!!.time)
+        assertTrue(resolved.isApproximate)
+    }
+
+    @Test
+    fun interpolatedGapRowUsesSharedEngineTimeMarkedApproximate() {
+        // Same fixture shape as the planner integration test
+        // (interiorNullStopBoardsAtInterpolatedTime): Tier 1 shape
+        // distances put S2 at 08:10, and the board shows that exact time
+        // marked approximate.
+        val tripKey = TripKey(feedId, "T1")
+        val rows = listOf(
+            StopTime(tripKey, StopKey(feedId, "S1"), 1, null, GtfsServiceTime.parse("08:00:00"), null, null, null, 0.0),
+            StopTime(tripKey, StopKey(feedId, "S2"), 2, null, null, null, null, null, 5.0),
+            StopTime(
+                tripKey, StopKey(feedId, "S3"), 3,
+                GtfsServiceTime.parse("08:20:00"), GtfsServiceTime.parse("08:20:00"),
+                null, null, null, 10.0,
+            ),
+        )
+        val interpolated = interpolateStopTimes(rows)
+        val s2 = interpolated.stopTimes.single { it.stopSequence == 2 }
+        val resolved = DepartureBoard.boardTime(
+            s2,
+            isInterpolated = 2 in interpolated.interpolatedSequences,
+        )
+        assertNotNull(resolved)
+        assertEquals(GtfsServiceTime.parse("08:10:00"), resolved!!.time)
+        assertTrue(resolved.isApproximate)
     }
 
     @Test

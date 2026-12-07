@@ -7,13 +7,11 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `5d865f9` — feat(qa): canonical QA D15 receipt schema,
-  emitter/validator, and CI gate (#50). This snapshot update is
-  carried by the M20 / Plan S change.
-- CI for #50: **success** (run 47722258651, Build and verify +
-  Instrumented tests, with `qa-run-receipt` artifact uploaded).
-  Local `gradlew.bat test` passes at `48fccf7` ancestry; the M20
-  change touches only test/CI/docs/tooling.
+- **master:** `a120281` — feat(ci): gtfs-validator gate and RealFeed
+  graceful skip (M20/Plan S, #51), on top of `5d865f9` (QA D15, #50).
+  This snapshot update is carried by the Plan E Stage B change.
+- CI for #51: **success** (run 47729537425, all three jobs green,
+  including the new GTFS validator job).
 
 ## Open pull requests and issues
 
@@ -80,7 +78,8 @@ verified parent head below; the snapshot commit itself is its child.
   Pareto-optimal selection (#42, M13), honest crow-flies walks
   (#44, M14 — 1.4x transfer safety factor, straight-line label,
   `bikes_allowed`), wheelchair step-free path (#45, M12),
-  lifecycle gate (#47, M15–M17), arrival-cue latch (#48, T4-m1).
+  lifecycle gate (#47, M15–M17), arrival-cue latch (#48, T4-m1),
+  QA D15 receipts (#50), gtfs-validator CI gate (#51, M20).
   Binary cache format is v4 (`bikes_allowed` in v3,
   `wheelchair_boarding` in v4).
 
@@ -103,6 +102,17 @@ verified parent head below; the snapshot commit itself is its child.
     `RealFeed*` tests skip via JUnit assumption only on
     fetch/transport failure; bytes-arrived decode/assertion
     failures still fail.
+  - **Plan E Stage B — complete.** One shared pure interpolator
+    (`interpolateStopTimes` in atlas-domain) fills interior null
+    stop times in service-day seconds via shape-distance →
+    Haversine → uniform-index tiers, used identically by
+    `StaticNetworkPlanner` and the departure board (interpolated
+    rows stay marked approximate on the board; realtime still
+    annotates over the interpolated schedule). Leading/trailing
+    and backwards gaps stay null and skip with a reason. Tier 1
+    needs `shape_dist_traveled`, which the disk stop-time index
+    does not store, so index-backed paths resolve through
+    Tiers 2–3.
   - **Geo D14:** pin the glyph builder to an exact version in
     `package.json`. No `package.json` in this repo (builder lives
     elsewhere); not actionable here.
