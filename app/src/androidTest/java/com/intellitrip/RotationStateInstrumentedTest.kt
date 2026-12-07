@@ -63,13 +63,15 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RotationStateInstrumentedTest {
 
+    // NOTE: AndroidComposeTestRule exposes no `scenario` property in Compose 1.7.2
+    // (BOM 2024.09.03); the ActivityScenario lives on the wrapped ActivityScenarioRule.
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
     /** The activity's retained ViewModel, read off its ViewModelStore. */
     private fun model(): IntelliTripViewModel {
         val holder = arrayOfNulls<IntelliTripViewModel>(1)
-        compose.scenario.onActivity { activity ->
+        compose.activityRule.scenario.onActivity { activity ->
             holder[0] = activity.viewModelStore
                 .get("com.intellitrip.IntelliTripViewModel") as IntelliTripViewModel
         }
@@ -90,7 +92,7 @@ class RotationStateInstrumentedTest {
     }
 
     private fun recreate() {
-        compose.scenario.recreate()
+        compose.activityRule.scenario.recreate()
         compose.waitForIdle()
     }
 
@@ -189,12 +191,12 @@ class RotationStateInstrumentedTest {
         awaitModel(what = "refresh poll running after second recreation") { it.isRefreshActive }
 
         // Background stops the poll; foreground restarts it exactly once.
-        compose.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         awaitModel(what = "refresh poll stopped on background") { !it.isRefreshActive }
         assertFalse(model().isRefreshActive)
         assertEquals(true, model().state.value.autoRefresh)
 
-        compose.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         awaitModel(what = "refresh poll restarted on foreground") { it.isRefreshActive }
         assertSame(retained, model())
     }
