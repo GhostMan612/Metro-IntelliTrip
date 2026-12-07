@@ -124,7 +124,7 @@ private fun IntelliTripContent(host: AtlasHost, model: IntelliTripViewModel) {
 
     var destination by rememberSaveable { mutableStateOf(Destination.Explore) }
     var departuresOpen by rememberSaveable { mutableStateOf(false) }
-    var advancedSheet by remember { mutableStateOf<com.intellitrip.ui.Sheet?>(null) }
+    var advancedSheet by rememberSaveable { mutableStateOf<com.intellitrip.ui.Sheet?>(null) }
 
     // Location permission is requested only when the user taps the locate button.
     // Nothing here runs at startup, so the app never asks before it has been used.
