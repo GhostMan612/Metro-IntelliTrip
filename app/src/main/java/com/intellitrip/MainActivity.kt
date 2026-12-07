@@ -372,6 +372,10 @@ private fun MapPane(
                 journeys = state.journeys,
                 departures = model.nearbyDepartures(),
                 now = Clock.System.now(),
+                // Static-feed lookups for the itinerary leg timeline.
+                stopsByKey = state.staticFeed?.stopsByKey ?: emptyMap(),
+                routesByKey = state.staticFeed?.routesByKey ?: emptyMap(),
+                tripsByKey = state.staticFeed?.tripsByKey ?: emptyMap(),
                 onDismiss = model::clearSelection,
                 onSaveStop = model::toggleSavedStop,
                 onSelectJourney = model::selectJourney,

@@ -37,7 +37,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.intellitrip.domain.JourneyOption
+import com.intellitrip.domain.Route
+import com.intellitrip.domain.RouteKey
 import com.intellitrip.domain.Stop
+import com.intellitrip.domain.StopKey
+import com.intellitrip.domain.Trip
+import com.intellitrip.domain.TripKey
 import com.intellitrip.domain.Vehicle
 import com.intellitrip.map.MapFeature
 import com.intellitrip.map.MapSelection
@@ -62,6 +67,12 @@ fun MapFeatureSheet(
     journeys: List<JourneyOption>,
     departures: List<Departure>,
     now: Instant,
+    /** Static-feed lookups for the itinerary leg timeline (stop names,
+     * headsigns, route colours, platforms). Empty when no feed is loaded;
+     * the timeline falls back to stop/route ids, never invented names. */
+    stopsByKey: Map<StopKey, Stop> = emptyMap(),
+    routesByKey: Map<RouteKey, Route> = emptyMap(),
+    tripsByKey: Map<TripKey, Trip> = emptyMap(),
     onDismiss: () -> Unit,
     onSaveStop: (Stop) -> Unit,
     onSelectJourney: (String) -> Unit,
@@ -85,6 +96,7 @@ fun MapFeatureSheet(
                     selection.feature, stops, vehicles, journeys, departures, now,
                     onSaveStop, onSelectJourney, onZoomToCluster, userLocation, onTrackVehicle,
                     trackedVehicleKey, trackingStatus, onStopTrackingVehicle,
+                    stopsByKey, routesByKey, tripsByKey,
                 )
 
                 is MapSelection.Ambiguous -> AmbiguousBody(
@@ -120,6 +132,9 @@ private fun SingleFeatureBody(
     trackedVehicleKey: com.intellitrip.domain.VehicleKey? = null,
     trackingStatus: String? = null,
     onStopTrackingVehicle: () -> Unit = {},
+    stopsByKey: Map<StopKey, Stop> = emptyMap(),
+    routesByKey: Map<RouteKey, Route> = emptyMap(),
+    tripsByKey: Map<TripKey, Trip> = emptyMap(),
 ) {
     when (feature) {
         is MapFeature.Stop -> {
@@ -153,6 +168,9 @@ private fun SingleFeatureBody(
             val journey = journeys.firstOrNull { it.id == feature.journeyId }
             JourneyDetailBody(
                 journey = journey,
+                stopsByKey = stopsByKey,
+                routesByKey = routesByKey,
+                tripsByKey = tripsByKey,
                 onShowOnMap = { journey?.let { onSelectJourney(it.id) } },
             )
         }
@@ -366,39 +384,15 @@ private fun describeAge(seconds: Long): String = when {
     else -> "${(seconds / 60).coerceAtLeast(1)} min ago"
 }
 
-/**
- * One itinerary line, in rider language.
- *
- * A walk is minutes and a distance, because that is all a rider needs to decide
- * whether to take it. A transit leg names the route and the stops, and states whether
- * it ran on time, delayed, or with no realtime data at all. Nothing here invents an
- * arrival: when the feed sent no prediction, the scheduled time is labelled as such.
- */
-private fun describeLeg(leg: com.intellitrip.domain.Leg): String = when (leg) {
-    is com.intellitrip.domain.Leg.WalkLeg ->
-        "Walk ${leg.duration.inWholeMinutes} min (${leg.meters.toInt()} m)"
-
-    is com.intellitrip.domain.Leg.Transit -> {
-        val route = leg.routeKey.routeId
-        val status = when (leg.realtimeStatus) {
-            com.intellitrip.domain.RealtimeStatus.ON_TIME -> "on time"
-            com.intellitrip.domain.RealtimeStatus.DELAYED -> "delayed ${leg.delaySecondsOrZero()}s"
-            com.intellitrip.domain.RealtimeStatus.EARLY -> "running early"
-            com.intellitrip.domain.RealtimeStatus.CANCELED -> "canceled"
-            com.intellitrip.domain.RealtimeStatus.NO_DATA -> "scheduled, no live data"
-            com.intellitrip.domain.RealtimeStatus.SCHEDULED -> "scheduled"
-        }
-        // A canceled leg is stated rather than hidden: someone already on their way to
-        // this platform needs to know now, not by discovering the service never runs.
-        "Route $route, ${leg.fromStopKey.stopId} to ${leg.toStopKey.stopId}, $status"
-    }
-
-    is com.intellitrip.domain.Leg.Other -> leg.label
-}
-
 /** Trip detail: the second half of rider flow C. */
 @Composable
-private fun JourneyDetailBody(journey: JourneyOption?, onShowOnMap: () -> Unit) {
+private fun JourneyDetailBody(
+    journey: JourneyOption?,
+    stopsByKey: Map<StopKey, Stop>,
+    routesByKey: Map<RouteKey, Route>,
+    tripsByKey: Map<TripKey, Trip>,
+    onShowOnMap: () -> Unit,
+) {
     Text(
         text = journey?.let { "${it.duration.inWholeMinutes} min trip" } ?: "Trip",
         style = MaterialTheme.typography.headlineMedium,
@@ -413,12 +407,21 @@ private fun JourneyDetailBody(journey: JourneyOption?, onShowOnMap: () -> Unit) 
         return
     }
 
+    // Leg timeline (REA pass 2, Digitransit B2): time column +
+    // mode-coloured rail + instructions, replacing the one-line-per-leg
+    // describeLeg list, which could name neither the stops nor the
+    // platform nor whether the time was live.
     LazyColumn(
         modifier = Modifier.heightIn(max = 320.dp),
         verticalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
-        items(journey.legs, key = { it.hashCode().toString() }) { leg ->
-            Text(text = describeLeg(leg), style = MaterialTheme.typography.bodyLarge)
+        item {
+            ItineraryDetailsContent(
+                journey = journey,
+                stopsByKey = stopsByKey,
+                routesByKey = routesByKey,
+                tripsByKey = tripsByKey,
+            )
         }
     }
     Spacer(Modifier.padding(top = Space.sm))

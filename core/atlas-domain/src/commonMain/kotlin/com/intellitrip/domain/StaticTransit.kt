@@ -48,6 +48,15 @@ data class Stop(
      * transfer the plan actually offers is checked.
      */
     val wheelchairBoarding: Int? = null,
+    /**
+     * GTFS `platform_code` (stops.txt): the platform, bay, or track the
+     * stop sits on (the live Metro Transit feed publishes bay letters
+     * such as "A" at transit centers; most stops publish none). Null
+     * when the feed omits the column. Shown in the itinerary leg
+     * timeline; never invented — a stop with no published platform
+     * shows none.
+     */
+    val platformCode: String? = null,
 )
 
 data class Trip(

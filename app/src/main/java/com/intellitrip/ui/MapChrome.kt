@@ -20,14 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DirectionsBus
-import androidx.compose.material.icons.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MyLocation
@@ -68,17 +64,12 @@ import com.intellitrip.domain.Focus
 import com.intellitrip.label
 import com.intellitrip.offline.BasemapPackage
 import com.intellitrip.presetResolution
-import com.intellitrip.ui.theme.Radii
-import com.intellitrip.ui.theme.Space
 import com.intellitrip.domain.GeoPoint
 import kotlinx.datetime.Clock
 
 /** Which overlay sheet is showing. Only one at a time, or none. */
 /** Sheets the floating controls can raise. Public so navigation can request one. */
 enum class Sheet { None, Data, Scope, Plan }
-
-/** Results shown in the plan sheet before it stops being scannable. */
-private const val MAX_RESULTS = 5
 
 /**
  * Destinations a rider can plan to. Each has scheduled service from the default
@@ -707,75 +698,25 @@ private fun PlanSheet(
     // Same rule the map uses to decide what to draw, so the highlighted card and the
     // drawn route can never disagree.
     val activeId = state.activeJourneyId()
-    if (!modeWalkOnly && !state.planning && state.journeys.isEmpty() && state.staticFeed != null) {
-        Text(
-            text = riderEmptyPlanMessage(state),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(vertical = 8.dp),
-        )
-    }
-    if (!modeWalkOnly) state.journeys.take(MAX_RESULTS).forEach { journey ->
-        val selected = journey.id == activeId
-        val transfersText = if (journey.transferCount == 0) "Direct" else "${journey.transferCount} transfer${if (journey.transferCount > 1) "s" else ""}"
-        Surface(
-            onClick = { onSelectJourney(journey.id) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),
-            shape = RoundedCornerShape(Radii.card),
-            color = if (selected) {
-                MaterialTheme.colorScheme.secondaryContainer
+    if (!modeWalkOnly) {
+        // Ranked comparison list (REA pass 2, Citymapper F1 + Digitransit
+        // A1/A3): summary cards over the planned journeys, the selected
+        // card expanding to the leg timeline. The empty state is the
+        // same rider wording as before, now owned by the list.
+        ItineraryList(
+            journeys = state.journeys,
+            selectedJourneyId = activeId,
+            arriveBy = state.planningTimeMode == PlanningTimeMode.ARRIVE_BY,
+            routesByKey = state.staticFeed?.routesByKey ?: emptyMap(),
+            stopsByKey = state.staticFeed?.stopsByKey ?: emptyMap(),
+            tripsByKey = state.staticFeed?.tripsByKey ?: emptyMap(),
+            emptyMessage = if (!state.planning && state.journeys.isEmpty() && state.staticFeed != null) {
+                riderEmptyPlanMessage(state)
             } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                null
             },
-        ) {
-            Column(modifier = Modifier.padding(Space.md)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = journeyHeadline(journey.departure, journey.arrival, journey.duration.inWholeMinutes),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    // Mode icons: walk / transit / walk.
-                    journey.legs.forEach { leg ->
-                        Icon(
-                            imageVector = when (leg) {
-                                is com.intellitrip.domain.Leg.WalkLeg -> Icons.Default.DirectionsWalk
-                                is com.intellitrip.domain.Leg.Transit -> Icons.Default.DirectionsBus
-                                is com.intellitrip.domain.Leg.Other -> Icons.Default.Info
-                            },
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp).padding(horizontal = 2.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(
-                        text = transfersText,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 6.dp),
-                    )
-                }
-                // Inline timeline for the selected journey.
-                if (selected) {
-                    JourneyTimeline(journey)
-                    Text(
-                        text = "Shown on map",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                } else {
-                    journey.legs.forEach { leg ->
-                        Text(
-                            text = legSummary(leg),
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                }
-            }
-        }
+            onSelectJourney = onSelectJourney,
+        )
     }
 }
 
@@ -795,55 +736,6 @@ private fun riderEmptyPlanMessage(state: AppState): String {
         else -> "No route found. Check the endpoints or download schedules."
     }
 }
-
-@Composable
-private fun JourneyTimeline(journey: com.intellitrip.domain.JourneyOption) {
-    Column(modifier = Modifier.padding(top = 8.dp)) {
-        journey.legs.forEach { leg ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = when (leg) {
-                        is com.intellitrip.domain.Leg.WalkLeg -> Icons.Default.DirectionsWalk
-                        is com.intellitrip.domain.Leg.Transit -> Icons.Default.DirectionsBus
-                        is com.intellitrip.domain.Leg.Other -> Icons.Default.Info
-                    },
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = legSummary(leg),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-            // Transfer confidence dot after each transit leg that has a following transfer.
-            val transfer = journey.transfers.firstOrNull { it.arrivingLeg == leg }
-            if (transfer != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 28.dp, top = 2.dp)) {
-                    Box(
-                        modifier = Modifier.size(10.dp)
-                            .background(confidenceColor(transfer.confidence), CircleShape),
-                    )
-                    Text(
-                        text = "Transfer ${transfer.scheduledBuffer.inWholeMinutes} min · ${transfer.confidence.name.lowercase()}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 6.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-private fun confidenceColor(c: com.intellitrip.domain.TransferConfidence): androidx.compose.ui.graphics.Color =
-    when (c) {
-        com.intellitrip.domain.TransferConfidence.HIGH -> androidx.compose.ui.graphics.Color(0xFF087F65)
-        com.intellitrip.domain.TransferConfidence.MEDIUM -> androidx.compose.ui.graphics.Color(0xFFA96B00)
-        com.intellitrip.domain.TransferConfidence.LOW -> androidx.compose.ui.graphics.Color(0xFFB3261E)
-        else -> androidx.compose.ui.graphics.Color(0xFF526478)
-    }
 
 /** One origin/destination row; tapping opens the place picker for that end. */
 @Composable

@@ -45,10 +45,16 @@ import kotlinx.datetime.TimeZone
  * version 4 caches remain readable, with pathways and levels read back
  * empty. Pathways and levels sit between `transfers` and `shapes` so the
  * `includeShapes = false` tail-skip still stops exactly before the shape
- * bytes.
+ * bytes. Version 6 adds `Stop.platformCode` (REA pass 2 itinerary leg
+ * timeline); version 5 caches remain readable, with `platformCode` read
+ * back as null (unknown). Version 6 also corrects the `wheelchairBoarding`
+ * read gate, which `version >= VERSION` had left checking against the
+ * current version instead of v4 where the field was introduced — v4
+ * caches were silently dropped as unreadable.
  */
 object StaticFeedBinaryCache {
-    const val VERSION = 5
+    const val VERSION = 6
+    const val LEGACY_VERSION_5 = 5
     const val LEGACY_VERSION_4 = 4
     const val LEGACY_VERSION_3 = 3
     const val LEGACY_VERSION_2 = 2
@@ -98,7 +104,7 @@ object StaticFeedBinaryCache {
         return try {
             val input = ByteArrayCursor(bytes)
             val version = input.readInt()
-            if (version != VERSION && version != LEGACY_VERSION_4 && version != LEGACY_VERSION_3 && version != LEGACY_VERSION_2 && version != LEGACY_VERSION_1) {
+            if (version != VERSION && version != LEGACY_VERSION_5 && version != LEGACY_VERSION_4 && version != LEGACY_VERSION_3 && version != LEGACY_VERSION_2 && version != LEGACY_VERSION_1) {
                 throw IllegalArgumentException("cache version $version")
             }
             val feedId = FeedId(input.readUtf8String())
@@ -128,12 +134,12 @@ object StaticFeedBinaryCache {
                 // v5 added pathways and levels between transfers and
                 // shapes; v2/v3/v4 caches carry no such bytes, so they
                 // read back as no pathways and no levels.
-                pathways = if (version >= VERSION) {
+                pathways = if (version >= LEGACY_VERSION_5) {
                     List(input.readInt()) { readPathway(input, feedId) }
                 } else {
                     emptyList()
                 }
-                levels = if (version >= VERSION) {
+                levels = if (version >= LEGACY_VERSION_5) {
                     List(input.readInt()) { readLevel(input) }
                 } else {
                     emptyList()
@@ -217,6 +223,7 @@ object StaticFeedBinaryCache {
         o.writeDouble(s.location.lat); o.writeDouble(s.location.lon); o.writeOptStr(s.url)
         o.writeOptInt(s.locationType); o.writeOptStr(s.parentStation?.stopId); o.writeOptStr(s.zoneId)
         o.writeOptInt(s.wheelchairBoarding)
+        o.writeOptStr(s.platformCode)
     }
     private fun readStop(i: ByteArrayCursor, feedId: FeedId, version: Int): Stop = Stop(
         key = StopKey(feedId, i.readUtf8String()), code = i.readOptStr(), name = i.readUtf8String(), description = i.readOptStr(),
@@ -224,7 +231,12 @@ object StaticFeedBinaryCache {
         parentStation = i.readOptStr()?.let { StopKey(feedId, it) }, zoneId = i.readOptStr(),
         // v4 added wheelchair_boarding at the tail of the stop record;
         // v1/v2/v3 caches carry no such byte, so they read back as unknown.
-        wheelchairBoarding = if (version >= VERSION) i.readOptInt() else null,
+        // (Checked against LEGACY_VERSION_4, not VERSION: a v4 cache
+        // carries the field even though the current version is v6.)
+        wheelchairBoarding = if (version >= LEGACY_VERSION_4) i.readOptInt() else null,
+        // v6 added platform_code after wheelchair_boarding; v5 and
+        // earlier caches carry no such byte, so they read back unknown.
+        platformCode = if (version >= VERSION) i.readOptStr() else null,
     )
 
     private fun writeTrip(o: GrowableBytes, t: Trip) {

@@ -51,8 +51,8 @@ class StaticFeedBinaryCacheTest {
         )
         assertEquals(2, feed.trips.single().bikesAllowed)
         val bytes = StaticFeedBinaryCache.write(feed)
-        assertEquals(5, StaticFeedBinaryCache.VERSION)
-        assertEquals(5, StaticFeedBinaryCache.versionOf(bytes))
+        assertEquals(6, StaticFeedBinaryCache.VERSION)
+        assertEquals(6, StaticFeedBinaryCache.versionOf(bytes))
         val read = StaticFeedBinaryCache.read(bytes)
         assertNotNull(read)
         assertEquals(feed.trips, read.trips)
@@ -79,8 +79,37 @@ class StaticFeedBinaryCacheTest {
         assertEquals(1, feed.stopsByKey[StopKey(feedId, "34")]?.wheelchairBoarding)
         assertEquals(2, feed.stopsByKey[StopKey(feedId, "39")]?.wheelchairBoarding)
         val bytes = StaticFeedBinaryCache.write(feed)
-        assertEquals(5, StaticFeedBinaryCache.VERSION)
-        assertEquals(5, StaticFeedBinaryCache.versionOf(bytes))
+        assertEquals(6, StaticFeedBinaryCache.VERSION)
+        assertEquals(6, StaticFeedBinaryCache.versionOf(bytes))
+        val read = StaticFeedBinaryCache.read(bytes)
+        assertNotNull(read)
+        assertEquals(feed.stops, read.stops)
+    }
+
+    @Test
+    fun platformCodeSurvivesBinaryCacheRoundTrip() {
+        // REA pass 2 itinerary leg timeline: the binary cache is v6
+        // because Stop gained platform_code; a parsed value must survive
+        // write -> read, or a cold start would silently lose the
+        // platform the timeline shows for the boarding stop.
+        // (The version assertions above track the current version.)
+        val feedId = FeedId("metro-transit-regional")
+        val metadata = FeedMetadata(feedId, null, null, null, "1", "hash", Clock.System.now(), null, null, null)
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["stops.txt"] = "stop_id,stop_name,stop_lat,stop_lon,platform_code\n" +
+                "34,Chicago Ave,44.97,-93.26,A\n" +
+                "39,17th St,44.96,-93.27,\n"
+        }
+        val feed = GtfsStaticParser.parse(
+            feedId,
+            files.mapValues { it.value.toByteArray() }.toMutableMap(),
+            metadata,
+        )
+        assertEquals("A", feed.stopsByKey[StopKey(feedId, "34")]?.platformCode)
+        assertEquals(null, feed.stopsByKey[StopKey(feedId, "39")]?.platformCode)
+        val bytes = StaticFeedBinaryCache.write(feed)
+        assertEquals(6, StaticFeedBinaryCache.VERSION)
+        assertEquals(6, StaticFeedBinaryCache.versionOf(bytes))
         val read = StaticFeedBinaryCache.read(bytes)
         assertNotNull(read)
         assertEquals(feed.stops, read.stops)
@@ -109,8 +138,8 @@ class StaticFeedBinaryCacheTest {
         )
         assertEquals(2, feed.pathways.size)
         val bytes = StaticFeedBinaryCache.write(feed)
-        assertEquals(5, StaticFeedBinaryCache.VERSION)
-        assertEquals(5, StaticFeedBinaryCache.versionOf(bytes))
+        assertEquals(6, StaticFeedBinaryCache.VERSION)
+        assertEquals(6, StaticFeedBinaryCache.versionOf(bytes))
         val read = StaticFeedBinaryCache.read(bytes)
         assertNotNull(read)
         assertEquals(feed.pathways, read.pathways)
