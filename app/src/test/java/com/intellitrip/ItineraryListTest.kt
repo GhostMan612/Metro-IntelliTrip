@@ -9,10 +9,10 @@ import com.intellitrip.domain.RouteKey
 import com.intellitrip.domain.StopKey
 import com.intellitrip.domain.TripKey
 import kotlinx.datetime.Instant
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -99,7 +99,7 @@ class ItineraryListTest {
             ),
         )
         val (meters, duration) = walkTotals(j)
-        assertEquals(600.0, meters)
+        assertEquals(600.0, meters, 0.0)
         assertEquals(8.minutes, duration)
     }
 
