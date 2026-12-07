@@ -29,6 +29,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Validate QA receipts and emitter tests
+        run: |
+          python3 -m unittest discover -s scripts/qa -p "test_*.py"
+          python3 scripts/qa/emit_qa_run.py --validate docs/qa/runs
+
 # `bash ./gradlew` rather than `./gradlew`. The wrapper's executable bit is
       # recorded as 100755 in git, but a checkout that loses it (or a runner that
       # does not honor it) fails with exit 126 "Permission denied" before Gradle
@@ -42,6 +47,21 @@ jobs:
 
       - name: Unit tests and real-feed verification
         run: bash ./gradlew -Dintellitrip.gtfs.fixture="$GITHUB_WORKSPACE/gtfs-metro-transit.zip" test jvmTest --console=plain
+
+      - name: Emit QA run receipt
+        if: always()
+        run: |
+          python3 scripts/qa/emit_qa_run.py --emit --trigger ci --workflow-run-id "${{ github.run_id }}" --output-dir build/qa
+          python3 scripts/qa/emit_qa_run.py --validate build/qa
+
+      - name: Upload QA run receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-run-receipt
+          path: build/qa/*.json
+          retention-days: 14
+          if-no-files-found: warn
 
       - name: Android lint
         run: bash ./gradlew lint --console=plain

@@ -1,0 +1,256 @@
+{
+  "schema_version": "1.2",
+  "run_id": "2026-12-07_8edc247",
+  "timestamp_utc": "2026-12-07T00:24:33Z",
+  "repo": "GhostMan612/Metro-IntelliTrip",
+  "branch": "feat/qa-d15-receipts",
+  "commit_sha": "8edc24786a1e37523a2a40ce01e82e1f7bb3d320",
+  "trigger": "local",
+  "workflow_run_id": null,
+  "status": "pass",
+  "duration_ms": 23119,
+  "suites": [
+    {
+      "name": "com.intellitrip.ArrivalGateTest",
+      "status": "pass",
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 54
+    },
+    {
+      "name": "com.intellitrip.ArrivalGateTest",
+      "status": "pass",
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 76
+    },
+    {
+      "name": "com.intellitrip.BackoffTest",
+      "status": "pass",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 9
+    },
+    {
+      "name": "com.intellitrip.BackoffTest",
+      "status": "pass",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 13
+    },
+    {
+      "name": "com.intellitrip.DepartureRealtimeTest",
+      "status": "pass",
+      "total": 27,
+      "passed": 27,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 85
+    },
+    {
+      "name": "com.intellitrip.DepartureRealtimeTest",
+      "status": "pass",
+      "total": 27,
+      "passed": 27,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 102
+    },
+    {
+      "name": "com.intellitrip.LifecycleGateTest",
+      "status": "pass",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 7030
+    },
+    {
+      "name": "com.intellitrip.LifecycleGateTest",
+      "status": "pass",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 9278
+    },
+    {
+      "name": "com.intellitrip.MbtilesOfflineTest",
+      "status": "pass",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 2135
+    },
+    {
+      "name": "com.intellitrip.MbtilesOfflineTest",
+      "status": "pass",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 3220
+    },
+    {
+      "name": "com.intellitrip.PlannerEndpointStateTest",
+      "status": "pass",
+      "total": 16,
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 213
+    },
+    {
+      "name": "com.intellitrip.PlannerEndpointStateTest",
+      "status": "pass",
+      "total": 16,
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 299
+    },
+    {
+      "name": "com.intellitrip.ScopePresetsTest",
+      "status": "pass",
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 10
+    },
+    {
+      "name": "com.intellitrip.ScopePresetsTest",
+      "status": "pass",
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 17
+    },
+    {
+      "name": "com.intellitrip.VehicleFollowTest",
+      "status": "pass",
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 13
+    },
+    {
+      "name": "com.intellitrip.VehicleFollowTest",
+      "status": "pass",
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 17
+    },
+    {
+      "name": "com.intellitrip.WalkEstimateTest",
+      "status": "pass",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 3
+    },
+    {
+      "name": "com.intellitrip.WalkEstimateTest",
+      "status": "pass",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 5
+    },
+    {
+      "name": "com.intellitrip.ui.DepartureBoardTest",
+      "status": "pass",
+      "total": 38,
+      "passed": 38,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 72
+    },
+    {
+      "name": "com.intellitrip.ui.DepartureBoardTest",
+      "status": "pass",
+      "total": 38,
+      "passed": 38,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 149
+    },
+    {
+      "name": "com.intellitrip.ui.FormattingTest",
+      "status": "pass",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 13
+    },
+    {
+      "name": "com.intellitrip.ui.FormattingTest",
+      "status": "pass",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 28
+    },
+    {
+      "name": "com.intellitrip.ui.PlanModePolicyTest",
+      "status": "pass",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 8
+    },
+    {
+      "name": "com.intellitrip.ui.PlanModePolicyTest",
+      "status": "pass",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 8
+    },
+    {
+      "name": "com.intellitrip.ui.SavedPlacesStoreTest",
+      "status": "pass",
+      "total": 13,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 92
+    },
+    {
+      "name": "com.intellitrip.ui.SavedPlacesStoreTest",
+      "status": "pass",
+      "total": 13,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 170
+    }
+  ],
+  "flaky_tests": [],
+  "quarantined_tests": [],
+  "environment": {
+    "os": "Windows 11",
+    "jdk": "25.0.4.1",
+    "gradle": "8.10"
+  },
+  "notes": "Local baseline run for QA D15 cutover (feat/qa-d15-receipts)."
+}

@@ -62,3 +62,9 @@
 ## Android/device
 - Smoke test app launches, map style loads, permission flow, offline stale indicator.
 - Implemented (`core/atlas-engine`, Phase 09): portability guard (no Android imports or Android plugins in reusable modules), engine operation with zero providers, scope and render available without providers, routing unavailable without a provider, injected routing provider used, provider replaceability, offline capability reporting.
+
+## QA run receipts (D15)
+
+- Canonical schema: `docs/qa/SCHEMA.md` (v1.2). Committed receipts: `docs/qa/runs/<YYYY-MM-DD>_<short-sha>.json`, one per run.
+- Emitter/validator: `scripts/qa/emit_qa_run.py` (stdlib-only; `--emit` aggregates JUnit XML, `--validate` checks committed receipts). Script tests: `scripts/qa/test_emit_qa_run.py`.
+- CI validates committed receipts, then emits and uploads a fresh `qa-run-receipt` artifact per run; it never auto-commits to `master`.
