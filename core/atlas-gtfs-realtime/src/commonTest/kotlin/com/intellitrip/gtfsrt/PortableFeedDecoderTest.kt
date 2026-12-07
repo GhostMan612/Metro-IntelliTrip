@@ -124,6 +124,32 @@ class PortableFeedDecoderTest {
     }
 
     @Test
+    fun decodesAlertActivePeriodAndUrl() {
+        // REA R3: Alert.active_period is wire field 1 (repeated TimeRange: start = 1, end = 2)
+        // and Alert.url is wire field 8. Hand-built from the official field numbers, like the
+        // main fixture above; the JVM-only parity test proves the same bytes through the
+        // generated Java bindings.
+        val windowed = bytes(
+            "0a0b0a03322e301880f09dc7061288010a08616c6572742d61702a7c0a0c08e0e297c70610a0fda3c70642270a250a2368747470733a2f2f7777772e6d6574726f7472616e7369742e6f72672f616c6572747352230a210a1f426c7565204c696e653a206275736573207265706c61636520747261696e735a110a0f0a0d55736520726f7574652039303270032a0912033930312a023334",
+        )
+        val feed = PortableFeedDecoder.decode(windowed)
+        val alert = feed.entities.single().alert!!
+        assertEquals(
+            listOf(RtTimeRange(start = 1_759_900_000L, end = 1_760_100_000L)),
+            alert.activePeriod,
+        )
+        assertEquals(
+            listOf("https://www.metrotransit.org/alerts"),
+            alert.url.translations,
+        )
+        assertEquals(listOf("Blue Line: buses replace trains"), alert.headerText.translations)
+        assertEquals(listOf("Use route 902"), alert.descriptionText.translations)
+        assertEquals(3, alert.severityLevelNumber)
+        assertEquals("901", alert.informedEntities.single().routeId)
+        assertEquals("34", alert.informedEntities.single().stopId)
+    }
+
+    @Test
     fun omittedStopSequenceDecodesAsNull() {
         // The pre-existing fixture's stop update carries no field 1: the
         // join must still be able to fall back to the stopId.

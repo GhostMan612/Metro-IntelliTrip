@@ -141,5 +141,39 @@ internal object RealtimeFixtures {
         ),
     )
 
+    /**
+     * An alert with a bounded `active_period`, a description and a URL (REA R3): the window
+     * covers one hour either side of the fixture clock, so it is active at the fixture instant.
+     */
+    fun windowedAlertsFeed(): RtFeedMessage = RtFeedMessage(
+        headerTimestamp = FIXTURE_EPOCH_SECONDS,
+        entities = listOf(
+            RtFeedEntity(
+                id = "alert-windowed",
+                alert = RtAlert(
+                    headerText = RtTranslatedString(
+                        translations = listOf("Blue Line: buses replace trains"),
+                    ),
+                    descriptionText = RtTranslatedString(
+                        translations = listOf("Use route 902"),
+                    ),
+                    activePeriod = listOf(
+                        RtTimeRange(
+                            start = FIXTURE_EPOCH_SECONDS - 3_600,
+                            end = FIXTURE_EPOCH_SECONDS + 3_600,
+                        ),
+                    ),
+                    url = RtTranslatedString(
+                        translations = listOf("https://www.metrotransit.org/alerts"),
+                    ),
+                    severityLevelNumber = 3,
+                    informedEntities = listOf(
+                        RtEntitySelector(routeId = "901", stopId = "34"),
+                    ),
+                ),
+            ),
+        ),
+    )
+
     fun malformedPayload(): ByteArray = "this is definitely not a protobuf feed message".encodeToByteArray()
 }

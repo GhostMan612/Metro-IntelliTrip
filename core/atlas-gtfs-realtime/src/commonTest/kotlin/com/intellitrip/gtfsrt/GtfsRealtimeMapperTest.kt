@@ -1,5 +1,7 @@
 package com.intellitrip.gtfsrt
 
+import com.intellitrip.domain.AlertActiveWindow
+import com.intellitrip.domain.AlertSeverity
 import com.intellitrip.domain.FeedId
 import com.intellitrip.domain.RouteKey
 import com.intellitrip.domain.TripKey
@@ -121,6 +123,64 @@ class GtfsRealtimeMapperTest {
         )
         val alert = mapper.alerts(feed).single()
         assertEquals(com.intellitrip.domain.AlertEffect.UNKNOWN_EFFECT, alert.effect)
+    }
+
+    @Test
+    fun mapsAlertActivePeriodDescriptionAndUrl() {
+        // REA R3: the mapper preserves `active_period`, `description_text` and `url` — the
+        // fields it used to drop on the floor — so the active-window filter has data to work on.
+        val alert = mapper.alerts(RealtimeFixtures.windowedAlertsFeed()).single()
+        assertEquals("Blue Line: buses replace trains", alert.headline)
+        assertEquals("Use route 902", alert.description)
+        assertEquals("https://www.metrotransit.org/alerts", alert.url)
+        assertEquals(AlertSeverity.WARNING, alert.severity)
+        assertEquals(
+            listOf(
+                AlertActiveWindow(
+                    start = Instant.fromEpochSeconds(RealtimeFixtures.FIXTURE_EPOCH_SECONDS - 3_600),
+                    end = Instant.fromEpochSeconds(RealtimeFixtures.FIXTURE_EPOCH_SECONDS + 3_600),
+                ),
+            ),
+            alert.activePeriod,
+        )
+    }
+
+    @Test
+    fun mapsUnknownSeverityToWarningNeverInfo() {
+        // REA R3 (OBA `severityOf`): the fixture alert carries no severity — the proto default
+        // UNKNOWN_SEVERITY (1) — and an unstated severity is never silently demoted to INFO.
+        val alert = mapper.alerts(RealtimeFixtures.alertsFeed()).single()
+        assertEquals(AlertSeverity.WARNING, alert.severity)
+    }
+
+    @Test
+    fun mapsExplicitInfoSeverityToInfo() {
+        val feed = RealtimeFixtures.alertsFeed().copy(
+            entities = RealtimeFixtures.alertsFeed().entities.map { entity ->
+                RtFeedEntity(entity.id, alert = entity.alert?.copy(severityLevelNumber = 2))
+            },
+        )
+        assertEquals(AlertSeverity.INFO, mapper.alerts(feed).single().severity)
+    }
+
+    @Test
+    fun mapsZeroWindowBoundAsOpenEnded() {
+        // OBA #990: a `TimeRange` bound of 0 reads as absent — an open-ended window, never an
+        // epoch-1970 bound that would make the alert inactive forever.
+        val feed = RealtimeFixtures.windowedAlertsFeed().copy(
+            entities = RealtimeFixtures.windowedAlertsFeed().entities.map { entity ->
+                RtFeedEntity(
+                    entity.id,
+                    alert = entity.alert?.copy(
+                        activePeriod = listOf(RtTimeRange(start = 0, end = 0)),
+                    ),
+                )
+            },
+        )
+        assertEquals(
+            listOf(AlertActiveWindow(start = null, end = null)),
+            mapper.alerts(feed).single().activePeriod,
+        )
     }
 
     @Test
