@@ -416,7 +416,10 @@ class PollingGtfsRealtimeClientTest {
 
     @Test
     fun nextPollDelayCapsAtEightTimesTheInterval() {
-        assertEquals(80_000L, nextPollDelayMs(7, 10_000L))
+        // 1 s × 2^6 = 64 s at 7 failures — still under the 80 s cap; the cap binds
+        // first at 8 failures (1 s × 2^7 = 128 s → 80 s).
+        assertEquals(64_000L, nextPollDelayMs(7, 10_000L))
+        assertEquals(80_000L, nextPollDelayMs(8, 10_000L))
         assertEquals(80_000L, nextPollDelayMs(100, 10_000L))
         assertEquals(80_000L, nextPollDelayMs(100, 10_000L, rateLimited = true))
         assertEquals(80_000L, nextPollDelayMs(Int.MAX_VALUE, 10_000L))

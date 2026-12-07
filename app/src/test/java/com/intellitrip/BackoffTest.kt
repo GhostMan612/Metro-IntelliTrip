@@ -35,7 +35,10 @@ class BackoffTest {
 
     @Test
     fun backoffCapsAt120Seconds() {
-        assertEquals(120_000L, IntelliTripViewModel.backoffMs(7))
+        // 1 s × 2^6 = 64 s at 7 failures — still under the 120 s cap; the cap binds
+        // first at 8 failures (1 s × 2^7 = 128 s → 120 s).
+        assertEquals(64_000L, IntelliTripViewModel.backoffMs(7))
+        assertEquals(120_000L, IntelliTripViewModel.backoffMs(8))
         assertEquals(120_000L, IntelliTripViewModel.backoffMs(10))
         assertEquals(120_000L, IntelliTripViewModel.backoffMs(10, rateLimited = true))
         assertEquals(120_000L, IntelliTripViewModel.backoffMs(Int.MAX_VALUE))
