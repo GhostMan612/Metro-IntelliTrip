@@ -7,10 +7,10 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `812bfd1` — feat(planner): shared interpolated stop times
-  (Plan E Stage B, #52), on top of `a120281` (M20/Plan S, #51). This
-  snapshot update is carried by the T2-m9 change.
-- CI for #52: **success** (run 47735307902, all three jobs green).
+- **master:** `6c92176` — feat(gtfs-rt): ETag conditional polling
+  with 304 reaffirmation (T2-m9, #53), on top of `812bfd1`
+  (Plan E Stage B, #52).
+- CI for #53: **success** (all three jobs green on head `d247ebe`).
 
 ## Open pull requests and issues
 
@@ -30,9 +30,8 @@ verified parent head below; the snapshot commit itself is its child.
 - Tags (local == remote): `archive/android-legacy-2026-11-08`,
   `atlas-v0.2.0`, `atlas-v0.3.0`, `atlas-v0.3.1`, `atlas-v0.3.2`,
   `atlas-v0.3.3`, `atlas-v0.4.0`.
-- Local branches: `master` only. Two worktrees, both clean at the
-  head above: this checkout on `master`, `C:\Metro IntelliTrip`
-  detached at the same sha. No stashes. Lightweight GitHub
+- Local branches: `master` only. Two worktrees, both clean at `812bfd1`
+  (the pre-#53 head, per Glenn 6 Dec 2026 ~21:05 CST). No stashes. Lightweight GitHub
   rulesets block branch deletion and force-pushes on `master`
   and `atlas-maven` (enforcing the immutable-release contract
   at the GitHub layer); normal PR merges and fast-forward
@@ -78,7 +77,9 @@ verified parent head below; the snapshot commit itself is its child.
   (#44, M14 — 1.4x transfer safety factor, straight-line label,
   `bikes_allowed`), wheelchair step-free path (#45, M12),
   lifecycle gate (#47, M15–M17), arrival-cue latch (#48, T4-m1),
-  QA D15 receipts (#50), gtfs-validator CI gate (#51, M20).
+  QA D15 receipts (#50), gtfs-validator CI gate (#51, M20),
+  Plan E Stage B 3-tier stop-time interpolation (#52),
+  ETag conditional polling with 304 reaffirmation (#53, T2-m9).
   Binary cache format is v4 (`bikes_allowed` in v3,
   `wheelchair_boarding` in v4).
 
