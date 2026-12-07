@@ -55,7 +55,7 @@ actual class OfflineFileStore actual constructor(rootDir: String) {
     private val dirs = mutableSetOf<String>()
 
     /** Injectable database name (test isolation); production default below. */
-    internal var databaseName: String = DEFAULT_DATABASE_NAME
+    var databaseName: String = DEFAULT_DATABASE_NAME
 
     /** Test seam: force the memory-only fallback without touching IndexedDB. */
     internal var forceMemoryOnly: Boolean = false

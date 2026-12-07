@@ -18,7 +18,10 @@ import com.intellitrip.map.CartoBasemapProvider
 import com.intellitrip.map.ShapeLineRender
 import com.intellitrip.map.web.WebMapRenderer
 import com.intellitrip.map.web.snapshotToSources
+import com.intellitrip.offline.OfflineFileStore
+import com.intellitrip.offline.OfflineStoreQuotaException
 import kotlin.js.JsAny
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -36,6 +39,40 @@ actual fun platformNow(): Instant = Clock.System.now()
 private val scope: CoroutineScope by lazy { CoroutineScope(SupervisorJob()) }
 private var isDemoMode = false
 private var production: ProductionSession? = null
+private var offlineStore: OfflineFileStore? = null
+
+/**
+ * Host bootstrap for durable offline files (W-04): creates the store,
+ * hydrates it from IndexedDB via `open()`, and returns it for the session.
+ * `open()` never throws for unavailable storage — it degrades to
+ * memory-only inside the store — so startup proceeds either way.
+ */
+internal suspend fun bootstrapOfflineStore(
+    databaseName: String = "atlas_offline_store",
+): OfflineFileStore {
+    val store = OfflineFileStore("atlas-web-offline").apply { this.databaseName = databaseName }
+    store.open()
+    return store
+}
+
+/** Persists the feed manifest record and waits until the write is durable. */
+internal suspend fun persistOfflineManifest(store: OfflineFileStore, text: String) {
+    store.writeText("feed/manifest.txt", text)
+    store.awaitDurableWrites()
+}
+
+private suspend fun persistManifestQuietly(feed: StaticFeed) {
+    val store = offlineStore ?: return
+    try {
+        persistOfflineManifest(store, WebProduction.metadataLine(feed))
+    } catch (e: OfflineStoreQuotaException) {
+        setStatus("Offline storage is full; the feed will not persist locally. ${e.message}", error = true)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        setStatus("Could not persist the offline feed manifest: ${e.message}", error = true)
+    }
+}
 
 /**
  * One live-feed session. The object is reused across background refreshes so
@@ -296,6 +333,7 @@ private suspend fun waitForMapLibre() {
 }
 
 private suspend fun boot() {
+    offlineStore = bootstrapOfflineStore()
     waitForMapLibre()
     val renderer = WebMapRenderer()
     renderer.mount("atlas-map")
@@ -372,6 +410,7 @@ private suspend fun runProduction(renderer: WebMapRenderer) {
 
     val active = session ?: return
     production = active
+    persistManifestQuietly(active.feed)
     setStops(stopsJson(active.stops))
     setAlertsText("Loading service alerts…")
     setLive("Live feed connecting…")
@@ -440,6 +479,7 @@ private suspend fun refreshInBackground(session: ProductionSession, announce: Bo
             } catch (e: Exception) {
                 setStatus("Refreshed feed could not be loaded; keeping the previous one: ${e.message}", error = true)
             }
+            persistManifestQuietly(session.feed)
         }
 
         is RefreshOutcome.NotModified -> {

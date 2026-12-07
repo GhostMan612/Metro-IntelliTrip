@@ -238,6 +238,7 @@ class StaticNetworkPlannerTest {
     private val friday = LocalDate(2026, 10, 2)
     private val saturday = LocalDate(2026, 10, 3)
     private val fridayService = com.intellitrip.domain.ServiceKey(RoutingFixtures.feedId, "FRI")
+    private val saturdayService = com.intellitrip.domain.ServiceKey(RoutingFixtures.feedId, "SAT")
     private val nightTrip = com.intellitrip.domain.Trip(
         key = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "N1"),
         routeKey = RoutingFixtures.routeA.key,
@@ -269,6 +270,14 @@ class StaticNetworkPlannerTest {
 
     private fun saturdayAt(hour: Int, minute: Int): Instant =
         LocalDateTime(saturday.year, saturday.monthNumber, saturday.dayOfMonth, hour, minute).toInstant(RoutingFixtures.zone)
+
+    private fun fridayAt(hour: Int, minute: Int): Instant =
+        LocalDateTime(friday.year, friday.monthNumber, friday.dayOfMonth, hour, minute).toInstant(RoutingFixtures.zone)
+
+    private val sunday = LocalDate(2026, 10, 4)
+
+    private fun sundayAt(hour: Int, minute: Int): Instant =
+        LocalDateTime(sunday.year, sunday.monthNumber, sunday.dayOfMonth, hour, minute).toInstant(RoutingFixtures.zone)
 
     @Test
     fun yesterdayServiceDayOvernightTripPlansAfterMidnight() {
@@ -383,6 +392,191 @@ class StaticNetworkPlannerTest {
             .filterIsInstance<Leg.Transit>()
             .map { it.departure to it.serviceDate }
         assertEquals(boardOccurrences, plannerDepartures, "planner must return exactly what the board shows")
+    }
+
+    /** Saturday-only network carrying a 00:15 just-past-midnight trip S1 -> S3. */
+    private fun saturdayNightNetwork() = RoutingNetwork(
+        feedId = RoutingFixtures.feedId,
+        metadata = RoutingFixtures.network.metadata,
+        routes = RoutingFixtures.network.routes,
+        stops = RoutingFixtures.network.stops,
+        trips = listOf(
+            com.intellitrip.domain.Trip(
+                key = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "N2"),
+                routeKey = RoutingFixtures.routeA.key,
+                serviceKey = saturdayService,
+                headsign = null, directionId = 0, blockId = null, shapeKey = null, wheelchairAccessible = null,
+            ),
+        ),
+        stopTimes = listOf(
+            com.intellitrip.domain.StopTime(com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "N2"), com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S1"), 1, com.intellitrip.domain.GtfsServiceTime.parse("00:15:00"), com.intellitrip.domain.GtfsServiceTime.parse("00:15:00"), null, null, null, null),
+            com.intellitrip.domain.StopTime(com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "N2"), com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S3"), 2, com.intellitrip.domain.GtfsServiceTime.parse("00:45:00"), com.intellitrip.domain.GtfsServiceTime.parse("00:45:00"), null, null, null, null),
+        ),
+        calendars = listOf(
+            com.intellitrip.domain.Calendar(
+                serviceKey = saturdayService,
+                daysOfWeek = setOf(DayOfWeek.SATURDAY),
+                startDate = friday.minus(1, DateTimeUnit.YEAR),
+                endDate = friday.plus(1, DateTimeUnit.YEAR),
+            ),
+        ),
+    )
+
+    @Test
+    fun nextDayServiceDateOvernightTripPlansBeforeMidnight() {
+        // Audit M2 / Plan B follow-up (+1 side): the Saturday-only 00:15
+        // trip planned at Friday 23:30 returns a journey with serviceDate
+        // Saturday. Before the fix the planner only asked for {Thu, Fri}
+        // and the trip was invisible while the board showed it.
+        val p = StaticNetworkPlanner(saturdayNightNetwork(), RoutingFixtures.zone)
+        val result = kotlinx.coroutines.runBlocking { p.plan(RoutingFixtures.request(departAt = fridayAt(23, 30))) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        assertEquals(1, result.data.size, "expected the one next-day journey, got ${result.data.map { it.id }}")
+        val transit = result.data.single().legs.filterIsInstance<Leg.Transit>().single()
+        assertEquals(saturday, transit.serviceDate)
+        assertEquals(saturdayAt(0, 15), transit.departure)
+        assertEquals(saturdayAt(0, 45), transit.arrival)
+        assertTrue(result.data.single().id.contains("2026-10-03"), "journey id must carry the Saturday service date, got ${result.data.single().id}")
+    }
+
+    /** Friday first leg + Saturday second leg: the cross-date transfer network. */
+    private fun crossDateTransferNetwork(): RoutingNetwork {
+        val firstTrip = com.intellitrip.domain.Trip(
+            key = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "X1"),
+            routeKey = RoutingFixtures.routeA.key,
+            serviceKey = fridayService,
+            headsign = null, directionId = 0, blockId = null, shapeKey = null, wheelchairAccessible = null,
+        )
+        val secondTrip = com.intellitrip.domain.Trip(
+            key = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "X2"),
+            routeKey = RoutingFixtures.routeB.key,
+            serviceKey = saturdayService,
+            headsign = null, directionId = 0, blockId = null, shapeKey = null, wheelchairAccessible = null,
+        )
+        return RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = RoutingFixtures.network.stops,
+            trips = listOf(firstTrip, secondTrip),
+            stopTimes = listOf(
+                com.intellitrip.domain.StopTime(firstTrip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S1"), 1, com.intellitrip.domain.GtfsServiceTime.parse("24:30:00"), com.intellitrip.domain.GtfsServiceTime.parse("24:30:00"), null, null, null, null),
+                com.intellitrip.domain.StopTime(firstTrip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"), 2, com.intellitrip.domain.GtfsServiceTime.parse("24:50:00"), com.intellitrip.domain.GtfsServiceTime.parse("24:50:00"), null, null, null, null),
+                com.intellitrip.domain.StopTime(secondTrip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S2"), 1, com.intellitrip.domain.GtfsServiceTime.parse("01:05:00"), com.intellitrip.domain.GtfsServiceTime.parse("01:05:00"), null, null, null, null),
+                com.intellitrip.domain.StopTime(secondTrip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S3"), 2, com.intellitrip.domain.GtfsServiceTime.parse("01:30:00"), com.intellitrip.domain.GtfsServiceTime.parse("01:30:00"), null, null, null, null),
+            ),
+            calendars = listOf(
+                com.intellitrip.domain.Calendar(
+                    serviceKey = fridayService,
+                    daysOfWeek = setOf(DayOfWeek.FRIDAY),
+                    startDate = friday.minus(1, DateTimeUnit.YEAR),
+                    endDate = friday.plus(1, DateTimeUnit.YEAR),
+                ),
+                com.intellitrip.domain.Calendar(
+                    serviceKey = saturdayService,
+                    daysOfWeek = setOf(DayOfWeek.SATURDAY),
+                    startDate = friday.minus(1, DateTimeUnit.YEAR),
+                    endDate = friday.plus(1, DateTimeUnit.YEAR),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun crossDateTransferFindsNextDaySecondLeg() {
+        // Audit M2 / Plan B follow-up (cross-date transfers): the
+        // Friday-service first leg S1 -> S2 arrives 24:50 (Sat 00:50) and
+        // the Saturday-service second leg leaves S2 at 01:05. Before the
+        // fix each buildOptions run only saw its own service date, so the
+        // Friday run found no onward trip and the Saturday run found no
+        // first leg. Isolated to the two trips (Plan D fix-chain lesson:
+        // fixture trips crowd maxJourneys = 5).
+        val p = StaticNetworkPlanner(crossDateTransferNetwork(), RoutingFixtures.zone)
+        val result = kotlinx.coroutines.runBlocking { p.plan(RoutingFixtures.request(departAt = fridayAt(23, 45))) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        val transferJourneys = result.data.filter { it.transfers.isNotEmpty() }
+        assertEquals(1, transferJourneys.size, "expected exactly one cross-date transfer journey, got ${result.data.map { it.id }}")
+        val journey = transferJourneys.single()
+        assertEquals(1, journey.transferCount)
+        val transits = journey.legs.filterIsInstance<Leg.Transit>()
+        assertEquals(2, transits.size)
+        assertEquals(friday, transits[0].serviceDate)
+        assertEquals(saturday, transits[1].serviceDate)
+        assertEquals(saturdayAt(0, 30), transits[0].departure)
+        assertEquals(saturdayAt(0, 50), transits[0].arrival)
+        assertEquals(saturdayAt(1, 5), transits[1].departure)
+        assertEquals(saturdayAt(1, 30), transits[1].arrival)
+        assertEquals(StopKey(RoutingFixtures.feedId, "S2"), journey.transfers.single().transferStop)
+        assertEquals(15.minutes, journey.transfers.single().scheduledBuffer)
+    }
+
+    @Test
+    fun overnightFrequencyRunIsNotDuplicatedAcrossThreeServiceDates() {
+        // Audit M2 / Plan B follow-up (+1 side): with the planner now
+        // searching {Fri, Sat, Sun}, a frequency trip active on all three
+        // days reaches the same physical departure from more than one
+        // date. Each bus must be returned once, and the survivor keeps
+        // the earliest service date (Friday) — the candidate-date
+        // ordering rule. The window runs to 51:00 because a 27:00 window
+        // can only overlap two service dates: the same instant needs
+        // Friday-service 48:00, Saturday-service 24:00 and Sunday-service
+        // 00:00, and only a window past 48:00 holds all three.
+        val weekendService = com.intellitrip.domain.ServiceKey(RoutingFixtures.feedId, "WKD")
+        val freqTrip = com.intellitrip.domain.Trip(
+            key = com.intellitrip.domain.TripKey(RoutingFixtures.feedId, "F3"),
+            routeKey = RoutingFixtures.routeA.key,
+            serviceKey = weekendService,
+            headsign = null, directionId = 0, blockId = null, shapeKey = null, wheelchairAccessible = null,
+        )
+        val freqTimes = listOf(
+            com.intellitrip.domain.StopTime(freqTrip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S1"), 1, com.intellitrip.domain.GtfsServiceTime.parse("00:30:00"), com.intellitrip.domain.GtfsServiceTime.parse("00:30:00"), null, null, null, null),
+            com.intellitrip.domain.StopTime(freqTrip.key, com.intellitrip.domain.StopKey(RoutingFixtures.feedId, "S3"), 2, com.intellitrip.domain.GtfsServiceTime.parse("01:00:00"), com.intellitrip.domain.GtfsServiceTime.parse("01:00:00"), null, null, null, null),
+        )
+        val net = RoutingNetwork(
+            feedId = RoutingFixtures.feedId,
+            metadata = RoutingFixtures.network.metadata,
+            routes = RoutingFixtures.network.routes,
+            stops = RoutingFixtures.network.stops,
+            trips = listOf(freqTrip),
+            stopTimes = freqTimes,
+            frequencies = listOf(
+                com.intellitrip.domain.Frequency(
+                    tripKey = freqTrip.key,
+                    startTime = com.intellitrip.domain.GtfsServiceTime.parse("00:00:00"),
+                    endTime = com.intellitrip.domain.GtfsServiceTime.parse("51:00:00"),
+                    headwaySeconds = 3600,
+                    exactTimes = 0,
+                ),
+            ),
+            calendars = listOf(
+                com.intellitrip.domain.Calendar(
+                    serviceKey = weekendService,
+                    daysOfWeek = setOf(DayOfWeek.FRIDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY),
+                    startDate = friday.minus(1, DateTimeUnit.YEAR),
+                    endDate = friday.plus(1, DateTimeUnit.YEAR),
+                ),
+            ),
+        )
+        val p = StaticNetworkPlanner(net, RoutingFixtures.zone)
+        val result = kotlinx.coroutines.runBlocking { p.plan(RoutingFixtures.request(departAt = saturdayAt(23, 0))) }
+        assertIs<ProviderResult.Success<List<com.intellitrip.domain.JourneyOption>>>(result)
+        // Friday-service runs at Sat 23:00 + Sun 00:00/01:00/02:00,
+        // Saturday-service runs at the same four instants, Sunday-service
+        // runs at Sun 00:00/01:00/02:00: eleven candidates, four buses.
+        val departures = result.data
+            .flatMap { it.legs }
+            .filterIsInstance<Leg.Transit>()
+            .map { it.departure }
+        assertEquals(
+            listOf(saturdayAt(23, 0), sundayAt(0, 0), sundayAt(1, 0), sundayAt(2, 0)),
+            departures.sorted(),
+            "each physical departure exactly once, got $departures",
+        )
+        // On a tie the surviving journey keeps the earliest service date.
+        for (journey in result.data) {
+            val transit = journey.legs.filterIsInstance<Leg.Transit>().single()
+            assertEquals(friday, transit.serviceDate, "survivor must keep Friday, got ${transit.serviceDate} for ${transit.departure}")
+        }
     }
 
     @Test
