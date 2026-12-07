@@ -4,24 +4,40 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Pins the poll backoff ladder: 15 s base, doubling per consecutive failure,
- * capped at 120 s. Rate-limited feeds must not be retried at a fixed cadence.
+ * Pins the failure-kind-split poll backoff (REA R5, OBA `nextPollDelayMs` via
+ * Metro's 15 s interval): 0 failures → the interval; a transient failure retries
+ * first after 1 s, then doubles; a 429 starts at the full interval, then doubles;
+ * the cap is the interval × 8 = 120 s, unchanged from the old ladder's cap.
  */
 class BackoffTest {
 
     @Test
-    fun backoffDoublesFromBase() {
+    fun backoffReturnsIntervalWithNoFailures() {
         assertEquals(15_000L, IntelliTripViewModel.backoffMs(0))
-        assertEquals(30_000L, IntelliTripViewModel.backoffMs(1))
-        assertEquals(60_000L, IntelliTripViewModel.backoffMs(2))
-        assertEquals(120_000L, IntelliTripViewModel.backoffMs(3))
+        assertEquals(15_000L, IntelliTripViewModel.backoffMs(0, rateLimited = true))
+    }
+
+    @Test
+    fun transientBackoffStartsAtOneSecondThenDoubles() {
+        assertEquals(1_000L, IntelliTripViewModel.backoffMs(1))
+        assertEquals(2_000L, IntelliTripViewModel.backoffMs(2))
+        assertEquals(4_000L, IntelliTripViewModel.backoffMs(3))
+    }
+
+    @Test
+    fun rateLimitedBackoffStartsAtTheIntervalThenDoubles() {
+        // A 429 adds no load beyond healthy polling: the first retry waits the full
+        // interval, then doubles — never the prompt 1 s transient retry.
+        assertEquals(15_000L, IntelliTripViewModel.backoffMs(1, rateLimited = true))
+        assertEquals(30_000L, IntelliTripViewModel.backoffMs(2, rateLimited = true))
+        assertEquals(60_000L, IntelliTripViewModel.backoffMs(3, rateLimited = true))
     }
 
     @Test
     fun backoffCapsAt120Seconds() {
-        // 15 * 2^3 = 120s exactly; further failures stay capped.
-        assertEquals(120_000L, IntelliTripViewModel.backoffMs(4))
+        assertEquals(120_000L, IntelliTripViewModel.backoffMs(7))
         assertEquals(120_000L, IntelliTripViewModel.backoffMs(10))
+        assertEquals(120_000L, IntelliTripViewModel.backoffMs(10, rateLimited = true))
         assertEquals(120_000L, IntelliTripViewModel.backoffMs(Int.MAX_VALUE))
     }
 

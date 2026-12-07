@@ -70,6 +70,17 @@ actual class UrlGtfsRealtimeFetcher actual constructor(
         return when (response.status) {
             304 -> ConditionalFetchResult.NotModified(etag)
             200 -> ConditionalFetchResult.Modified(response.body, etag)
+            // REA R6: an HTTP 429 surfaces as RateLimitedException (not a plain
+            // GtfsRealtimeException) so the polling client can close its shared 429 gate
+            // and emit `ProviderResult.RateLimited`. A `Retry-After` delay-seconds value
+            // is carried when the server sends one (and CORS exposes the header).
+            429 -> throw RateLimitedException(
+                parseRetryAfterSeconds(
+                    response.headers.entries
+                        .firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }
+                        ?.value,
+                ),
+            )
             else -> throw GtfsRealtimeException("Unexpected HTTP ${response.status} for $url")
         }
     }
