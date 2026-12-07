@@ -487,4 +487,90 @@ object RealtimeScopeFilter {
     private fun haversineMeters(a: GeoPoint, b: GeoPoint): Double = GeoMath.distanceMeters(a, b)
 }
 
+/**
+ * Collapse duplicate trip updates down to **one entry per trip instance**.
+ *
+ * Adapted from OneBusAway Android (`onebusaway-android/src/main/java/org/onebusaway/android/api/data/ArrivalDedup.kt`,
+ * `collapseDuplicateTripInstances`, Apache-2.0, upstream HEAD `27c5818`, 2026-11-02).
+ * OBA collapses per-stop arrival rows keyed on `(tripId, serviceDate, stopSequence)`; Metro's
+ * unit is the whole-trip [TripUpdate], so the instance key here is `(tripId, startDate,
+ * startTime)` — trip + service date + frequency-run start. Two updates for the same trip on
+ * different service dates, or two runs of one frequency trip, are different instances and
+ * survive, exactly as OBA's loop-route two-visits case does.
+ *
+ * A trip instance is one GTFS trip on one service day, i.e. exactly one thing a rider could
+ * board. More than one [TripUpdate] for it is always a provider-side vehicle-matching artifact,
+ * never two departures: the feed emits one update per vehicle it matched to the trip's block,
+ * and that matching can double up in at least two observed shapes (OBA #1710, #2012):
+ *
+ * - **The block-id phantom (#1710).** When a trip's real-time prediction reaches the server
+ *   with no assigned vehicle, the server stamps the GTFS **block id** onto it as a stand-in
+ *   `vehicleId`. If the real vehicle later matches the same block, one trip instance briefly
+ *   yields two updates — the real coach and the schedule-only phantom — until the phantom ages
+ *   out.
+ * - **Two coach ids on one block (#2012).** Some feeds assign two ordinary vehicle ids to the
+ *   same block, so *neither* update's `vehicleId` is the block id and the block-id rule above
+ *   can't see the duplicate.
+ *
+ * Which duplicate survives is decided by an explicit preference order — two exact rules and,
+ * between them, one flagged inference:
+ *
+ * 1. **Not the block-id phantom** ([blockIdOf]) — the #1710 rule, unchanged and exact: an update
+ *    whose `vehicleId` is the trip's own block id is the server's schedule-only stand-in. When
+ *    the block id can't be resolved (trip absent from the static feed) no update is treated as
+ *    a phantom.
+ * 2. **Backed by a real AVL fix** — ⚠️ **the one soft rule here; suspect it first.** An update
+ *    whose vehicle has a reported position ([hasVehiclePosition]) is taken to be the one whose
+ *    coach genuinely reported, so its vehicle id is the one worth carrying downstream. Metro's
+ *    [TripUpdate] carries no position of its own, so unlike OBA — where the last-known location
+ *    rides on the arrival row itself — the caller supplies the position lookup from the
+ *    vehicle-positions snapshot. Nothing in the payload states which update is real; this
+ *    infers it from a correlation observed across a handful of live duplicate pairs (#2012),
+ *    so it is the one step in this function that could simply be wrong.
+ *
+ *    **If you are debugging a wrong coach number, a stale/absent vehicle position, or a
+ *    board row showing the wrong on-map pin state — start here.** Picking the wrong duplicate
+ *    would produce exactly those symptoms and nothing else: the ETA and status come from the
+ *    scheduled/predicted times, which are identical between duplicates, so a bug in *those* is
+ *    not this rule's doing. Dropping the rule entirely is a safe fallback — rules 1 and 3
+ *    alone are exact and still yield one update per instance.
+ * 3. **Feed order** — first update wins, so the result is deterministic whatever order the
+ *    feed used.
+ *
+ * Order is preserved, and a list with no duplicate trip instance is returned untouched — so
+ * [blockIdOf] and [hasVehiclePosition] are never called on a duplicate-free poll.
+ */
+fun List<TripUpdate>.collapseDuplicateTripInstances(
+    blockIdOf: (tripId: String) -> String?,
+    hasVehiclePosition: (vehicleId: String) -> Boolean = { false },
+): List<TripUpdate> {
+    if (size < 2) return this
+    val tripInstance = { u: TripUpdate -> Triple(u.tripKey.tripId, u.startDate, u.startTime) }
+    val byInstance = withIndex().groupBy { (_, update) -> tripInstance(update) }
+    // Every update is already its own instance — the overwhelmingly common case.
+    if (byInstance.size == size) return this
+
+    fun TripUpdate.isBlockIdPhantom(): Boolean {
+        val vehicleId = vehicleKey?.vehicleId ?: return false
+        return vehicleId == blockIdOf(tripKey.tripId)
+    }
+
+    // ⚠️ The soft rule — see preference 2 in the KDoc. Everything else in this function is
+    // exact; this one infers "the coach that reported a position is the real one" and is the
+    // first thing to suspect if a duplicate-prone stop shows the wrong vehicle id or position.
+    fun TripUpdate.hasAvlFix(): Boolean {
+        val vehicleId = vehicleKey?.vehicleId ?: return false
+        return hasVehiclePosition(vehicleId)
+    }
+    // Lowest wins, so each key is phrased "false sorts first": not-a-phantom before phantom,
+    // located before unlocated, then the earliest feed position.
+    val preference = compareBy<IndexedValue<TripUpdate>>(
+        { it.value.isBlockIdPhantom() },
+        { !it.value.hasAvlFix() },
+        { it.index },
+    )
+    val kept = byInstance.values.mapTo(HashSet()) { group -> group.minWith(preference).index }
+    return filterIndexed { index, _ -> index in kept }
+}
+
 
