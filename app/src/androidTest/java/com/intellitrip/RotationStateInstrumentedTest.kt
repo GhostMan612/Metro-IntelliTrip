@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -68,12 +69,21 @@ class RotationStateInstrumentedTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
-    /** The activity's retained ViewModel, read off its ViewModelStore. */
+    /**
+     * The activity's retained ViewModel, read off its ViewModelStore.
+     *
+     * The lookup must go through `ViewModelProvider`, not a raw
+     * `viewModelStore.get(...)`: `ViewModelProvider.get(Class)` stores the
+     * instance under `"androidx.lifecycle.ViewModelProvider.DefaultKey:"` +
+     * the canonical name, so the bare canonical name finds nothing and the
+     * cast throws NPE. The provider returns the already-created instance
+     * (the factory is only used on first creation), so this is still the
+     * retained ViewModel across recreations.
+     */
     private fun model(): IntelliTripViewModel {
         val holder = arrayOfNulls<IntelliTripViewModel>(1)
         compose.activityRule.scenario.onActivity { activity ->
-            holder[0] = activity.viewModelStore
-                .get("com.intellitrip.IntelliTripViewModel") as IntelliTripViewModel
+            holder[0] = ViewModelProvider(activity)[IntelliTripViewModel::class.java]
         }
         return holder[0] ?: error("IntelliTripViewModel not in activity ViewModelStore")
     }

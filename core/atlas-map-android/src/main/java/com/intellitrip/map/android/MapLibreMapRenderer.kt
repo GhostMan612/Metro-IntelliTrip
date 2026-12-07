@@ -1,6 +1,8 @@
 package com.intellitrip.map.android
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.intellitrip.map.BasemapStyle
 import com.intellitrip.map.GeoJsonWriter
 import com.intellitrip.map.MapRenderer
@@ -58,6 +60,27 @@ class MapLibreMapRenderer(
     private var lastReportedLat = Double.NaN
     private var lastReportedLon = Double.NaN
     private var lastReportedZoom = Double.NaN
+
+    /**
+     * MapLibre checks the calling thread on every native call
+     * (`NativeMapView.checkState`) and throws `CalledFromWorkerThreadException`
+     * off the UI thread — and it does not guarantee which thread its `setStyle`
+     * callback arrives on, while `MapLibreMap.getStyle` runs its callback
+     * synchronously on the caller's thread once the style is loaded. So every
+     * entry point that touches the map or style funnels through here: on the
+     * main thread this is a no-op, off it the work is posted to the main
+     * looper and the caller returns. All guarded calls are fire-and-forget,
+     * so nothing waits on the post.
+     */
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun runOnMainThread(action: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action()
+        } else {
+            mainHandler.post(Runnable { action() })
+        }
+    }
 
     init {
         MapLibre.getInstance(mapView.context.applicationContext)
@@ -132,6 +155,9 @@ class MapLibreMapRenderer(
     val isReady: Boolean get() = map != null && layersAttached
 
     fun camera(): CameraViewCompat? {
+        // `cameraPosition` / `projection` are native calls with the same UI-thread
+        // check; off the main thread there is no camera to report.
+        if (Looper.myLooper() != Looper.getMainLooper()) return null
         val position = map?.cameraPosition ?: return null
         val bounds = map?.projection?.getVisibleRegion()?.latLngBounds ?: return null
         return CameraViewCompat(
@@ -145,6 +171,12 @@ class MapLibreMapRenderer(
 
     /** Eased camera move (V2: 600ms emphasized, respects no-anim setting). */
     fun moveCamera(lat: Double, lon: Double, zoom: Double) {
+        runOnMainThread {
+            moveCameraOnMain(lat, lon, zoom)
+        }
+    }
+
+    private fun moveCameraOnMain(lat: Double, lon: Double, zoom: Double) {
         val target = map
         if (target == null) {
             pendingCamera = Triple(lat, lon, zoom)
@@ -178,6 +210,12 @@ class MapLibreMapRenderer(
     }
 
     override fun applyBasemap(style: BasemapStyle) {
+        runOnMainThread {
+            applyBasemapOnMain(style)
+        }
+    }
+
+    private fun applyBasemapOnMain(style: BasemapStyle) {
         val target = map
         if (target == null) {
             // Queued, not dropped: the map is still being created.
@@ -203,19 +241,27 @@ class MapLibreMapRenderer(
      * [onReady] fires afterwards so callers can push data only once layers exist.
      */
     private fun onStyleLoaded() {
-        layersAttached = attachLayers()
-        if (!layersAttached) return
-        onReady(this)
+        // Invoked from MapLibre's `setStyle` callback, whose thread the SDK does
+        // not guarantee: `attachLayers` calls `Style.getSource`, a native call
+        // that throws `CalledFromWorkerThreadException` off the UI thread
+        // (QA-M14 round 2: three `recreate()` tests failed exactly here).
+        runOnMainThread {
+            layersAttached = attachLayers()
+            if (!layersAttached) return@runOnMainThread
+            onReady(this)
+        }
     }
 
     override fun render(snapshot: RenderSnapshot) {
-        val target = map ?: return
-        if (!layersAttached) return
-        target.getStyle { style ->
-            updateSource(style.getSourceAs<GeoJsonSource>(VEHICLES_SOURCE), GeoJsonWriter.vehicles(snapshot))
-            updateSource(style.getSourceAs<GeoJsonSource>(CLUSTERS_SOURCE), GeoJsonWriter.clusters(snapshot))
-            updateSource(style.getSourceAs<GeoJsonSource>(STOPS_SOURCE), GeoJsonWriter.stops(snapshot))
-            updateSource(style.getSourceAs<GeoJsonSource>(SHAPES_SOURCE), GeoJsonWriter.shapes(snapshot))
+        runOnMainThread {
+            val target = map ?: return@runOnMainThread
+            if (!layersAttached) return@runOnMainThread
+            target.getStyle { style ->
+                updateSource(style.getSourceAs<GeoJsonSource>(VEHICLES_SOURCE), GeoJsonWriter.vehicles(snapshot))
+                updateSource(style.getSourceAs<GeoJsonSource>(CLUSTERS_SOURCE), GeoJsonWriter.clusters(snapshot))
+                updateSource(style.getSourceAs<GeoJsonSource>(STOPS_SOURCE), GeoJsonWriter.stops(snapshot))
+                updateSource(style.getSourceAs<GeoJsonSource>(SHAPES_SOURCE), GeoJsonWriter.shapes(snapshot))
+            }
         }
     }
 
@@ -224,27 +270,31 @@ class MapLibreMapRenderer(
      * applied separately and sits below the transit layers.
      */
     fun applyRadar(tileUrlTemplate: String, opacity: Float) {
-        val target = map ?: return
-        target.getStyle { style ->
-            // The raster tile URL is fixed when the source is created; switching radar
-// frames recreates the source so the latest frame is used.
-            style.removeLayer(RADAR_LAYER)
-            style.removeSource(RADAR_SOURCE)
-            style.addSource(RasterSource(RADAR_SOURCE, tileUrlTemplate, 256))
-            val layer = RasterLayer(RADAR_LAYER, RADAR_SOURCE)
-            layer.setProperties(
-                PropertyFactory.rasterOpacity(opacity),
-                PropertyFactory.rasterFadeDuration(200f),
-            )
-            style.addLayerAbove(layer, SHAPES_LAYER)
+        runOnMainThread {
+            val target = map ?: return@runOnMainThread
+            target.getStyle { style ->
+                // The raster tile URL is fixed when the source is created; switching radar
+                // frames recreates the source so the latest frame is used.
+                style.removeLayer(RADAR_LAYER)
+                style.removeSource(RADAR_SOURCE)
+                style.addSource(RasterSource(RADAR_SOURCE, tileUrlTemplate, 256))
+                val layer = RasterLayer(RADAR_LAYER, RADAR_SOURCE)
+                layer.setProperties(
+                    PropertyFactory.rasterOpacity(opacity),
+                    PropertyFactory.rasterFadeDuration(200f),
+                )
+                style.addLayerAbove(layer, SHAPES_LAYER)
+            }
         }
     }
 
     fun clearWeatherLayers() {
-        val target = map ?: return
-        target.getStyle { style ->
-            style.removeLayer(RADAR_LAYER)
-            style.removeSource(RADAR_SOURCE)
+        runOnMainThread {
+            val target = map ?: return@runOnMainThread
+            target.getStyle { style ->
+                style.removeLayer(RADAR_LAYER)
+                style.removeSource(RADAR_SOURCE)
+            }
         }
     }
 
@@ -253,30 +303,34 @@ class MapLibreMapRenderer(
      * layer can be styled without touching the feed layers.
      */
     fun applyRoutes(geoJson: String) {
-        val target = map ?: return
-        target.getStyle { style ->
-            val source = style.getSourceAs<GeoJsonSource>(ROUTES_SOURCE)
-                ?: GeoJsonSource(ROUTES_SOURCE).also { style.addSource(it) }
-            source.setGeoJson(geoJson)
-            if (style.getLayer(ROUTES_LAYER) == null) {
-                val layer = LineLayer(ROUTES_LAYER, ROUTES_SOURCE).withProperties(
-PropertyFactory.lineColor("#DC2626"),
-                    PropertyFactory.lineWidth(5f),
-                    PropertyFactory.lineOpacity(0.85f),
-                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                )
-                // Above everything so a plan reads clearly over the network.
-                style.addLayer(layer)
+        runOnMainThread {
+            val target = map ?: return@runOnMainThread
+            target.getStyle { style ->
+                val source = style.getSourceAs<GeoJsonSource>(ROUTES_SOURCE)
+                    ?: GeoJsonSource(ROUTES_SOURCE).also { style.addSource(it) }
+                source.setGeoJson(geoJson)
+                if (style.getLayer(ROUTES_LAYER) == null) {
+                    val layer = LineLayer(ROUTES_LAYER, ROUTES_SOURCE).withProperties(
+                        PropertyFactory.lineColor("#DC2626"),
+                        PropertyFactory.lineWidth(5f),
+                        PropertyFactory.lineOpacity(0.85f),
+                        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                    )
+                    // Above everything so a plan reads clearly over the network.
+                    style.addLayer(layer)
+                }
             }
         }
     }
 
     fun clearRoutes() {
-        val target = map ?: return
-        target.getStyle { style ->
-            style.removeLayer(ROUTES_LAYER)
-            style.removeSource(ROUTES_SOURCE)
+        runOnMainThread {
+            val target = map ?: return@runOnMainThread
+            target.getStyle { style ->
+                style.removeLayer(ROUTES_LAYER)
+                style.removeSource(ROUTES_SOURCE)
+            }
         }
     }
 
@@ -286,15 +340,16 @@ PropertyFactory.lineColor("#DC2626"),
      * culled with the transit network — the user is not a vehicle.
      */
     fun applyUserLocation(geoJson: String?) {
-        val target = map ?: return
-        target.getStyle { style ->
-            val source = style.getSourceAs<GeoJsonSource>(USER_LOCATION_SOURCE)
-                ?: GeoJsonSource(USER_LOCATION_SOURCE).also { style.addSource(it) }
-            if (geoJson == null) {
-                source.setGeoJson(EMPTY_COLLECTION)
-            } else {
-                source.setGeoJson(geoJson)
-                if (style.getLayer(USER_LOCATION_HALO_LAYER) == null) {
+        runOnMainThread {
+            val target = map ?: return@runOnMainThread
+            target.getStyle { style ->
+                val source = style.getSourceAs<GeoJsonSource>(USER_LOCATION_SOURCE)
+                    ?: GeoJsonSource(USER_LOCATION_SOURCE).also { style.addSource(it) }
+                if (geoJson == null) {
+                    source.setGeoJson(EMPTY_COLLECTION)
+                } else {
+                    source.setGeoJson(geoJson)
+                    if (style.getLayer(USER_LOCATION_HALO_LAYER) == null) {
                     // Halo first so the dot draws on top of it.
                     style.addLayer(
                         CircleLayer(USER_LOCATION_HALO_LAYER, USER_LOCATION_SOURCE).withProperties(
@@ -349,12 +404,13 @@ PropertyFactory.lineColor("#DC2626"),
                 }
             }
         }
+        }
     }
 
     fun clearUserLocation() = applyUserLocation(null)
 
     override fun destroy() {
-        mapView.onDestroy()
+        runOnMainThread { mapView.onDestroy() }
     }
 
     /**
@@ -556,6 +612,9 @@ PropertyFactory.lineColor("#DC2626"),
         lon: Double,
         tolerancePx: Float = TAP_TOLERANCE_PX,
     ): List<FeatureProperties> {
+        // `projection` / `queryRenderedFeatures` are native calls with the same
+        // UI-thread check; off the main thread there is nothing drawn to hit.
+        if (Looper.myLooper() != Looper.getMainLooper()) return emptyList()
         val target = map ?: return emptyList()
         // This MapLibre build exposes only single-point queries, so the tap tolerance is
         // built by sampling a small cross of points rather than one exact coordinate.
