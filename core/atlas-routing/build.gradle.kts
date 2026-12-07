@@ -69,7 +69,17 @@ kotlin {
                 // the API wired to was verified identical in both (see the
                 // GraphHopperRoutingProvider KDoc). graphhopper-web-api
                 // (GHRequest/GHResponse) arrives transitively via core.
-                implementation("com.graphhopper:graphhopper-core:12.0-pre2")
+                // Exclude org.jetbrains.kotlin: core is pure Java (no .kt
+                // files) and only drags kotlin-stdlib 2.2.21 in for
+                // client-hc/okhttp — but this project compiles with Kotlin
+                // 2.1.20, whose compiler rejects the newer stdlib metadata
+                // ("Incompatible classes were found in dependencies",
+                // compileKotlinJvm red on the first push). The project's own
+                // 2.1.20 stdlib stays on the classpath; GraphHopper's own
+                // POM does the same ("force older but same kotlin").
+                implementation("com.graphhopper:graphhopper-core:12.0-pre2") {
+                    exclude(group = "org.jetbrains.kotlin")
+                }
             }
         }
         val wasmJsMain by getting
