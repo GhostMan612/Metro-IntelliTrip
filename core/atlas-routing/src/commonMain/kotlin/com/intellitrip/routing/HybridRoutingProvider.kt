@@ -29,12 +29,19 @@ import kotlin.time.Duration.Companion.days
  * local planner and before anything leaves the device. It is never the
  * primary, and it stays available in strict offline mode — [remoteFallback]
  * gates the remote only.
+ *
+ * An optional [secondaryRemote] (R9: the MOTIS/Transitous provider) is a
+ * second online leg, tried after [remote] yields nothing and before giving up.
+ * It is gated by the same [remoteFallback] flag as [remote]: in strict offline
+ * mode neither remote is consulted. It is never the primary, and it never
+ * runs before the local planner, the local fallback, or the first remote.
  */
 class HybridRoutingProvider(
     private val local: RoutingProvider,
     private val remote: RoutingProvider,
     private val remoteFallback: Boolean = true,
     private val localFallback: RoutingProvider? = null,
+    private val secondaryRemote: RoutingProvider? = null,
     override val providerId: String = "hybrid",
 ) : RoutingProvider {
 
@@ -103,20 +110,51 @@ class HybridRoutingProvider(
         }
 
         val remoteJourneys = remoteResult.dataOrEmpty()
-        if (remoteJourneys.isEmpty()) {
-            // Both empty. Report the local gap, noting the remote was also tried. A
-            // failure carries no freshness, so a null there becomes an unknown-age
-            // value rather than being dropped or faked as fresh.
+        if (remoteJourneys.isNotEmpty()) {
+            return ProviderResult.Success(
+                data = remoteJourneys,
+                freshness = remoteResult.freshnessOrNull() ?: UNKNOWN_FRESHNESS,
+            )
+        }
+
+        // Second online leg before giving up: same failure discipline as the
+        // first remote — a throwing secondary degrades, it never takes the
+        // whole plan down. Only reached when remoteFallback is true (the
+        // early return above gates both remotes in strict offline mode).
+        val secondary = secondaryRemote
+        if (secondary != null) {
+            val secondaryResult = try {
+                secondary.plan(request)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ProviderResult.NetworkFailure(
+                    com.intellitrip.contracts.ProviderError("Secondary remote planner failed", e),
+                )
+            }
+            val secondaryJourneys = secondaryResult.dataOrEmpty()
+            if (secondaryJourneys.isNotEmpty()) {
+                return ProviderResult.Success(
+                    data = secondaryJourneys,
+                    freshness = secondaryResult.freshnessOrNull() ?: UNKNOWN_FRESHNESS,
+                )
+            }
             return ProviderResult.PartialResult(
                 data = emptyList<JourneyOption>(),
-                missing = localResult.missingOrNull() + listOfNotNull(fallbackGap) + "remote-routing-no-result",
+                missing = localResult.missingOrNull() + listOfNotNull(fallbackGap) +
+                    "remote-routing-no-result" + "${secondary.providerId}-no-result",
                 freshness = localResult.freshnessOrNull() ?: UNKNOWN_FRESHNESS,
             )
         }
 
-        return ProviderResult.Success(
-            data = remoteJourneys,
-            freshness = remoteResult.freshnessOrNull() ?: UNKNOWN_FRESHNESS,
+        // Both remotes empty (or no secondary configured). Report the local gap,
+        // noting the remote was also tried. A failure carries no freshness, so a
+        // null there becomes an unknown-age value rather than being dropped or
+        // faked as fresh.
+        return ProviderResult.PartialResult(
+            data = emptyList<JourneyOption>(),
+            missing = localResult.missingOrNull() + listOfNotNull(fallbackGap) + "remote-routing-no-result",
+            freshness = localResult.freshnessOrNull() ?: UNKNOWN_FRESHNESS,
         )
     }
 }

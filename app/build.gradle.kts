@@ -16,6 +16,18 @@ require(otpEndpoint.isEmpty() || otpEndpoint.startsWith("http://") || otpEndpoin
     "intellitrip.otpEndpoint must be an http(s) URL, got '$otpEndpoint'"
 }
 
+// MOTIS/Transitous (R9) is opt-in like the OTP endpoint: the default empty
+// endpoint keeps the app local-only, and the provider is a fallback/online
+// leg in HybridRoutingProvider, never the primary. An operator builds with
+// -Pintellitrip.motisEndpoint=https://api.transitous.org (community instance,
+// usage policy, no SLA; Twin Cities GTFS/GTFS-RT coverage unverified).
+val motisEndpoint: String = (project.findProperty("intellitrip.motisEndpoint") as String?)
+    ?.trim()
+    .orEmpty()
+require(motisEndpoint.isEmpty() || motisEndpoint.startsWith("http://") || motisEndpoint.startsWith("https://")) {
+    "intellitrip.motisEndpoint must be an http(s) URL, got '$motisEndpoint'"
+}
+
 // GraphHopper (R8) is opt-in like the OTP endpoint: the default empty
 // location keeps the app exactly as it is — no graph ships in-repo and no
 // engine is constructed. An operator builds with
@@ -44,6 +56,11 @@ android {
             "String",
             "OTP_ENDPOINT",
             "\"${otpEndpoint.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
+        )
+        buildConfigField(
+            "String",
+            "MOTIS_ENDPOINT",
+            "\"${motisEndpoint.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
         buildConfigField(
             "String",
