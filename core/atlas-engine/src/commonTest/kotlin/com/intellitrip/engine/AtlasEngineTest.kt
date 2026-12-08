@@ -7,15 +7,29 @@ import com.intellitrip.domain.JourneyOption
 import com.intellitrip.domain.Leg
 import com.intellitrip.domain.Transfer
 import com.intellitrip.domain.TripPlanRequest
+import com.intellitrip.contracts.ProviderError
 import com.intellitrip.contracts.ProviderResult
 import com.intellitrip.contracts.RoutingProvider
+import com.intellitrip.contracts.TransitStaticProvider
+import com.intellitrip.domain.Agency
+import com.intellitrip.domain.AgencyId
+import com.intellitrip.domain.Calendar
+import com.intellitrip.domain.CalendarDate
+import com.intellitrip.domain.FeedMetadata
+import com.intellitrip.domain.Frequency
+import com.intellitrip.domain.RealtimeStatus
 import com.intellitrip.domain.Route
 import com.intellitrip.domain.RouteKey
+import com.intellitrip.domain.ScheduleRelationship
 import com.intellitrip.domain.ServiceKey
+import com.intellitrip.domain.Shape
 import com.intellitrip.domain.Stop
 import com.intellitrip.domain.StopKey
 import com.intellitrip.domain.StopTime
 import com.intellitrip.domain.GtfsServiceTime
+import com.intellitrip.domain.TransferConfidence
+import com.intellitrip.domain.TransferConnection
+import com.intellitrip.domain.TransferType
 import com.intellitrip.domain.Trip
 import com.intellitrip.domain.TripKey
 import com.intellitrip.domain.TripUpdate
@@ -183,6 +197,178 @@ class AtlasEngineTest {
         val engine = AtlasEngine(feedId)
         val reports = engine.evaluateTransfers(emptyList<JourneyOption>(), emptyList<TripUpdate>())
         assertTrue(reports.isEmpty())
+    }
+
+    // ---- Audit T3-m3: the scorer gets the feed's real transfers ----
+
+    /** One two-leg journey whose transfer buffer is 120 s at stop S2. */
+    private fun tightTransferJourney(): JourneyOption {
+        val zone = TimeZone.of("America/Chicago")
+        val arriving = Leg.Transit(
+            agencyId = AgencyId("metro-transit-regional/1"),
+            routeKey = RouteKey(feedId, "901"),
+            tripKey = TripKey(feedId, "T1"),
+            serviceDate = null,
+            fromStopKey = StopKey(feedId, "S1"),
+            toStopKey = StopKey(feedId, "S2"),
+            departure = LocalDateTime(2026, 10, 5, 8, 0).toInstant(zone),
+            arrival = LocalDateTime(2026, 10, 5, 8, 10).toInstant(zone),
+            vehicleKey = null,
+            realtimeStatus = RealtimeStatus.SCHEDULED,
+            delaySeconds = null,
+            scheduledDeparture = LocalDateTime(2026, 10, 5, 8, 0).toInstant(zone),
+            scheduledArrival = LocalDateTime(2026, 10, 5, 8, 10).toInstant(zone),
+            duration = 10.minutes,
+        )
+        val departing = Leg.Transit(
+            agencyId = AgencyId("metro-transit-regional/1"),
+            routeKey = RouteKey(feedId, "5"),
+            tripKey = TripKey(feedId, "T2"),
+            serviceDate = null,
+            fromStopKey = StopKey(feedId, "S2"),
+            toStopKey = StopKey(feedId, "S3"),
+            departure = LocalDateTime(2026, 10, 5, 8, 12).toInstant(zone),
+            arrival = LocalDateTime(2026, 10, 5, 8, 22).toInstant(zone),
+            vehicleKey = null,
+            realtimeStatus = RealtimeStatus.SCHEDULED,
+            delaySeconds = null,
+            scheduledDeparture = LocalDateTime(2026, 10, 5, 8, 12).toInstant(zone),
+            scheduledArrival = LocalDateTime(2026, 10, 5, 8, 22).toInstant(zone),
+            duration = 10.minutes,
+        )
+        return JourneyOption(
+            id = "tight",
+            legs = listOf(arriving, departing),
+            transfers = listOf(
+                TransferConnection(
+                    arrivingLeg = arriving,
+                    departingLeg = departing,
+                    transferStop = StopKey(feedId, "S2"),
+                    scheduledBuffer = 120.seconds,
+                    predictedBuffer = null,
+                    walkingDuration = null,
+                    confidence = TransferConfidence.SCHEDULED_UNKNOWN,
+                    rationale = "test fixture",
+                ),
+            ),
+            departure = LocalDateTime(2026, 10, 5, 8, 0).toInstant(zone),
+            arrival = LocalDateTime(2026, 10, 5, 8, 22).toInstant(zone),
+        )
+    }
+
+    private fun freshUpdate(tripId: String) = TripUpdate(
+        tripKey = TripKey(feedId, tripId),
+        routeKey = RouteKey(feedId, "R"),
+        vehicleKey = null,
+        directionId = null,
+        startDate = null,
+        startTime = null,
+        timestamp = Clock.System.now() - 10.seconds,
+        scheduleRelationship = ScheduleRelationship.SCHEDULED,
+        stopTimeUpdates = emptyList(),
+    )
+
+    /** A static provider whose only real answer is [transfersResult]. */
+    private fun staticProvider(
+        transfersResult: ProviderResult<List<Transfer>>,
+    ) = object : TransitStaticProvider {
+        private fun <T> unavailable(): ProviderResult<T> =
+            ProviderResult.Unavailable(ProviderError("no static data"))
+
+        override suspend fun agencies(): ProviderResult<List<Agency>> = unavailable()
+        override suspend fun routes(agencyId: AgencyId?): ProviderResult<List<Route>> = unavailable()
+        override suspend fun stops(agencyId: AgencyId?): ProviderResult<List<Stop>> = unavailable()
+        override suspend fun trips(routeKey: RouteKey?): ProviderResult<List<Trip>> = unavailable()
+        override suspend fun stopTimes(tripKey: TripKey): ProviderResult<List<StopTime>> = unavailable()
+        override suspend fun calendar(): ProviderResult<List<Calendar>> = unavailable()
+        override suspend fun calendarDates(): ProviderResult<List<CalendarDate>> = unavailable()
+        override suspend fun shapes(routeKey: RouteKey?): ProviderResult<List<Shape>> = unavailable()
+        override suspend fun frequencies(): ProviderResult<List<Frequency>> = unavailable()
+        override suspend fun transfers(): ProviderResult<List<Transfer>> = transfersResult
+        override suspend fun feedMetadata(): ProviderResult<FeedMetadata> = unavailable()
+    }
+
+    private fun routingStub(journey: JourneyOption) = object : RoutingProvider {
+        override val providerId = "stub"
+        override suspend fun plan(request: TripPlanRequest): ProviderResult<List<JourneyOption>> =
+            ProviderResult.Success(
+                listOf(journey),
+                com.intellitrip.contracts.FreshnessMetadata(
+                    Clock.System.now(), Clock.System.now(), kotlin.time.Duration.ZERO, "stub",
+                ),
+            )
+    }
+
+    private fun planRequest() = TripPlanRequest(
+        origin = GeoPoint(44.9778, -93.2650),
+        destination = GeoPoint(44.99, -93.2650),
+        departAt = Clock.System.now(),
+        arriveBy = null,
+        maxTransfers = 2,
+    )
+
+    @Test
+    fun planJourneyScoresTransfersAgainstStaticMinTransferTime() = runTest {
+        // The feed says S2 needs 300 s; the journey allows 120 s.
+        // With the real transfers list the scorer's guard fires (LOW);
+        // with the old emptyList() it could only say "tight" (MEDIUM).
+        val transfers = ProviderResult.Success(
+            listOf(
+                Transfer(
+                    fromStopKey = StopKey(feedId, "S2"),
+                    toStopKey = StopKey(feedId, "S2"),
+                    type = TransferType.TIMED,
+                    minTransferSeconds = 300,
+                ),
+            ),
+            com.intellitrip.contracts.FreshnessMetadata(
+                Clock.System.now(), Clock.System.now(), kotlin.time.Duration.ZERO, "stub",
+            ),
+        )
+        val engine = AtlasEngine(
+            feedId,
+            AtlasProviders(
+                routing = routingStub(tightTransferJourney()),
+                transitStatic = staticProvider(transfers),
+            ),
+        )
+        val outcome = engine.planJourney(
+            planRequest(),
+            realtimeUpdates = listOf(freshUpdate("T1"), freshUpdate("T2")),
+        )
+        val journey = assertIs<JourneyOutcome.Planned>(outcome).journeys.single()
+        val connection = journey.transfers.single()
+        assertEquals(TransferConfidence.LOW, connection.confidence)
+        assertTrue(
+            connection.rationale?.contains("minimum transfer time") == true,
+            "rationale was: ${connection.rationale}",
+        )
+    }
+
+    @Test
+    fun planJourneyStillPlansWhenStaticTransfersFail() = runTest {
+        // A failing static provider degrades scoring to the old
+        // behaviour (MEDIUM "tight") instead of failing the journey.
+        val engine = AtlasEngine(
+            feedId,
+            AtlasProviders(
+                routing = routingStub(tightTransferJourney()),
+                transitStatic = staticProvider(
+                    ProviderResult.Unavailable(ProviderError("static feed down")),
+                ),
+            ),
+        )
+        val outcome = engine.planJourney(
+            planRequest(),
+            realtimeUpdates = listOf(freshUpdate("T1"), freshUpdate("T2")),
+        )
+        val journey = assertIs<JourneyOutcome.Planned>(outcome).journeys.single()
+        val connection = journey.transfers.single()
+        assertEquals(TransferConfidence.MEDIUM, connection.confidence)
+        assertTrue(
+            connection.rationale?.contains("Tight transfer buffer") == true,
+            "rationale was: ${connection.rationale}",
+        )
     }
 
     @Test

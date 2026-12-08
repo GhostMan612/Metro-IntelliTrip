@@ -103,13 +103,13 @@ class AtlasEngine(
             ?: return JourneyOutcome.Unavailable("No routing provider configured")
         return when (val result = provider.plan(request)) {
             is ProviderResult.Success -> JourneyOutcome.Planned(
-                transferIntelligence.evaluate(result.data, realtimeUpdates, emptyList()).map { it.journey }
+                transferIntelligence.evaluate(result.data, realtimeUpdates, staticTransfers()).map { it.journey }
             )
 
             is ProviderResult.PartialResult -> {
                 if (result.data.isNotEmpty()) {
                     JourneyOutcome.Planned(
-                        transferIntelligence.evaluate(result.data, realtimeUpdates, emptyList()).map { it.journey }
+                        transferIntelligence.evaluate(result.data, realtimeUpdates, staticTransfers()).map { it.journey }
                     )
                 } else {
                     JourneyOutcome.Unavailable(
@@ -153,7 +153,35 @@ class AtlasEngine(
     fun evaluateTransfers(
         journeys: List<JourneyOption>,
         realtimeUpdates: List<com.intellitrip.domain.TripUpdate> = emptyList(),
-    ): List<JourneyReport> = transferIntelligence.evaluate(journeys, realtimeUpdates)
+        transfers: List<com.intellitrip.domain.Transfer> = emptyList(),
+    ): List<JourneyReport> = transferIntelligence.evaluate(journeys, realtimeUpdates, transfers)
+
+    /**
+     * The feed's static transfers for the scorer (audit T3-m3).
+     *
+     * The scorer's `min_transfer_time` guard was dead because
+     * [planJourney] always passed `emptyList()` as the transfers arg.
+     * The static provider already serves the feed's transfers
+     * ([TransitStaticProvider.transfers], backed by
+     * `InMemoryStaticTransitProvider` in the app), so the real list
+     * is fetched here. A missing static provider, a non-success
+     * result, or a throwing provider falls back to `emptyList()`:
+     * scoring degrades to the old behaviour instead of failing the
+     * journey. Cancellation still propagates.
+     */
+    private suspend fun staticTransfers(): List<com.intellitrip.domain.Transfer> {
+        val provider = providers.transitStatic ?: return emptyList()
+        return try {
+            when (val result = provider.transfers()) {
+                is ProviderResult.Success -> result.data
+                else -> emptyList()
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
 
     private fun describe(result: ProviderResult<*>): String = when (result) {
         is ProviderResult.NetworkFailure -> result.error.message ?: "network failure"
