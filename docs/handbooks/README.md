@@ -143,3 +143,22 @@ Decisions for Glenn: tighten the build check to https-only (S2), or keep the cur
 Working notes: `~/workspace/masterbook-codex-brain/metro-placements/04-security/` (Drive PDF + SHA-256 + tree listing at master `cdc87ee`).
 
 Box-set note: the Drive folder's top-level 00 file is the 4-pack master handbook (735,354 B); it was superseded by the 10-pack combined file in the "10-Pack Masterbook (Complete Box Set)" subfolder — only the 10-pack file was placed.
+
+## Git & GitHub Actions CI-CD Complete 10-Pack Masterbook (v1.1)
+
+- `git_github_actions_cicd_complete_10pack_masterbook_v1.1.pdf` — Git & GitHub Actions CI-CD Complete 10-Pack Masterbook, all 10 packs, 20 pp (Pack 10 first in file order). Real metadata: no Title/Author in the PDF metadata, Producer pypdf, no date printed. SHA-256 `af18dd0827f44492e1f5bf584d07f9febebf974d2d1762aabb6b3094d5e710a5` (1,608,836 bytes). Drive set: "Git & GitHub Actions CI-CD Cheat Sheets (4-Pack)". Packs: 1 Git Mastery, Branching, Rescue & gh CLI; 2 GitHub Actions Workflows, Matrix & Caching; 3 Security, OIDC, Releases & Reusable Workflows; 4 Git Worktrees, Bisect, Interactive Rebase & Clean Branches; 5 Supply-Chain Hardening, 40-Char SHA Pinning & zizmor; 6 Release Engineering release.yml, Checksums & Attestations; 7 Runner Portability, Shell Safety & Composite Actions; 8 Rulesets, Merge Queues, CODEOWNERS & PR Hygiene; 9 .gitattributes, Pre-Commit Hooks & Secret Purge Recovery; 10 CI/CD Gallery, Superset Decoder & 10-Pack Master Index (20-row decoder).
+
+Fit here: the repo's workflow IS the book's shape — draft PRs, squash merge, worktrees used in past reconciliation; CI triggers on push + pull_request with per-ref concurrency cancel; 3 jobs (build, gtfs-validator, android-tests); QA D15 per-run JSON receipts (`build/qa/*.json` uploaded as the `qa-run-receipt` artifact, 14-day retention).
+
+Corrections (verified against master `cdc87ee`):
+
+- G1 — Actions are tag-pinned, not 40-char SHA-pinned: `checkout@v5`, `setup-java@v5`, `setup-gradle@v4`, `cache@v4`, `upload-artifact@v4`, `android-emulator-runner@v2` (Pack 5's prescription not adopted). Nuance: the gtfs-validator CLI download IS SHA-256-pinned (`ci.yml`), so supply-chain pinning exists for the binary, not for actions.
+- G2 — No CODEOWNERS, no rulesets file in-tree, no `release.yml`: Pack 8's CODEOWNERS/rulesets half and Pack 6's tag-triggered release half are not built (only `ci.yml` + `atlas-publish.yml` exist under `.github/workflows/`).
+- G3 — No `.gitattributes` in the tree: Pack 9's `.gitattributes` half is not adopted.
+- G4 — Workflow files cannot be edited from this VM (token lacks workflow scope — same constraint the QA entry's Q9 records). The book's CI templates that write `.github/workflows/*.yml` need Glenn's browser or a workflow-scope token.
+
+Decisions for Glenn: SHA-pin actions (Pack 5) vs stay tag-pinned?; adopt a Pack 6 `release.yml` (checksums + attestations) — tied to versioning/releases, currently `versionCode 1` / `0.1.0` with no release flow?
+
+Working notes: `~/workspace/masterbook-codex-brain/metro-placements/06-git/` (Drive PDF + SHA-256 + tree listing at master `cdc87ee`).
+
+Box-set note: the Drive folder's top-level 00 file is the 4-pack master handbook (722,976 B); it was superseded by this 10-Pack Complete Edition v1.1 (7 Dec 2026). The box-set subfolder's 00 file is the unversioned 20-page masterbook (1,604,153 B) — only the v1.1 file was placed.
