@@ -60,6 +60,7 @@ gradlew.bat :sample:host:run
 - `sample/host/` plain JVM host proving the engine runs without Android
 - `core/atlas-weather/` pure Kotlin weather adapters (radar, NWS alerts, layer composer)
 - `core/atlas-transit/` deleted (ADR-014 executed; history in docs/ADR)
+- `kotlin-js-store/` holds only `yarn.lock` — lockfile for the wasmJs store work; no code or build file references it (verified 8 Dec 2026 — zero hits); kept in place pending a wire-or-delete decision.
 
 ## Optional setup
 `HUMAN_ACTIONS.md` covers signups, costs and optional configuration. Nothing there
