@@ -85,12 +85,20 @@ data class GtfsServiceTime(val secondsSinceServiceDayStart: Int) {
             require(parts[2].length == 2 && parts[2].all { it.isDigit() }) {
                 "Malformed GTFS second in: $value"
             }
-            val hours = parts[0].toInt()
+            val hours = parts[0].toIntOrNull()
+            // Audit T1-m7: a huge hour (10+ digits) passes the digit check
+            // above but overflows Int, so `toInt()` threw
+            // NumberFormatException instead of a malformed-time error.
+            // Fail as a malformed time, and total in Long so a huge-but-
+            // parseable hour cannot wrap past the range check.
+            require(hours != null) { "Malformed GTFS hour in: $value" }
             val minutes = parts[1].toInt()
             val seconds = parts[2].toInt()
             require(minutes in 0..59) { "Malformed GTFS minute in: $value" }
             require(seconds in 0..59) { "Malformed GTFS second in: $value" }
-            return ofSeconds(hours * 3600 + minutes * 60 + seconds)
+            val totalSeconds = hours.toLong() * 3600 + minutes * 60 + seconds
+            require(totalSeconds <= MAX_SECONDS) { "GTFS service time out of valid range: $value" }
+            return ofSeconds(totalSeconds.toInt())
         }
     }
 }

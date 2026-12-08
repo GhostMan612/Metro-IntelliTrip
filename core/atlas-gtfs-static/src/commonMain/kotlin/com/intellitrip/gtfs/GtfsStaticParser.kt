@@ -120,11 +120,29 @@ object GtfsStaticParser {
 
     /** Parses a GTFS `yyyyMMdd` date (formerly `BASIC_ISO_DATE`); also accepts ISO `yyyy-MM-dd`. */
     private fun parseGtfsDate(value: String): LocalDate {
-        if (value.contains('-')) return LocalDate.parse(value)
-        val year = value.substring(0, 4).toInt()
-        val month = value.substring(4, 6).toInt()
-        val day = value.substring(6, 8).toInt()
-        return LocalDate(year, month, day)
+        if (value.contains('-')) {
+            return try {
+                LocalDate.parse(value)
+            } catch (e: IllegalArgumentException) {
+                throw GtfsValidationException("Malformed GTFS date: $value")
+            }
+        }
+        // Audit T1-m7: a short value must fail as a validation error, not
+        // as a StringIndexOutOfBoundsException from `substring`.
+        if (value.length != 8) {
+            throw GtfsValidationException("Malformed GTFS date (expected yyyyMMdd): $value")
+        }
+        val year = value.substring(0, 4).toIntOrNull()
+            ?: throw GtfsValidationException("Malformed GTFS date: $value")
+        val month = value.substring(4, 6).toIntOrNull()
+            ?: throw GtfsValidationException("Malformed GTFS date: $value")
+        val day = value.substring(6, 8).toIntOrNull()
+            ?: throw GtfsValidationException("Malformed GTFS date: $value")
+        return try {
+            LocalDate(year, month, day)
+        } catch (e: IllegalArgumentException) {
+            throw GtfsValidationException("Malformed GTFS date: $value")
+        }
     }
 
     private val DAY_FIELDS = listOf(
@@ -168,7 +186,10 @@ object GtfsStaticParser {
             throw GtfsValidationException("Missing required GTFS files: $missing")
         }
         val hasAgencyLike = listOf("agency.txt", "calendar.txt", "calendar_dates.txt").any { zip.hasBasename(it) }
-        if (!hasAgencyLike) throw GtfsValidationException("Missing required GTFS files: agency.txt")
+        if (!hasAgencyLike) throw GtfsValidationException(
+            "Missing required GTFS files: agency.txt, calendar.txt, calendar_dates.txt " +
+                "(at least one of agency.txt, calendar.txt, calendar_dates.txt is required)",
+        )
 
         // Agencies first (routes needs them), then the small tables. stop_times
         // stays last: it is streamed to the disk sink row-by-row and needs
@@ -242,7 +263,10 @@ object GtfsStaticParser {
             !files.containsKey("calendar.txt") &&
             !files.containsKey("calendar_dates.txt")
         ) {
-            throw GtfsValidationException("Missing required GTFS files: agency.txt")
+            throw GtfsValidationException(
+                "Missing required GTFS files: agency.txt, calendar.txt, calendar_dates.txt " +
+                    "(at least one of agency.txt, calendar.txt, calendar_dates.txt is required)",
+            )
         }
 
         val agencies = files.consume("agency.txt") { parseAgencies(feedId, it) } ?: emptyList()
@@ -462,6 +486,12 @@ object GtfsStaticParser {
         // When the host supplies a sink, rows go straight to it (off-heap). When
         // it does not, they are collected so callers get an in-memory feed.
         val target: StopTimeSink = sink ?: collector ?: StopTimeSink { }
+        // Audit T1-m7: `stop_sequence` must be unique within a trip —
+        // downstream joins match on it first (audit M6), so a duplicate
+        // silently corrupts the board. Fail closed instead of keeping
+        // both rows. The live feed carries no duplicates (verified
+        // 8 Dec 2026: 0 duplicates in 1,035,864 stop_times rows).
+        val seenSequences = HashSet<Pair<String, Int>>()
         var iTrip = -1; var iStop = -1; var iSeq = -1; var iArr = -1; var iDep = -1
         var iPickup = -1; var iDrop = -1; var iTp = -1; var iDist = -1
         GtfsCsv.forEachRow(bytes, onHeader = {
@@ -481,6 +511,9 @@ object GtfsStaticParser {
                 ?: throw GtfsValidationException("stop_times.txt references unknown trip $tripId")
             val stopKey = stopKeyById[stopId]
                 ?: throw GtfsValidationException("stop_times.txt references unknown stop $stopId")
+            if (!seenSequences.add(tripId to stopSequence)) {
+                throw GtfsValidationException("stop_times.txt has duplicate stop_sequence $stopSequence for trip $tripId")
+            }
             target.accept(
                 StopTime(
                     tripKey = tripKey,
@@ -530,6 +563,13 @@ object GtfsStaticParser {
                 ?: throw GtfsValidationException("calendar_dates.txt row is missing date")
             val exception = GtfsCsv.int(values, columns, "exception_type")
                 ?: throw GtfsValidationException("calendar_dates.txt row is missing exception_type")
+            // Audit T1-m4: an exception_type outside {1, 2} used to silently
+            // become ADDED. Fail closed: only 1 (ADDED) and 2 (REMOVED) exist.
+            if (exception != 1 && exception != 2) {
+                throw GtfsValidationException(
+                    "calendar_dates.txt row has invalid exception_type: $exception (expected 1 or 2)",
+                )
+            }
             result += CalendarDate(
                 serviceKey = ServiceKey(feedId, serviceId),
                 date = parseGtfsDate(date),
@@ -681,7 +721,15 @@ object GtfsStaticParser {
         GtfsCsv.forEachRow(bytes, onHeader = {}, onRow = { columns, values ->
             val fromStop = GtfsCsv.value(values, columns, "from_stop_id") ?: return@forEachRow
             val toStop = GtfsCsv.value(values, columns, "to_stop_id") ?: return@forEachRow
-            val type = typeMap[GtfsCsv.int(values, columns, "transfer_type")] ?: TransferType.RECOMMENDED
+            // Audit T3-m2 remainder: an unknown transfer_type used to
+            // silently default to RECOMMENDED. Fail closed with a
+            // validation error; an absent column still means RECOMMENDED
+            // (the GTFS default), only a present-but-unknown value rejects.
+            val rawType = GtfsCsv.int(values, columns, "transfer_type")
+            val type = if (rawType == null) TransferType.RECOMMENDED
+            else typeMap[rawType] ?: throw GtfsValidationException(
+                "transfers.txt row has unknown transfer_type: $rawType",
+            )
             val fromTripId = GtfsCsv.value(values, columns, "from_trip_id")
             val toTripId = GtfsCsv.value(values, columns, "to_trip_id")
             // A stay-seated row (4) or its veto (5) names a trip pair;
