@@ -29,6 +29,14 @@ enum class DepartureStatus {
     /** A fresh, stop-specific GTFS-Realtime prediction. */
     LIVE,
 
+    /**
+     * A fresh prediction earlier than the printed time by at least
+     * [com.intellitrip.DepartureRealtime.EARLY_THRESHOLD_SECONDS]
+     * (audit T2-m2). An early bus is a live prediction, not a schedule
+     * row: the rider can still catch it, just sooner than printed.
+     */
+    EARLY,
+
     /** The provider says this trip will not serve the stop. */
     SKIPPED,
 
@@ -123,6 +131,7 @@ data class Departure(
         val where = headsign?.takeIf { it.isNotBlank() }?.let { " to $it" } ?: ""
         val kind = when (status) {
             DepartureStatus.LIVE -> "live"
+            DepartureStatus.EARLY -> "early"
             DepartureStatus.CANCELED -> "canceled"
             DepartureStatus.SKIPPED -> "skipped"
             DepartureStatus.SCHEDULED ->
@@ -220,6 +229,7 @@ object DepartureBoard {
                     val status = when {
                         scheduled.status == DepartureStatus.CANCELED -> DepartureStatus.CANCELED
                         scheduled.status == DepartureStatus.SKIPPED -> DepartureStatus.SKIPPED
+                        scheduled.status == DepartureStatus.EARLY -> DepartureStatus.EARLY
                         scheduled.reportedTime != null -> DepartureStatus.LIVE
                         else -> DepartureStatus.SCHEDULED
                     }

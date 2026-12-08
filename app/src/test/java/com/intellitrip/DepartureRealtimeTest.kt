@@ -471,4 +471,46 @@ class DepartureRealtimeTest {
         assertEquals(DepartureStatus.LIVE, result.status)
         assertEquals(scheduled2 + 900.seconds, result.time)
     }
+
+    // ---- Audit T2-m2: early arrivals ----
+
+    @Test
+    fun ninetySecondsEarlyReturnsEarly() {
+        val result = resolve(listOf(update(departureTime = scheduled - 90.seconds)))!!
+        assertEquals(DepartureStatus.EARLY, result.status)
+        assertEquals(scheduled - 90.seconds, result.time)
+    }
+
+    @Test
+    fun thirtySecondsEarlyIsStillLive() {
+        // Below the 60 s threshold a slightly-early bus is on time,
+        // not worth naming.
+        val result = resolve(listOf(update(departureTime = scheduled - 30.seconds)))!!
+        assertEquals(DepartureStatus.LIVE, result.status)
+    }
+
+    @Test
+    fun exactlySixtySecondsEarlyIsEarly() {
+        // The threshold is inclusive: at least 60 s early earns EARLY.
+        val result = resolve(listOf(update(departureTime = scheduled - 60.seconds)))!!
+        assertEquals(DepartureStatus.EARLY, result.status)
+    }
+
+    @Test
+    fun earlyByDelayReturnsEarly() {
+        val result = resolve(listOf(update(departureTime = null, departureDelay = -120)))!!
+        assertEquals(DepartureStatus.EARLY, result.status)
+        assertEquals(scheduled - 120.seconds, result.time)
+    }
+
+    @Test
+    fun downstreamStopInheritsUpstreamEarliness() {
+        // M9 propagation carries an early delay too: S2 inherits S1's
+        // -120 s and renders EARLY, not LIVE.
+        val result = resolveDownstream(
+            listOf(tripUpdateWith(listOf(stopTimeUpdate("S1", 1, departureDelay = -120)))),
+        )!!
+        assertEquals(DepartureStatus.EARLY, result.status)
+        assertEquals(scheduled2 - 120.seconds, result.time)
+    }
 }

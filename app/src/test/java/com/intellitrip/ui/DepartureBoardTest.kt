@@ -212,6 +212,33 @@ class DepartureBoardTest {
     }
 
     @Test
+    fun earlyPredictionPassesThroughBoard() {
+        // Audit T2-m2: an EARLY resolution reaches the row with its own
+        // status and TalkBack word. `isLive` stays false: it drives only
+        // the green "Live" badge, and this row's badge says "Early".
+        val stop = stop("S1", "First", 44.97, -93.26)
+        val scheduled = now + 300.seconds
+        val early = board(
+            listOf(stop),
+            mapOf(
+                "S1" to listOf(
+                    DepartureBoard.ScheduledDeparture(
+                        "T1",
+                        scheduled,
+                        reportedTime = scheduled - 90.seconds,
+                        reportedAt = now - 5.seconds,
+                        status = DepartureStatus.EARLY,
+                    ),
+                ),
+            ),
+        ).single()
+        assertEquals(DepartureStatus.EARLY, early.status)
+        assertFalse(early.isLive)
+        assertEquals(scheduled - 90.seconds, early.scheduledTime)
+        assertTrue(early.accessibilityLabel().contains("early"))
+    }
+
+    @Test
     fun aDepartedServiceIsNotOffered() {
         val stop = stop("S1", "First", 44.97, -93.26)
         val result = board(

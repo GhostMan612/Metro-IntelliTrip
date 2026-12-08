@@ -20,6 +20,9 @@ import kotlinx.datetime.LocalDate
  * - the provider timestamp must be fresh;
  * - a vehicle-position-only feed never produces a prediction;
  * - skipped/canceled stops are explicit states, not a fabricated ETA.
+ * - a prediction earlier than scheduled by at least
+ *   [EARLY_THRESHOLD_SECONDS] renders EARLY (audit T2-m2), so a rider
+ *   does not miss a bus that left before the printed time.
  *
  * A stop the provider says nothing about inherits the delay carried
  * forward from earlier stops on the same trip (audit M9 / Plan I):
@@ -42,6 +45,17 @@ internal object DepartureRealtime {
 
     /** Frequency start times are minute-granular in GTFS. */
     private const val FREQUENCY_START_TOLERANCE_SECONDS: Int = 60
+
+    /**
+     * Earliness that earns the EARLY status (audit T2-m2).
+     *
+     * A prediction earlier than scheduled by at least this much is
+     * named early; anything less is LIVE. 60 s is a calibration
+     * choice mirroring the ±60 s frequency-start tolerance above,
+     * not a spec: a bus seconds early is on time, a minute early is
+     * worth naming so a rider does not miss it.
+     */
+    const val EARLY_THRESHOLD_SECONDS: Long = 60L
 
     data class Prediction(
         val time: Instant,
@@ -187,10 +201,23 @@ internal object DepartureRealtime {
 
             if (abs((predicted - scheduled).inWholeSeconds) > MAX_DEVIATION_SECONDS) continue
 
-            return Prediction(predicted, reportedAt, DepartureStatus.LIVE)
+            return Prediction(predicted, reportedAt, statusFor(predicted, scheduled))
         }
         return propagated
     }
+
+    /**
+     * Status for a prediction against its scheduled time: EARLY when
+     * the prediction is earlier than scheduled by at least
+     * [EARLY_THRESHOLD_SECONDS], LIVE otherwise. A late prediction is
+     * still LIVE — lateness is already visible in the displayed time.
+     */
+    private fun statusFor(predicted: Instant, scheduled: Instant): DepartureStatus =
+        if ((scheduled - predicted).inWholeSeconds >= EARLY_THRESHOLD_SECONDS) {
+            DepartureStatus.EARLY
+        } else {
+            DepartureStatus.LIVE
+        }
 
     /**
      * Finds the update for one stop occurrence inside [update], joining by
@@ -280,6 +307,6 @@ internal object DepartureRealtime {
         val carried = tripStops?.let { carriedDelay(update, it, stopId, stopSequence) } ?: return null
         val predicted = scheduled + carried.seconds
         if (abs((predicted - scheduled).inWholeSeconds) > MAX_DEVIATION_SECONDS) return null
-        return Prediction(predicted, reportedAt, DepartureStatus.LIVE)
+        return Prediction(predicted, reportedAt, statusFor(predicted, scheduled))
     }
 }
