@@ -128,6 +128,16 @@ data class RtAlert(
      * badge; the mapper translates the number into [AlertEffect].
      */
     val effectNumber: Int = 8,
+    /**
+     * Raw `Alert.Cause` number (wire field 6).
+     *
+     * The proto numbers the enum 1..12 with `UNKNOWN_CAUSE = 1` as the
+     * default, so an omitted field reads as 1 on both decoders, never 0.
+     * The mapper translates the number into [AlertCause]; an unknown
+     * future number degrades to UNKNOWN_CAUSE, the same discipline as
+     * [effectNumber].
+     */
+    val causeNumber: Int = 1,
     val informedEntities: List<RtEntitySelector> = emptyList(),
 )
 

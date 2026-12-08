@@ -126,6 +126,41 @@ class GtfsRealtimeMapperTest {
     }
 
     @Test
+    fun mapsAlertCauseWeather() {
+        // Audit T2-m5 remainder: Alert.cause wire 8 is WEATHER, carried
+        // into the domain alert the same way effect is.
+        val feed = RealtimeFixtures.alertsFeed().copy(
+            entities = RealtimeFixtures.alertsFeed().entities.map { entity ->
+                RtFeedEntity(entity.id, alert = entity.alert?.copy(causeNumber = 8))
+            },
+        )
+        val alert = mapper.alerts(feed).single()
+        assertEquals(com.intellitrip.domain.AlertCause.WEATHER, alert.cause)
+    }
+
+    @Test
+    fun alertWithoutCauseMapsToUnknownCause() {
+        // No cause on the wire decodes as UNKNOWN_CAUSE (wire 1),
+        // never as a specific cause the feed did not state.
+        val alert = mapper.alerts(RealtimeFixtures.alertsFeed()).single()
+        assertEquals(com.intellitrip.domain.AlertCause.UNKNOWN_CAUSE, alert.cause)
+    }
+
+    @Test
+    fun unknownAlertCauseNumberMapsToUnknownCause() {
+        // A future cause number the mapper does not know degrades to
+        // UNKNOWN_CAUSE rather than crashing the feed — the same
+        // discipline as unknown effect numbers.
+        val feed = RealtimeFixtures.alertsFeed().copy(
+            entities = RealtimeFixtures.alertsFeed().entities.map { entity ->
+                RtFeedEntity(entity.id, alert = entity.alert?.copy(causeNumber = 99))
+            },
+        )
+        val alert = mapper.alerts(feed).single()
+        assertEquals(com.intellitrip.domain.AlertCause.UNKNOWN_CAUSE, alert.cause)
+    }
+
+    @Test
     fun mapsAlertActivePeriodDescriptionAndUrl() {
         // REA R3: the mapper preserves `active_period`, `description_text` and `url` — the
         // fields it used to drop on the floor — so the active-window filter has data to work on.

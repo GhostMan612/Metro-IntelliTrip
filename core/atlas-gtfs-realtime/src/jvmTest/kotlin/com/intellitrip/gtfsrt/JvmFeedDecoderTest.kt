@@ -81,6 +81,19 @@ class JvmFeedDecoderTest {
     }
 
     @Test
+    fun decodesAlertCauseFromRealProtobuf() {
+        // Audit T2-m5 remainder: Alert.cause (wire field 6) decodes
+        // through the generated Java bindings into the portable model
+        // and maps to the domain cause, the same path effect takes.
+        val alerts = mapper.alerts(decoder.decode(RealtimeProtoFixtures.causeAlertsFeed()))
+        assertEquals(1, alerts.size)
+        val alert = alerts.first()
+        assertEquals("Snow delays service", alert.headline)
+        assertEquals(com.intellitrip.domain.AlertCause.WEATHER, alert.cause)
+        assertEquals(setOf(RouteKey(feedId, "901")), alert.affectedRoutes)
+    }
+
+    @Test
     fun malformedBytesFailAsGtfsRealtimeException() {
         // "this is definitely not a protobuf feed message" is not valid
         // proto for a FeedMessage; the decoder must surface it as a

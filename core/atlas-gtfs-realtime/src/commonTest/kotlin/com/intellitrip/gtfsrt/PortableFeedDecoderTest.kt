@@ -59,6 +59,8 @@ class PortableFeedDecoderTest {
         assertEquals(2, alert.severityLevelNumber)
         // No effect on the wire: the proto default UNKNOWN_EFFECT (8).
         assertEquals(8, alert.effectNumber)
+        // No cause on the wire: the proto default UNKNOWN_CAUSE (1).
+        assertEquals(1, alert.causeNumber)
         assertEquals(1, alert.informedEntities.size)
         assertEquals("901", alert.informedEntities.single().routeId)
         assertEquals("34", alert.informedEntities.single().stopId)
@@ -118,6 +120,27 @@ class PortableFeedDecoderTest {
         val alert = feed.entities.single().alert!!
         assertEquals(11, alert.effectNumber)
         assertEquals(listOf("Elevator out of service"), alert.headerText.translations)
+        assertEquals(3, alert.severityLevelNumber)
+        assertEquals("901", alert.informedEntities.single().routeId)
+        assertEquals("34", alert.informedEntities.single().stopId)
+    }
+
+    @Test
+    fun decodesAlertCauseWeather() {
+        // Audit T2-m5 remainder: Alert.cause is wire field 6, and
+        // WEATHER is wire 8. Hand-built from the official field numbers,
+        // like the effect fixture above, and verified byte-by-byte when
+        // the fixture was written. The JVM-only parity test proves the
+        // same bytes through the generated Java bindings.
+        val cause = bytes(
+            "0a0b0a03322e301880f09dc70612390a0b616c6572742d63617573652a2a2a09" +
+                "0a0339303112023334300852190a13536e6f772064656c61797320736572" +
+                "766963651202656e7003",
+        )
+        val feed = PortableFeedDecoder.decode(cause)
+        val alert = feed.entities.single().alert!!
+        assertEquals(8, alert.causeNumber)
+        assertEquals(listOf("Snow delays service"), alert.headerText.translations)
         assertEquals(3, alert.severityLevelNumber)
         assertEquals("901", alert.informedEntities.single().routeId)
         assertEquals("34", alert.informedEntities.single().stopId)
