@@ -77,16 +77,30 @@ class ArrivalCueWiringTest {
     private fun createModel(): IntelliTripViewModel {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val host = AtlasHost(context)
-        seedDebugFeed(host, context)
+        seedDebugFeed(host)
         return IntelliTripViewModel(host)
     }
 
     /**
      * Seeds the bundled debug feed straight into [host]'s snapshot store,
      * before the ViewModel is constructed — the same [StaticFeedRefresher]
-     * call, asset payload (`assets/offline/debug-gtfs.zip`) and ETag that
-     * [AtlasHost.seedDebugFeedIfNeeded] uses, minus its `FLAG_DEBUGGABLE`
-     * gate.
+     * call, payload bytes and ETag that [AtlasHost.seedDebugFeedIfNeeded]
+     * uses, minus its `FLAG_DEBUGGABLE` gate.
+     *
+     * The payload lives in test resources
+     * (`app/src/test/resources/offline/debug-gtfs.zip`, byte-identical to
+     * the debug-variant asset at
+     * `app/src/debug/assets/offline/debug-gtfs.zip`) and is loaded through
+     * the test classloader — NOT through `context.assets`. The release
+     * `main` assets copy was deleted (it shipped dead in the release APK:
+     * the production seed path is gated on `FLAG_DEBUGGABLE`, so release
+     * never read it), and `app/src/test/assets` is not an option either:
+     * PR #60 round 4 proved it is not merged into the variant assets
+     * Robolectric reads. Test resources on the test classpath are the
+     * mechanism that works for both debug and release unit-test variants.
+     * The `sourceUrl` label `asset://offline/debug-gtfs.zip` is kept as
+     * the traceability label for the payload's origin; only the loading
+     * path moved.
      *
      * Why not the gate: the production seed path only runs for debuggable
      * apps, and release unit tests run against a non-debuggable application.
@@ -103,9 +117,16 @@ class ArrivalCueWiringTest {
      * the outcome attached, instead of surfacing as a 30 s waitUntil
      * timeout per test.
      */
-    private fun seedDebugFeed(host: AtlasHost, context: Application) {
+    private fun seedDebugFeed(host: AtlasHost) {
         if (host.snapshotStore.activeSnapshot(host.feedId) != null) return
-        val payload = context.assets.open("offline/debug-gtfs.zip").use { it.readBytes() }
+        val payload = javaClass.classLoader
+            ?.getResourceAsStream("offline/debug-gtfs.zip")
+            ?.use { it.readBytes() }
+            ?: error(
+                "test resource offline/debug-gtfs.zip is missing from " +
+                    "app/src/test/resources — the debug feed payload must be " +
+                    "byte-identical to app/src/debug/assets/offline/debug-gtfs.zip",
+            )
         val transport = GtfsFeedAcquirer.HttpTransport {
             GtfsFeedAcquirer.HttpResponse(200, payload, mapOf("ETag" to "debug"))
         }
