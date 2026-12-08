@@ -1,0 +1,1 @@
+{"dependencies":{"fontnik":"0.7.7"},"description":"Geo D14 offline glyph pipeline: builds MapLibre SDF glyph PBFs from Noto Sans with a pinned fontnik.","name":"metro-intellitrip-glyphs","private":true,"version":"1.0.0"}
