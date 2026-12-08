@@ -162,3 +162,21 @@ Decisions for Glenn: SHA-pin actions (Pack 5) vs stay tag-pinned?; adopt a Pack 
 Working notes: `~/workspace/masterbook-codex-brain/metro-placements/06-git/` (Drive PDF + SHA-256 + tree listing at master `cdc87ee`).
 
 Box-set note: the Drive folder's top-level 00 file is the 4-pack master handbook (722,976 B); it was superseded by this 10-Pack Complete Edition v1.1 (7 Dec 2026). The box-set subfolder's 00 file is the unversioned 20-page masterbook (1,604,153 B) — only the v1.1 file was placed.
+
+## Open-Source Licensing, Commercial Compliance & SBOM Governance Complete 10-Pack Masterbook (v1.2)
+
+- `oss_licensing_compliance_sbom_complete_10pack_masterbook_v1.2.pdf` — Open-Source Licensing, Commercial Compliance & SBOM Governance Complete 10-Pack Masterbook, all 10 packs, 12 pp (Pack 10 first in file order). Real metadata: Title "Open-Source Licensing, Commercial Compliance & SBOM Governance — Complete 10-Pack Masterbook (v1.1 Patched)", Author "Sovereign Engineering Masterbook Series", Producer pypdf, no date printed. SHA-256 `a1379f98a01d1aa31bc118a8989163955ed98b1153600c865b2815fc84481aca` (1,502,228 bytes). Drive set: "Open-Source Licensing, Commercial Compliance & SBOM Governance (10-Pack Masterbook)". Packs: 1 License Taxonomy & Commercial Matrix; 2 Copyleft, Linking, IPC & Clean Room; 3 AI Models, Weights & Research-Only Traps; 4 Fonts, Maps, Audio & Creative Commons Assets; 5 Android AboutLibraries 15.3.0 & Native .so; 6 Python/C++/Godot Polyglot Auditing; 7 SBOM CycloneDX 1.7 / SPDX 3.0 / CISA 2026; 8 Dual Licensing, NOTICE & Commercial Editions; 9 CI License Policy Gates & SBOM; 10 Master Index, Decoder & Compliance Gallery (22-row decoder).
+
+Version note (verified): this is the Drive v1.2 file (7 Dec 2026, supersedes the v1.1 file dated 5 Dec 2026), but its embedded PDF title still reads "v1.1 Patched" — the version label inside the file was not bumped with the rebuild. Spot-check: the v1.2 file's JUCE wording (JUCE/Tracktion offer GPLv3, not AGPLv3 — no SaaS network-use trigger) reads correct.
+
+Fit here: repo is Apache-2.0 (`LICENSE` verified); app-module deps are all permissive-family (Compose/Retrofit/OkHttp/coroutines, Apache-2.0) with no GPL/AGPL dep declared in `app/build.gradle.kts`; MapLibre native licensing is covered by `docs/OFFLINE_BASEMAP_LICENSING.md` (attribution is style-controlled per the Geo entry G5); no AI weights/GGUF in this repo (Pack 3's ML-BOM half does not land — repo uses no GGUF/LLM).
+
+Corrections (verified against master `cdc87ee`):
+
+- O1 — No AboutLibraries: Pack 5's AboutLibraries 15.3.0 strict-mode gate is not adopted — no such dep in `app/build.gradle.kts`, no in-app license UI.
+- O2 — No SBOM in CI: `ci.yml` emits no CycloneDX/SPDX SBOM on any job (no sbom/cyclone hits); Pack 7/9's per-release SBOM + fail-closed license gate is not built.
+- O3 — No NOTICE file in the tree (only `LICENSE` + `docs/OFFLINE_BASEMAP_LICENSING.md`); Pack 8's NOTICE half is not adopted.
+
+Decisions for Glenn: adopt Pack 9's CI license gate + per-release SBOM emission, or keep the current no-gate posture (permissive deps only, no enforcement)?
+
+Working notes: `~/workspace/masterbook-codex-brain/metro-placements/05-oss/` (Drive PDF + SHA-256 + tree listing at master `cdc87ee`).
