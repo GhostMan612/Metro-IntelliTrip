@@ -169,9 +169,13 @@ class DepartureRealtimeTest {
 
     @Test
     fun absoluteStopTimeIsALivePrediction() {
-        val result = resolve(listOf(update(departureTime = now + 120.seconds)))!!
+        // Exactly on time: the absolute time is used and the status is
+        // LIVE. (A minutes-early absolute time is EARLY since T2-m2 —
+        // see ninetySecondsEarlyReturnsEarly — so this fixture must
+        // not be early for the test to stay a LIVE test.)
+        val result = resolve(listOf(update(departureTime = scheduled)))!!
         assertEquals(DepartureStatus.LIVE, result.status)
-        assertEquals(now + 120.seconds, result.time)
+        assertEquals(scheduled, result.time)
         assertEquals(now - 10.seconds, result.reportedAt)
     }
 
@@ -383,14 +387,17 @@ class DepartureRealtimeTest {
 
     @Test
     fun explicitLaterAbsoluteTimeOverridesCarriedDelay() {
+        // The explicit absolute time (60 s late) wins over the carried
+        // +300 s delay. It must be within the early threshold to stay
+        // a LIVE test: a minutes-early absolute is EARLY since T2-m2.
         val result = resolveDownstream(
             listOf(tripUpdateWith(listOf(
                 stopTimeUpdate("S1", 1, departureDelay = 300),
-                stopTimeUpdate("S2", 2, departureTime = now + 130.seconds),
+                stopTimeUpdate("S2", 2, departureTime = scheduled2 + 60.seconds),
             ))),
         )!!
         assertEquals(DepartureStatus.LIVE, result.status)
-        assertEquals(now + 130.seconds, result.time)
+        assertEquals(scheduled2 + 60.seconds, result.time)
     }
 
     @Test
