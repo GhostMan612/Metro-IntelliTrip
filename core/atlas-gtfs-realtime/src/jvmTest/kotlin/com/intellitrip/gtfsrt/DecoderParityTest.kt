@@ -48,6 +48,14 @@ class DecoderParityTest {
     }
 
     @Test
+    fun windowedAlertsMatchJavaBindings() {
+        // The active_period / url / description fields are the new wire fields in this PR:
+        // both decoders must agree on the window bounds, the URL and the description, and the
+        // whole-model equality also pins the severity and the informed entity alongside them.
+        assertParity(RealtimeProtoFixtures.windowedAlertsFeed())
+    }
+
+    @Test
     fun truncatedRealFeedIsRejectedByThePortableDecoder() {
         val bytes = RealtimeProtoFixtures.vehiclePositionsFeed()
         assertFailsWith<GtfsRealtimeException> {

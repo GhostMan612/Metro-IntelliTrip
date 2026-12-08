@@ -397,11 +397,13 @@ object PortableFeedDecoder : FeedDecoder {
         return if (delay != null || time != null) RtStopTimeEvent(delay = delay, time = time) else null
     }
 
-    // Alert: informed_entity = 5, cause = 6, effect = 7, url = 8,
+    // Alert: active_period = 1, informed_entity = 5, cause = 6, effect = 7, url = 8,
     // header_text = 10, description_text = 11, severity_level = 14
     private fun parseAlert(reader: ProtoReader): RtAlert {
         var headerText = RtTranslatedString()
         var descriptionText = RtTranslatedString()
+        val activePeriod = mutableListOf<RtTimeRange>()
+        var url = RtTranslatedString()
         // Proto default: UNKNOWN_SEVERITY (wire number 1), matching the
         // generated bindings' `getSeverityLevel().number`.
         var severityLevelNumber = 1
@@ -413,6 +415,12 @@ object PortableFeedDecoder : FeedDecoder {
         while (reader.hasMore()) {
             val tag = reader.readTag()
             when (tag.field) {
+                1 -> if (tag.wire == WIRE_LENGTH) {
+                    activePeriod += parseTimeRange(reader.readSubMessage())
+                } else {
+                    reader.skip(tag.wire)
+                }
+
                 5 -> if (tag.wire == WIRE_LENGTH) {
                     informedEntities += parseEntitySelector(reader.readSubMessage())
                 } else {
@@ -421,6 +429,12 @@ object PortableFeedDecoder : FeedDecoder {
 
                 7 -> if (tag.wire == WIRE_VARINT) {
                     effectNumber = reader.readVarint().toInt()
+                } else {
+                    reader.skip(tag.wire)
+                }
+
+                8 -> if (tag.wire == WIRE_LENGTH) {
+                    url = parseTranslatedString(reader.readSubMessage())
                 } else {
                     reader.skip(tag.wire)
                 }
@@ -449,10 +463,27 @@ object PortableFeedDecoder : FeedDecoder {
         return RtAlert(
             headerText = headerText,
             descriptionText = descriptionText,
+            activePeriod = activePeriod,
+            url = url,
             severityLevelNumber = severityLevelNumber,
             effectNumber = effectNumber,
             informedEntities = informedEntities,
         )
+    }
+
+    // TimeRange: start = 1, end = 2 (uint64 epoch seconds, optional on the wire).
+    private fun parseTimeRange(reader: ProtoReader): RtTimeRange {
+        var start: Long? = null
+        var end: Long? = null
+        while (reader.hasMore()) {
+            val tag = reader.readTag()
+            when (tag.field) {
+                1 -> if (tag.wire == WIRE_VARINT) start = reader.readVarint() else reader.skip(tag.wire)
+                2 -> if (tag.wire == WIRE_VARINT) end = reader.readVarint() else reader.skip(tag.wire)
+                else -> reader.skip(tag.wire)
+            }
+        }
+        return RtTimeRange(start = start, end = end)
     }
 
     // TranslatedString.translation = 1 (repeated); Translation.text = 1

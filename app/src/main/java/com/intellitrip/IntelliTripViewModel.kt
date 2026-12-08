@@ -9,6 +9,7 @@ import com.intellitrip.contracts.ProviderResult
 import com.intellitrip.domain.FeedId
 import com.intellitrip.domain.Focus
 import com.intellitrip.domain.GeoPoint
+import com.intellitrip.domain.isAlertActive
 import com.intellitrip.domain.JourneyOption
 import com.intellitrip.map.RouteGeometry
 import com.intellitrip.map.RouteLine
@@ -442,8 +443,8 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                 }
             }
             when (val result = alertsDeferred.await()) {
-                is ProviderResult.Success -> onServiceAlerts(result.data, result.freshness.fetchedAt)
-                is ProviderResult.StaleSuccess -> onServiceAlerts(result.data, result.freshness.fetchedAt)
+                is ProviderResult.Success -> onServiceAlerts(result.data, result.freshness.fetchedAt, result.freshness.sourceTimestamp)
+                is ProviderResult.StaleSuccess -> onServiceAlerts(result.data, result.freshness.fetchedAt, result.freshness.sourceTimestamp)
                 else -> update { it.copy(status = "Live service alerts unavailable: ${describe(result)}") }
             }
             syncDeparturesStale()
@@ -871,9 +872,9 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                 // is corrected on the next successful poll.
                 when (val result = alertsDeferred.await()) {
                     is ProviderResult.Success ->
-                        onServiceAlerts(result.data, result.freshness.fetchedAt)
+                        onServiceAlerts(result.data, result.freshness.fetchedAt, result.freshness.sourceTimestamp)
                     is ProviderResult.StaleSuccess ->
-                        onServiceAlerts(result.data, result.freshness.fetchedAt)
+                        onServiceAlerts(result.data, result.freshness.fetchedAt, result.freshness.sourceTimestamp)
                     else -> update {
                         it.copy(status = "Live service alerts unavailable: ${describe(result)}")
                     }
@@ -1463,11 +1464,32 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
      * The board reads these on every build, so an
      * `ACCESSIBILITY_ISSUE` alert suppresses the step-free badge for
      * the departures it informs until the next poll clears it.
+     *
+     * REA R3 (OBA `planActiveAlerts`, adapted): only alerts active at
+     * [sourceTimestamp] — the feed header timestamp, i.e. the
+     * provider's clock — reach state. An alert whose window has not
+     * opened yet, or has already closed, is dropped; the feed
+     * republishes alerts every cycle, so it re-enters state on the
+     * poll where its window opens. [sourceTimestamp] is null when the
+     * feed carries no header timestamp, and the device fetch instant
+     * is the fallback (the same fallback discipline as the mapper's
+     * timestamp inheritance). State keeps every active alert rather
+     * than the grouped representatives: the badge veto reads the
+     * affected stops/routes off each alert, and grouping could hide
+     * a stop informed only by a non-representative duplicate. The
+     * grouping half of `planActiveAlerts` is consumed by the alert
+     * UI (gap #9) when it lands.
      */
-    private fun onServiceAlerts(alerts: List<com.intellitrip.domain.ServiceAlert>, fetchedAt: Instant) {
+    private fun onServiceAlerts(
+        alerts: List<com.intellitrip.domain.ServiceAlert>,
+        fetchedAt: Instant,
+        sourceTimestamp: Instant? = null,
+    ) {
+        val now = sourceTimestamp ?: fetchedAt
+        val active = alerts.filter { isAlertActive(it, now) }
         _state.update {
             it.copy(
-                serviceAlerts = alerts,
+                serviceAlerts = active,
                 serviceAlertsFetchedAt = fetchedAt,
             )
         }

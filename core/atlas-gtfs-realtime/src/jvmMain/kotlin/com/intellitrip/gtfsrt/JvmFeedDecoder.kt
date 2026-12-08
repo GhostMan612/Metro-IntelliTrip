@@ -92,6 +92,15 @@ private fun GtfsRealtime.TripUpdate.StopTimeEvent.toRtStopTimeEventOrNull(): RtS
 private fun GtfsRealtime.Alert.toRtAlert(): RtAlert = RtAlert(
     headerText = headerText.toRtTranslatedString(),
     descriptionText = descriptionText.toRtTranslatedString(),
+    // `active_period` is wire field 1 (repeated `TimeRange`); `url` is wire field 8.
+    // A `TimeRange` bound the feed omits reads as null — open-ended on that side.
+    activePeriod = activePeriodList.map { range ->
+        RtTimeRange(
+            start = if (range.hasStart()) range.start else null,
+            end = if (range.hasEnd()) range.end else null,
+        )
+    },
+    url = url.toRtTranslatedString(),
     severityLevelNumber = severityLevel.number,
     // `effect` is wire field 7 (field 5 is `informed_entity`).
     // Absent on the wire reads as the proto default UNKNOWN_EFFECT (8).

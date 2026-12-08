@@ -158,6 +158,63 @@ internal object RealtimeProtoFixtures {
             .build()
             .toByteArray()
 
+    /**
+     * An alert with a bounded `active_period`, a description and a URL (REA R3), built with
+     * the generated bindings: the parity test proves the portable decoder reads the same
+     * window, URL and description off the same bytes.
+     */
+    fun windowedAlertsFeed(): ByteArray =
+        GtfsRealtime.FeedMessage.newBuilder()
+            .setHeader(
+                GtfsRealtime.FeedHeader.newBuilder()
+                    .setGtfsRealtimeVersion("2.0")
+                    .setTimestamp(1_760_000_000)
+            )
+            .addEntity(
+                GtfsRealtime.FeedEntity.newBuilder()
+                    .setId("alert-windowed")
+                    .setAlert(
+                        GtfsRealtime.Alert.newBuilder()
+                            .addActivePeriod(
+                                GtfsRealtime.TimeRange.newBuilder()
+                                    .setStart(1_759_900_000)
+                                    .setEnd(1_760_100_000)
+                            )
+                            .setUrl(
+                                GtfsRealtime.TranslatedString.newBuilder()
+                                    .addTranslation(
+                                        GtfsRealtime.TranslatedString.Translation.newBuilder()
+                                            .setText("https://www.metrotransit.org/alerts")
+                                            .setLanguage("en")
+                                    )
+                            )
+                            .setHeaderText(
+                                GtfsRealtime.TranslatedString.newBuilder()
+                                    .addTranslation(
+                                        GtfsRealtime.TranslatedString.Translation.newBuilder()
+                                            .setText("Blue Line: buses replace trains")
+                                            .setLanguage("en")
+                                    )
+                            )
+                            .setDescriptionText(
+                                GtfsRealtime.TranslatedString.newBuilder()
+                                    .addTranslation(
+                                        GtfsRealtime.TranslatedString.Translation.newBuilder()
+                                            .setText("Use route 902")
+                                            .setLanguage("en")
+                                    )
+                            )
+                            .setSeverityLevel(GtfsRealtime.Alert.SeverityLevel.WARNING)
+                            .addInformedEntity(
+                                GtfsRealtime.EntitySelector.newBuilder()
+                                    .setRouteId("901")
+                                    .setStopId("34")
+                            )
+                    )
+            )
+            .build()
+            .toByteArray()
+
     fun loopTripUpdatesFeed(): ByteArray =
         GtfsRealtime.FeedMessage.newBuilder()
             .setHeader(

@@ -3,8 +3,9 @@ package com.intellitrip.gtfsrt
 import com.intellitrip.contracts.FreshnessMetadata
 import com.intellitrip.contracts.ProviderError
 import com.intellitrip.contracts.ProviderResult
+import com.intellitrip.domain.AlertActiveWindow
 import com.intellitrip.domain.AlertEffect
-import com.intellitrip.domain.AlertSeverity
+import com.intellitrip.domain.alertSeverityOf
 import com.intellitrip.domain.DataScope
 import com.intellitrip.domain.FeedId
 import com.intellitrip.domain.GeoPoint
@@ -172,7 +173,7 @@ class GtfsRealtimeMapper(
             ServiceAlert(
                 id = entity.id,
                 headline = headline,
-                severity = alertSeverity(alert.severityLevelNumber),
+                severity = alertSeverityOf(alert.severityLevelNumber),
                 affectedRoutes = alert.informedEntities.mapNotNull { selector ->
                     selector.routeId.takeIf { it.isNotBlank() }?.let { RouteKey(feedId, it) }
                 }.toSet(),
@@ -181,6 +182,20 @@ class GtfsRealtimeMapper(
                 }.toSet(),
                 affectsAgency = null,
                 effect = alertEffect(alert.effectNumber),
+                description = alert.descriptionText.translations.firstOrNull(),
+                url = alert.url.translations.firstOrNull(),
+                // GTFS-Realtime `active_period` (wire field 1): a bound of 0 reads as absent —
+                // OBA #990 treats a `to` of 0 as open-ended, and a `from` of 0 is the epoch, so
+                // mapping both to null is equivalent and keeps the domain free of epoch
+                // spellings. GTFS-RT `active_period` is canonically seconds per spec — no
+                // seconds-vs-millis magnitude heuristic (that ambiguity is an OBA REST
+                // artifact; see the REA report §3b).
+                activePeriod = alert.activePeriod.map { range ->
+                    AlertActiveWindow(
+                        start = range.start?.takeIf { it > 0 }?.let { Instant.fromEpochSeconds(it) },
+                        end = range.end?.takeIf { it > 0 }?.let { Instant.fromEpochSeconds(it) },
+                    )
+                },
             )
         }
 
@@ -188,12 +203,6 @@ class GtfsRealtimeMapper(
         0, 3, 11, 12 -> VehicleType.RAIL
         4 -> VehicleType.FERRY
         else -> VehicleType.BUS
-    }
-
-    private fun alertSeverity(value: Int?): AlertSeverity = when (value) {
-        SEVERITY_SEVERE -> AlertSeverity.SEVERE
-        SEVERITY_WARNING -> AlertSeverity.WARNING
-        else -> AlertSeverity.INFO
     }
 
     /**
@@ -252,12 +261,7 @@ class GtfsRealtimeMapper(
         else -> StopTimeRelationship.NO_DATA
     }
 
-    private companion object {
-        // GTFS-Realtime Alert.SeverityLevel: UNKNOWN_SEVERITY=1, INFO=2,
-        // WARNING=3, SEVERE=4. The generated bindings use this numbering.
-        const val SEVERITY_SEVERE = 4
-        const val SEVERITY_WARNING = 3
-    }
+    // (Severity mapping lives in the domain: `alertSeverityOf`, OBA's `severityOf` rule.)
 }
 
 /** Marks a failure thrown by [GtfsRealtimeFetcher] (as opposed to decoding). */

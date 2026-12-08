@@ -88,9 +88,27 @@ data class RtStopTimeEvent(
     val time: Long? = null,
 )
 
+/**
+ * GTFS-Realtime `Alert.active_period` entry (`TimeRange`: start = 1, end = 2, epoch seconds).
+ *
+ * Null start = no lower bound; null end = open-ended. A wire 0 reads as absent on both
+ * decoders (the mapper treats 0 as open-ended, following OBA's `to == 0` rule, #990).
+ */
+data class RtTimeRange(
+    val start: Long? = null,
+    val end: Long? = null,
+)
+
 data class RtAlert(
     val headerText: RtTranslatedString = RtTranslatedString(),
     val descriptionText: RtTranslatedString = RtTranslatedString(),
+    /**
+     * GTFS-Realtime `Alert.active_period` (wire field 1), in wire order. Empty when the feed
+     * states no window — the alert is then assumed always-active (see `isAlertActive`).
+     */
+    val activePeriod: List<RtTimeRange> = emptyList(),
+    /** GTFS-Realtime `Alert.url` (wire field 8), first translation wins at the mapper. */
+    val url: RtTranslatedString = RtTranslatedString(),
     /**
      * Raw `Alert.SeverityLevel` number.
      *
