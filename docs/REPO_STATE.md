@@ -7,8 +7,8 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `7d388497409267f832e98fb35270624a66c5ebff` — docs: refresh REPO_STATE to 3ebbc75f + correct Transit handbook README (closeout Phase 4, #110, merged 2026-12-08T10:28:52Z), on top of `9ce043b` (P13 docs honesty, #109).
-- CI for #110: **success** (green on head `3643d0e` — mergeable + clean verified live before the merge; merged under the standing auto-merge order).
+- **master:** `1ead542` — qa: D15 attestation receipt for master 341c084 (#114), on top of `341c084` (#113). This snapshot update is carried by the Atlas 0.4.2 release bump.
+- CI for #114: **success** (all three jobs green; run 48169050599 push + 48169176315 PR).
 
 ## Open pull requests and issues
 
@@ -32,19 +32,22 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Atlas SDK publication state
 
-- `atlasVersion=0.4.1` on master (tag `atlas-v0.4.1` exists;
-  `atlas-maven` tip `008099b` carries 0.4.1 — verified live:
-  `com/intellitrip/atlas/atlas-domain/0.4.1` present).
-- 0.4.1 covers #45–#66 (Plan L wheelchair + UI half, Plan O
-  lifecycle, Plan E Stage B interpolation, T2-m9 ETag polling, W-04
-  IndexedDB store, W-09 web host/lifecycle, Plan U CI triggers).
-- Landed since 0.4.1 and NOT in any published Atlas version: #67
-  ADR-008 (STIDX v5 CSR contract, Phase A), REA auto-copy #68–#81,
-  splash layers 1+2 (#82), closeout docs #83–#87, handbooks #88–#94,
-  root files + artifact-chain scaffold (#95–#96), T-wave fixes
-  #97–#110 (incl. D14 glyph pipeline #106, REPO_STATE refresh #110). A 0.4.2/0.5.0 bump and
-  publish is a Glenn/laptop decision — no release flow exists in
-  this run.
+- `atlasVersion=0.4.2` on master (this bump, patch); previous release
+  0.4.1: tag `atlas-v0.4.1` → `6638416`, `atlas-maven` tip `008099b`.
+- **0.4.2 covers #67–#114** on top of 0.4.1: ADR-008 Phase A contract,
+  REA auto-copy #68–#81, splash layers 1+2 (#82), closeout docs
+  #83–#87, handbooks #88–#94, root files + artifact-chain scaffold
+  (#95–#96), T-wave fixes #97–#109, REPO_STATE refreshes
+  (#110/#111/#113), D14 glyph pipeline (#106), D15 attestation
+  (#114), plus the Plan U CI triggers (#65).
+- **Why patch 0.4.2:** public-API diff of `core/` between `6638416`
+  and parent head `1ead542` has no removed or changed public
+  signatures. Additions are additive (trailing defaults, new types,
+  default interface methods); `TransferType` gained STAY_SEATED /
+  STAY_SEATED_NOT_ALLOWED with existing entries preserved, and the
+  static binary-cache VERSION moved 5 → 6 with legacy readers kept.
+- Publication: tag `atlas-v0.4.2` triggers `atlas-publish.yml`;
+  per the immutable contract 0.4.0/0.4.1 are not republished.
 
 ## Landed since the previous snapshot (`6638416`, #66)
 
