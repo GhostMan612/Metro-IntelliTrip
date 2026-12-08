@@ -2,13 +2,12 @@
 
 Where this repo has been. Every claim here is verified against live
 master or the reconciliation log (`docs/reconciliation/RECONCILIATION.md`);
-anything unverifiable is labeled as such. Updated by the closeout PR,
-7 Dec 2026.
+anything unverifiable is labeled as such. Updated by the exhaustion run,
+8 Dec 2026.
 
 ## Where it stands
 
-- **Master head at closeout start:** `8061b99` (splash PR #82,
-  squash-merged 2026-12-08T04:32:57Z). Zero open PRs, zero open issues.
+- **Master head:** `7d38849` (closeout Phase 4, PR #110, 8 Dec 2026). Zero open PRs, zero open issues.
 - **Default branch is `master`** (not main). Atlas SDK `0.4.1`
   (`atlasVersion=0.4.1` in `gradle.properties`); binary cache format v6.
 - **Repo:** GhostMan612/Metro-IntelliTrip, public Kotlin, live Metro
@@ -43,10 +42,11 @@ anything unverifiable is labeled as such. Updated by the closeout PR,
   SplashScreen API, light + dark. Layer 3 (animated launch
   composable) is spec-only at `docs/splash/layer-3-spec.md`; no logo
   exists, none invented; cold-start eyeball on Moto G still owed.
-- **7 Dec 2026 — closeout** (PRs #83+): audit, specs, reconciliation
+- **7–8 Dec 2026 — closeout** (PRs #83–#87, #95–#96, #110): audit, specs, reconciliation
   log + REA reports, splash spec, research notes placed in-repo; the
   four root files (this set); the artifact chain
-  (`artifact-chain/`); REPO_STATE refresh + Transit README corrections.
+  (`artifact-chain/`); REPO_STATE refresh + Transit README corrections (#110).
+- **8 Dec 2026 — handbook placements + exhaustion run.** All 7 Codex Brain sets placed and merged (PRs #88–#94): Kotlin, Compose, Gradle, Security, OSS v1.2, Git/CI v1.1, Graphics. Audit-diff sweep built and merged P1–P13 (PRs #97–#109): debug asset → test resources, QA emitter dedup, D14 glyph pipeline (generation succeeded on the VM; 8 PBFs shipped), servicesOn agreement, parser strictness, trimToSpan connector, headway active window, early-arrival badge, match-rate logging, OTP request params, scorer real transfers, Alert.cause, docs honesty.
 
 ## Decisions locked
 
@@ -108,8 +108,9 @@ back needs an overseen process. Laptop work merges ONLY as PRs from
 rebased branches, green CI + MERGEABLE/CLEAN, squash-merge, prune
 after confirming. No direct pushes to `master`, no merging diverged
 branches without rebase + green CI. Remote check 7 Dec ~17:42 CST:
-**no laptop branch is pushed** — remote branches are only `master`
-and `atlas-maven`.
+**no laptop branch is pushed** — remote branches are `master` and
+`atlas-maven` plus short-lived VM placement/build branches as they
+come and go.
 
 ## Device-only verification (never claimable from the VM)
 
