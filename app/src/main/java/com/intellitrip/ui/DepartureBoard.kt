@@ -468,6 +468,40 @@ object DepartureBoard {
         serviceTime.instantOn(serviceDate, zone)
 
     /**
+     * Headway pill for one frequency-based trip at [now] (audit T3-m5).
+     *
+     * Selects the frequency row whose window contains the board time —
+     * a peak row must not label an off-peak departure — and falls back
+     * to the first non-schedule-based row only when no window matches
+     * (e.g. the board is built outside every window). Schedule-based
+     * rows (`exact_times=1`) never earn a pill: they run at published
+     * times, not every N minutes, so they return 0 and the caller drops
+     * them. The board time is read in the agency zone, and yesterday's
+     * service day is considered too: a window ending past midnight
+     * (e.g. 22:00–25:00) still contains 00:30. At a shared boundary
+     * the earlier window wins (first match in feed order).
+     */
+    fun headwayMinutes(
+        frequencies: List<Frequency>,
+        now: Instant,
+        zone: TimeZone,
+    ): Int {
+        val headwayRows = frequencies.filter { !it.isScheduleBased }
+        if (headwayRows.isEmpty()) return 0
+        val local = now.toLocalDateTime(zone)
+        val nowSeconds = local.hour * 3600 + local.minute * 60 + local.second
+        // Yesterday's service day can spill past midnight: the same
+        // wall-clock instant is also `nowSeconds + 86400` into that day.
+        val candidates = listOf(nowSeconds, nowSeconds + 24 * 3600)
+        val active = headwayRows.firstOrNull { row ->
+            candidates.any { seconds ->
+                seconds in row.startTime.secondsSinceServiceDayStart..row.endTime.secondsSinceServiceDayStart
+            }
+        }
+        return (active ?: headwayRows.first()).headwaySeconds / 60
+    }
+
+    /**
      * The boardable time for one stop-time row.
      *
      * With [isInterpolated] false (the direct-call path): the published

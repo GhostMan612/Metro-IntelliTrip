@@ -1030,4 +1030,81 @@ class DepartureBoardTest {
             DepartureBoard.staleBadgeText(true, now + 2.minutes, now),
         )
     }
+
+    // Audit T3-m5: the headway pill shows the window containing the
+    // board time, not the first frequency row's headway all day.
+    private fun twoWindowFrequencies() = listOf(
+        com.intellitrip.domain.Frequency(
+            tripKey = TripKey(feedId, "T1"),
+            startTime = GtfsServiceTime.parse("06:00:00"),
+            endTime = GtfsServiceTime.parse("09:00:00"),
+            headwaySeconds = 600,
+            exactTimes = null,
+        ),
+        com.intellitrip.domain.Frequency(
+            tripKey = TripKey(feedId, "T1"),
+            startTime = GtfsServiceTime.parse("09:00:00"),
+            endTime = GtfsServiceTime.parse("15:00:00"),
+            headwaySeconds = 1200,
+            exactTimes = null,
+        ),
+    )
+
+    private fun at(hour: Int, minute: Int = 0) =
+        LocalDateTime(2026, 10, 5, hour, minute, 0).toInstant(zone)
+
+    @Test
+    fun headwayPillUsesPeakWindowInTheMorning() {
+        assertEquals(10, DepartureBoard.headwayMinutes(twoWindowFrequencies(), at(7, 30), zone))
+    }
+
+    @Test
+    fun headwayPillUsesOffPeakWindowMidday() {
+        assertEquals(20, DepartureBoard.headwayMinutes(twoWindowFrequencies(), at(10), zone))
+    }
+
+    @Test
+    fun headwayPillFallsBackToFirstRowOutsideEveryWindow() {
+        // 03:00 is in neither window: the old first-row behaviour is
+        // the fallback, not the rule.
+        assertEquals(10, DepartureBoard.headwayMinutes(twoWindowFrequencies(), at(3), zone))
+    }
+
+    @Test
+    fun headwayPillIgnoresScheduleBasedRows() {
+        val scheduleBased = listOf(
+            com.intellitrip.domain.Frequency(
+                tripKey = TripKey(feedId, "T1"),
+                startTime = GtfsServiceTime.parse("06:00:00"),
+                endTime = GtfsServiceTime.parse("09:00:00"),
+                headwaySeconds = 600,
+                exactTimes = 1,
+            ),
+        )
+        assertEquals(0, DepartureBoard.headwayMinutes(scheduleBased, at(7, 30), zone))
+    }
+
+    @Test
+    fun headwayPillSeesYesterdayWindowPastMidnight() {
+        // A 22:00–25:00 window from yesterday's service day still
+        // contains 00:30; without the +24h candidate it would fall
+        // back to the first row instead.
+        val late = listOf(
+            com.intellitrip.domain.Frequency(
+                tripKey = TripKey(feedId, "T1"),
+                startTime = GtfsServiceTime.parse("22:00:00"),
+                endTime = GtfsServiceTime.parse("25:00:00"),
+                headwaySeconds = 900,
+                exactTimes = null,
+            ),
+            com.intellitrip.domain.Frequency(
+                tripKey = TripKey(feedId, "T1"),
+                startTime = GtfsServiceTime.parse("06:00:00"),
+                endTime = GtfsServiceTime.parse("09:00:00"),
+                headwaySeconds = 600,
+                exactTimes = null,
+            ),
+        )
+        assertEquals(15, DepartureBoard.headwayMinutes(late, at(0, 30), zone))
+    }
 }

@@ -1289,9 +1289,12 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                 zone = agencyZone,
                 // Schedule-based trips (`exact_times=1`) run at published
                 // times, not every N minutes: only frequency-based rows earn
-                // a headway pill on the Explore screen.
+                // a headway pill on the Explore screen, and the pill shows
+                // the headway of the window containing now (audit T3-m5),
+                // not the first row's — a peak row must not label an
+                // off-peak departure.
                 headwayMinutesByTrip = frequenciesByTrip.mapValues { (_, v) ->
-                    v.firstOrNull { !it.isScheduleBased }?.let { it.headwaySeconds / 60 } ?: 0
+                    com.intellitrip.ui.DepartureBoard.headwayMinutes(v, now, agencyZone)
                 }.filterValues { it > 0 },
                 // Audit M12 / Plan L UI half: the latest polled service
                 // alerts, so an ACCESSIBILITY_ISSUE alert can suppress
