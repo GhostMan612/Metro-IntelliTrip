@@ -7,29 +7,23 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `3ebbc75fc5e9e72f0d3a4cf202fdb1f09d2eb7de` — docs(handbooks): place Android
-  Graphics Filament, Lottie & Compose Canvas complete 10-pack
-  masterbook (#94, merged `3ebbc75f`), on top of `0d75ac0`
-  (OSS Licensing v1.2 handbook, #92).
-- CI for #94: **success** (all three jobs green on head `cb38950b`;
-  run `48030658309 (PR run; push run 48030640922 also all-green on the same head)`).
+- **master:** `7d388497409267f832e98fb35270624a66c5ebff` — docs: refresh
+  REPO_STATE to 3ebbc75f + correct Transit handbook README (closeout
+  Phase 4) (#110, merged `7d388497`), on top of `3ebbc75f`
+  (Android Graphics handbook, #94).
+- CI for #110: **success** (all three jobs green on head `3643d0e5`;
+  run `48036050954 (PR run; push run 48036096086 also all-green on the same head)`).
 
 ## Open pull requests and issues
 
-- **#108** `fix(scorer): pass real static transfers to transfer
-  intelligence (T3-m3)` — open draft, head `50756a1a`, MERGEABLE.
-  Not closeout scope; untouched by this run.
-- **#109** `docs: mark NexTrip + GTFS-Flex reference-only; document
-  kotlin-js-store yarn.lock` — open draft, head `ada6b96f`,
-  MERGEABLE, CI pending. Not closeout scope; untouched by this run.
+- **Zero open PRs.**
 - **Zero open issues.**
 
 ## Branches and tags
 
-- Remote branches: only **`master`**, **`atlas-maven`** (the
-  immutable published Maven repository; separate history by design),
-  `fix/scorer-real-transfers` (#108), `docs/data-sources-honesty`
-  (#109). #94's branch was auto-deleted by GitHub on merge.
+- Remote branches: only **`master`** and **`atlas-maven`** (the
+  immutable published Maven repository; separate history by design).
+  #94/#108/#109 branches were auto-deleted by GitHub on merge.
 - `deleteBranchOnMerge` is on; merged head branches are deleted.
 - Tags: `archive/android-legacy-2026-11-08`, `atlas-v0.2.0`,
   `atlas-v0.3.0`, `atlas-v0.3.1`, `atlas-v0.3.2`, `atlas-v0.3.3`,
@@ -57,7 +51,7 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Landed since the previous snapshot (`6638416`, #66)
 
-One line per merged PR, #24–#108 (titles read live via `gh pr view`;
+One line per merged PR, #24–#110 (titles read live via `gh pr view`;
 merge SHAs are the squash-merge commits on master unless noted).
 PRs #1–#23 predate this reconciliation (Nov 2026).
 
@@ -227,7 +221,12 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   Sans fontstack` — `ce9dc5f`.
 - #107 `fix(otp): honour request parameters and carry leg geometry
   (T3-m7)` — `63d1802`.
-- #108 — open, see above (not merged).
+- #108 `fix(scorer): pass real static transfers to transfer
+  intelligence (T3-m3)` — `16c8da4`.
+- #109 `docs: mark NexTrip + GTFS-Flex reference-only; document
+  kotlin-js-store yarn.lock` — `9ce043b`.
+- #110 `docs: refresh REPO_STATE to 3ebbc75f + correct Transit handbook
+  README (closeout Phase 4)` — `7d38849`.
 
 ## Key open decisions
 
@@ -386,6 +385,4 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
 - SBOM / CI license gate (OSS O2) — Glenn's call.
 - Version catalog / dual-edition (Gradle G1/G4) — Glenn's call.
 - https-only build check (Security S2) — Glenn's call.
-- #108 scorer fix (T3-m3) — in flight, not closeout scope.
-- #109 data-sources honesty docs — in flight, not closeout scope.
 - Atlas 0.4.2/0.5.0 bump + publish — Glenn's call.
