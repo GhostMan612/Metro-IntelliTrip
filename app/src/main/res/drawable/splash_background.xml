@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Layer 1: launch-theme window background. The existing launcher arrow
+     (ic_transit_arrow) centered on the brand canvas color, so cold start
+     never shows a plain white/black screen. Dark variant resolves by
+     qualifier: drawable-night/ic_transit_arrow.xml + values-night/colors.xml.
+     Pre-API-31 and first-frame coverage; the SplashScreen API (layer 2)
+     takes over from here on API 31+ and via the compat library below it. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/ic_launcher_background" />
+    <item
+        android:drawable="@drawable/ic_transit_arrow"
+        android:gravity="center"
+        android:width="108dp"
+        android:height="108dp" />
+</layer-list>

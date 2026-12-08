@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,6 +53,11 @@ import kotlinx.datetime.Clock
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Layers 1+2: install the SplashScreen API before super.onCreate();
+        // postSplashScreenTheme in Theme.IntelliTrip.Splash switches to the
+        // app theme. No keep-on-screen condition: the first frame draws
+        // immediately, so the splash lasts ~1 s, never indefinite.
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         // Renderer setup only; performs no network activity.
         org.maplibre.android.MapLibre.getInstance(applicationContext)
