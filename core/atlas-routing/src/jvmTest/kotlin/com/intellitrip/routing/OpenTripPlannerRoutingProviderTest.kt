@@ -299,4 +299,74 @@ class OpenTripPlannerRoutingProviderTest {
         assertNull(json.obj("c")?.get("e")?.takeIf { it !is JsonValue.Null })
         assertEquals("é", json.string("f"))
     }
+
+    // ---- Audit T3-m7: the request's own parameters reach OTP ----
+
+    private fun urlFor(request: TripPlanRequest) =
+        OpenTripPlannerRoutingProvider(
+            baseUrl = "https://otp.example.org/",
+            feedId = otpFeedId,
+            transport = { "" },
+        ).planUrl(request)
+
+    @Test
+    fun planUrlHonoursRequestParameters() {
+        // otpRequest carries maxTransfers=1 plus the app defaults
+        // (walk 1.35 m/s, max walk 2000 m): all three reach the URL
+        // instead of OTP silently planning with its own defaults.
+        val url = urlFor(otpRequest)
+        assertTrue(url.contains("maxTransfers=1"), url)
+        assertTrue(url.contains("walkSpeed=1.35"), url)
+        assertTrue(url.contains("maxWalkDistance=2000"), url)
+    }
+
+    @Test
+    fun planUrlOmitsMaxTransfersWhenUnspecified() {
+        val url = urlFor(otpRequest.copy(maxTransfers = null))
+        assertTrue(!url.contains("maxTransfers"), url)
+    }
+
+    @Test
+    fun planUrlHonoursCustomWalkParameters() {
+        val url = urlFor(
+            otpRequest.copy(walkSpeedMetersPerSecond = 1.1, maxWalkMeters = 500.0),
+        )
+        assertTrue(url.contains("walkSpeed=1.1"), url)
+        assertTrue(url.contains("maxWalkDistance=500"), url)
+    }
+
+    @Test
+    fun legGeometryIsCarriedOnLegs() {
+        val body = """
+            {"plan":{"itineraries":[{
+              "id":"it-geo","startTime":1797090000000,"endTime":1797091800000,
+              "legs":[
+                {"startTime":1797090000000,"endTime":1797090060000,"transitLeg":false,"mode":"WALK",
+                 "distance":{"value":220.5},
+                 "legGeometry":{"points":"walk-polyline","length":3},
+                 "from":{"stopId":"S-ORIGIN","lat":44.9765,"lon":-93.2650},
+                 "to":{"stopId":"S-A","lat":44.9780,"lon":-93.2620}},
+                {"startTime":1797090120000,"endTime":1797091500000,"transitLeg":true,"mode":"BUS","tripId":"T-900",
+                 "legGeometry":{"points":"transit-polyline","length":12},
+                 "from":{"stopId":"S-A","lat":44.9780,"lon":-93.2620},
+                 "to":{"stopId":"S-B","lat":44.9900,"lon":-93.2000},
+                 "route":{"shortName":"9","longName":"Route 9"}}
+              ]}]}}
+        """.trimIndent()
+        val journey = successJourneys(body).single()
+        val walk = journey.legs[0] as Leg.WalkLeg
+        assertEquals("walk-polyline", walk.geometryEncodedPolyline)
+        val transit = journey.legs[1] as Leg.Transit
+        assertEquals("transit-polyline", transit.geometryEncodedPolyline)
+    }
+
+    @Test
+    fun legWithoutGeometryCarriesNull() {
+        // The shared planBody has no legGeometry anywhere: legs from
+        // a provider that sends none must carry null, not an empty
+        // string the renderer would mistake for a polyline.
+        val journey = successJourneys().single()
+        assertNull((journey.legs[0] as Leg.WalkLeg).geometryEncodedPolyline)
+        assertNull((journey.legs[1] as Leg.Transit).geometryEncodedPolyline)
+    }
 }

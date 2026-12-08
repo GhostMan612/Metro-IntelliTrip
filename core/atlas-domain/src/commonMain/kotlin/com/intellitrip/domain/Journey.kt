@@ -63,6 +63,13 @@ sealed interface Leg {
          * decision (D5), not this interim.
          */
         val isStraightLine: Boolean = true,
+        /**
+         * Encoded-polyline geometry for this leg (`legGeometry.points`
+         * from OTP 2.x; audit T3-m7). Null when the provider sent none
+         * (the static planner never sets it). Carried, not decoded:
+         * decoding belongs to the renderer.
+         */
+        val geometryEncodedPolyline: String? = null,
     ) : Leg {
         val end: Instant get() = start + duration
     }
@@ -82,6 +89,13 @@ sealed interface Leg {
         val scheduledDeparture: Instant?,
         val scheduledArrival: Instant?,
         override val duration: Duration,
+        /**
+         * Encoded-polyline geometry for this leg (`legGeometry.points`
+         * from OTP 2.x; audit T3-m7). Null when the provider sent none
+         * (the static planner never sets it). Carried, not decoded:
+         * decoding belongs to the renderer.
+         */
+        val geometryEncodedPolyline: String? = null,
     ) : Leg {
         fun delaySecondsOrZero(): Int = delaySeconds ?: 0
     }
