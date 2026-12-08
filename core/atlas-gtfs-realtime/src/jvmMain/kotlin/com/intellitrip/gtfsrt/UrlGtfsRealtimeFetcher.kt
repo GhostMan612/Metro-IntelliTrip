@@ -12,6 +12,12 @@ import java.net.URL
  * [com.intellitrip.contracts.ProviderResult.NetworkFailure]. Conditional
  * requests (audit T2-m9) send `If-None-Match` when a validator is supplied
  * and surface `304 Not Modified` as [ConditionalFetchResult.NotModified].
+ *
+ * REA R6: an HTTP 429 surfaces as [RateLimitedException] (not a plain
+ * `IOException`) so the polling client can close its shared 429 gate and emit
+ * `ProviderResult.RateLimited`. A `Retry-After` delay-seconds value is carried
+ * when the server sends one; an HTTP-date value is not parsed (see
+ * [parseRetryAfterSeconds]).
  */
 actual class UrlGtfsRealtimeFetcher actual constructor(
     connectTimeoutMillis: Int,
@@ -62,6 +68,9 @@ actual class UrlGtfsRealtimeFetcher actual constructor(
                 HttpURLConnection.HTTP_OK -> ConditionalFetchResult.Modified(
                     bytes = connection.inputStream.use { it.readBytes() },
                     etag = etag,
+                )
+                429 -> throw RateLimitedException(
+                    parseRetryAfterSeconds(connection.getHeaderField("Retry-After")),
                 )
                 else -> throw IOException("Unexpected HTTP $status for $url")
             }
