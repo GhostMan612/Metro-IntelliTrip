@@ -7,8 +7,8 @@ work that is still open lives.
 
 1. **Read `docs/REPO_STATE.md` first** — the single true-state file:
    current master head, merged PRs, open decisions, device list.
-2. **Read `BRAIN.md` (this file)** — the map of where everything lives.
-3. **Read `INTENT.md`, `MEMORY.md`, `SOUL.md`** — what the repo is
+2. **Read `brain.md` (this file)** — the map of where everything lives.
+3. **Read `intent.md`, `memory.md`, `soul.md`** — what the repo is
    for, where it has been, how it behaves.
 4. **Then the handbooks** (`docs/handbooks/README.md`) for the rules
    of each domain, and the specs/audits/REA reports below for the

@@ -37,10 +37,10 @@ Triggers here are human handoff + PRs.
 ## The five rungs
 
 - **Self-aware — in place.** `docs/REPO_STATE.md` (single true-state
-  file) + the four root files (`INTENT.md`, `MEMORY.md`, `SOUL.md`,
-  `BRAIN.md`) + this board. A fresh agent reads REPO_STATE first.
+  file) + the four root files (`intent.md`, `memory.md`, `soul.md`,
+  `brain.md`) + this board. A fresh agent reads REPO_STATE first.
 - **Self-teaching — in place.** The 10 handbooks + README entries teach
-  the next agent the repo's rules; `BRAIN.md` is the index; the audit
+  the next agent the repo's rules; `brain.md` is the index; the audit
   and REA reports are the worked examples.
 - **Self-building — in place.** The spec packs in
   `docs/reconciliation/specs/` let the laptop crew build from
