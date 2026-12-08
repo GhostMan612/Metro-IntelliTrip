@@ -102,6 +102,18 @@ class OpenTripPlannerRoutingProvider(
         if (request.stepFree) {
             builder.append("&wheelchair=true")
         }
+        // Audit T3-m7: honour the request's own parameters instead of
+        // silently planning with OTP's defaults. `maxTransfers` is sent
+        // only when the request specifies it (null means "no opinion",
+        // and OTP's own default then applies). Walk speed and max walk
+        // distance always ride along: the request carries them with
+        // app-chosen defaults (1.35 m/s, 2000 m), so sending them makes
+        // the app's values authoritative rather than OTP's.
+        request.maxTransfers?.let {
+            builder.append("&maxTransfers=").append(it)
+        }
+        builder.append("&walkSpeed=").append(urlNumber(request.walkSpeedMetersPerSecond))
+            .append("&maxWalkDistance=").append(urlNumber(request.maxWalkMeters))
         // OTP expects calendar date + time-of-day, not epoch math. Format the
         // anchor instant (arriveBy wins when set) in the agency zone.
         val anchor = request.arriveBy ?: request.departAt
@@ -190,6 +202,12 @@ class OpenTripPlannerRoutingProvider(
             val arrival = leg.long("endTime")?.let { Instant.fromEpochMilliseconds(it) } ?: return null
             val duration = arrival - departure
 
+            // Audit T3-m7: OTP 2.x carries the leg's encoded polyline in
+            // `legGeometry.points`. It is carried verbatim on the leg
+            // (see Leg.Transit/WalkLeg.geometryEncodedPolyline), never
+            // decoded here — decoding belongs to the renderer.
+            val geometry = leg.obj("legGeometry")?.string("points")?.takeIf { it.isNotBlank() }
+
             // OTP marks walking legs with mode WALK and no route; anything carrying a
             // route object or transitLeg=true is a transit leg. Route identity may
             // only have an id, so do not require a short/long name to classify it.
@@ -207,6 +225,7 @@ class OpenTripPlannerRoutingProvider(
                     duration = duration,
                     meters = meters,
                     isStraightLine = false,
+                    geometryEncodedPolyline = geometry,
                 )
             }
 
@@ -247,6 +266,7 @@ class OpenTripPlannerRoutingProvider(
                 scheduledDeparture = departure,
                 scheduledArrival = arrival,
                 duration = duration,
+                geometryEncodedPolyline = geometry,
             )
         }
 
@@ -314,6 +334,14 @@ class OpenTripPlannerRoutingProvider(
         }
     }
 }
+
+/**
+ * Renders a numeric query value without a redundant `.0`: OTP parses
+ * both, but `maxWalkDistance=2000` reads as the metres the request
+ * asked for, where `2000.0` reads as a float that leaked through.
+ */
+private fun urlNumber(value: Double): String =
+    if (value == value.toLong().toDouble()) value.toLong().toString() else value.toString()
 
 /**
  * Percent-encodes [value] for use as a URL query component.
