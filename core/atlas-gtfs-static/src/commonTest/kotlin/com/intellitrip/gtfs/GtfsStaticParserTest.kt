@@ -3,6 +3,7 @@ package com.intellitrip.gtfs
 import com.intellitrip.domain.FeedId
 import com.intellitrip.domain.FeedMetadata
 import com.intellitrip.domain.GtfsServiceTime
+import com.intellitrip.domain.ServiceExceptionType
 import com.intellitrip.domain.ShapeKey
 import com.intellitrip.domain.StopKey
 import com.intellitrip.domain.TransferType
@@ -329,6 +330,133 @@ class GtfsStaticParserTest {
     fun calendarDatesAreParsed() {
         val feed = parse(GtfsFixtures.minimalFeed)
         assertEquals(1, feed.calendarDates.size)
+    }
+
+    @Test
+    fun invalidExceptionTypeIsRejected() {
+        // Audit T1-m4: exception_type 3 (and 0) used to silently become
+        // ADDED. Only 1 (ADDED) and 2 (REMOVED) exist — anything else
+        // fails the parse.
+        for (bad in listOf("0", "3", "9")) {
+            val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+                this["calendar_dates.txt"] = "service_id,date,exception_type\nS1,20260704,$bad\n"
+            }
+            assertFailsWith<GtfsValidationException> { parse(files) }
+        }
+    }
+
+    @Test
+    fun addedExceptionTypeOneIsAccepted() {
+        // The 1 side of the {1, 2} rule still parses as ADDED.
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["calendar_dates.txt"] = "service_id,date,exception_type\nS1,20260704,1\n"
+        }
+        val feed = parse(files)
+        assertEquals(1, feed.calendarDates.size)
+        assertEquals(ServiceExceptionType.ADDED, feed.calendarDates.single().exceptionType)
+    }
+
+    @Test
+    fun shortDateIsRejectedAsValidationError() {
+        // Audit T1-m7: a short `yyyyMMdd` value must fail as a validation
+        // error, not as a StringIndexOutOfBoundsException from substring.
+        val shortCalendar = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["calendar.txt"] = "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n" +
+                "S1,1,1,1,1,1,0,0,202601,20261231\n"
+        }
+        val calendarError = assertFailsWith<GtfsValidationException> { parse(shortCalendar) }
+        assertTrue(calendarError.message!!.contains("202601"))
+        val shortExceptionDate = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["calendar_dates.txt"] = "service_id,date,exception_type\nS1,2026070,2\n"
+        }
+        assertFailsWith<GtfsValidationException> { parse(shortExceptionDate) }
+    }
+
+    @Test
+    fun missingAgencyCalendarAndCalendarDatesNamesAllThree() {
+        // Audit T1-m7: the fallback used to report "agency.txt" when a
+        // *different* file was missing — here none of the three
+        // agency-like files is present, and the message must name all
+        // three instead of blaming agency.txt alone.
+        val files = GtfsFixtures.minimalFeed.filterKeys {
+            it !in setOf("agency.txt", "calendar.txt", "calendar_dates.txt")
+        }
+        val error = assertFailsWith<GtfsValidationException> { parse(files) }
+        assertTrue(error.message!!.contains("agency.txt"), "got: ${error.message}")
+        assertTrue(error.message!!.contains("calendar.txt"), "got: ${error.message}")
+        assertTrue(error.message!!.contains("calendar_dates.txt"), "got: ${error.message}")
+        // Same message on the ZIP path.
+        val zipError = assertFailsWith<GtfsValidationException> {
+            GtfsStaticParser.parseFromZip(feedId, GtfsFixtures.zipOf(files), metadata, null)
+        }
+        assertTrue(zipError.message!!.contains("calendar_dates.txt"), "got: ${zipError.message}")
+    }
+
+    @Test
+    fun unknownTransferTypeIsRejected() {
+        // Audit T3-m2 remainder: an unknown transfer_type used to
+        // silently default to RECOMMENDED. Fail closed with a validation
+        // error; an absent column still means RECOMMENDED (next test).
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["transfers.txt"] = "from_stop_id,to_stop_id,transfer_type\n34,39,9\n"
+        }
+        assertFailsWith<GtfsValidationException> { parse(files) }
+    }
+
+    @Test
+    fun absentTransferTypeDefaultsToRecommended() {
+        // The GTFS default: a row with no transfer_type column is
+        // RECOMMENDED, not a rejection.
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["transfers.txt"] = "from_stop_id,to_stop_id\n34,39\n"
+        }
+        val feed = parse(files)
+        assertEquals(1, feed.transfers.size)
+        assertEquals(TransferType.RECOMMENDED, feed.transfers.single().type)
+    }
+
+    @Test
+    fun duplicateStopSequenceIsRejected() {
+        // Audit T1-m7: two stop_times rows for one trip with the same
+        // stop_sequence used to parse silently, corrupting the
+        // sequence-first joins downstream (audit M6). Fail closed.
+        // The live feed carries no duplicates (verified 8 Dec 2026:
+        // 0 in 1,035,864 rows), so this rejects malformed feeds only.
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["stop_times.txt"] = "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n" +
+                "1001,23:45:00,23:50:00,34,1\n" +
+                "1001,23:55:00,23:56:00,39,1\n"
+        }
+        val error = assertFailsWith<GtfsValidationException> { parse(files) }
+        assertTrue(error.message!!.contains("1001"), "got: ${error.message}")
+    }
+
+    @Test
+    fun hugeHourServiceTimeIsRejectedAsMalformedTime() {
+        // Audit T1-m7: a 10-digit hour passed the digit check and then
+        // `toInt()` threw NumberFormatException. It must fail as a
+        // malformed-time error instead — never as a NumberFormatException.
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["stop_times.txt"] = "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n" +
+                "1001,9999999999:00:00,9999999999:00:00,34,1\n"
+        }
+        val error = assertFailsWith<IllegalArgumentException> { parse(files) }
+        assertTrue(
+            error.message!!.contains("Malformed GTFS hour"),
+            "expected a malformed-hour error, got: ${error.message}",
+        )
+    }
+
+    @Test
+    fun hourBeyondMaxServiceTimeIsRejected() {
+        // A parseable but out-of-range hour (100000h > 99:59:59 max)
+        // must fail the range check, not wrap around it by Int overflow.
+        val files = GtfsFixtures.minimalFeed.toMutableMap().apply {
+            this["stop_times.txt"] = "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n" +
+                "1001,100000:00:00,100000:00:00,34,1\n"
+        }
+        val error = assertFailsWith<IllegalArgumentException> { parse(files) }
+        assertTrue(error.message!!.contains("out of valid range"), "got: ${error.message}")
     }
 
     @Test
