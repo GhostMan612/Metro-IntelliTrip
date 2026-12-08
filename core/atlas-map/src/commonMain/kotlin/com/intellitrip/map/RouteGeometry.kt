@@ -58,13 +58,16 @@ object RouteGeometry {
 
     /**
      * Keeps the part of [shape] between [from] and [to], in polyline order. Falls back
-     * to the whole shape when either endpoint is unknown or ambiguous.
+     * to the whole shape when either endpoint is unknown or ambiguous. When both
+     * endpoints snap to the same nearest shape point the ridden span is degenerate,
+     * so it falls back to the straight two-point connector instead of the whole shape.
      */
     internal fun trimToSpan(shape: List<GeoPoint>, from: GeoPoint?, to: GeoPoint?): List<GeoPoint> {
         if (from == null || to == null || shape.size < 2) return shape
         val fromIndex = nearestIndex(shape, from)
         val toIndex = nearestIndex(shape, to)
-        if (fromIndex < 0 || toIndex < 0 || fromIndex == toIndex) return shape
+        if (fromIndex < 0 || toIndex < 0) return shape
+        if (fromIndex == toIndex) return listOf(from, to)
         return if (fromIndex <= toIndex) shape.subList(fromIndex, toIndex + 1)
         else shape.subList(toIndex, fromIndex + 1)
     }

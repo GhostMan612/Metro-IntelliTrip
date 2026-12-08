@@ -141,6 +141,36 @@ class RouteGeometryTest {
     }
 
     @Test
+    fun sameNearestShapePointFallsBackToAConnector() {
+        // Audit T3-m8: both stops snap to shape point 1, so the ridden span
+        // is degenerate — draw the straight connector between the stops
+        // instead of the whole four-point shape.
+        val from = GeoPoint(44.975, -93.262)
+        val to = GeoPoint(44.9755, -93.2622)
+        val trimmed = RouteGeometry.trimToSpan(shape = shapePoints, from = from, to = to)
+        assertEquals(listOf(from, to), trimmed)
+    }
+
+    @Test
+    fun sameNearestShapePointDrawsAConnectorOnTheBoard() {
+        // Same degenerate span through `build`: the leg keeps its
+        // two-point connector instead of the whole shape.
+        val lines = RouteGeometry.build(
+            journey = journey(transitLeg("S2", "S2B")),
+            shapes = listOf(Shape(ShapeKey(feedId, "SH1"), shapePoints)),
+            stops = listOf(
+                stop("S2", 44.975, -93.262),
+                stop("S2B", 44.9755, -93.2622),
+            ),
+            trips = listOf(trip(ShapeKey(feedId, "SH1"))),
+        )
+        val line = lines.single()
+        assertEquals(2, line.coordinates.size)
+        assertEquals(44.975, line.coordinates.first()[1], 1e-9)
+        assertEquals(44.9755, line.coordinates.last()[1], 1e-9)
+    }
+
+    @Test
     fun missingShapeFallsBackToAStraightConnector() {
         val lines = RouteGeometry.build(
             journey = journey(transitLeg("S1", "S2")),
