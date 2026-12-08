@@ -193,7 +193,7 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   10-pack masterbook (v1.1)` — `2e0b7eb`.
 - #94 `docs(handbooks): place Android Graphics Filament, Lottie &
   Compose Canvas complete 10-pack masterbook` — `3ebbc75f`.
-- #95 `docs(root): add INTENT.md, MEMORY.md, SOUL.md, BRAIN.md` —
+- #95 `docs(root): add intent.md, memory.md, soul.md, brain.md` —
   `0ea9eb2`.
 - #96 `docs(chain): add artifact-chain scaffold (CHAIN, templates,
   decisions, RSI evals)` — `41fc74c`.
@@ -325,7 +325,7 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   Moto G (light + dark) is the remaining device check.
 - GGUF / on-device AI: **not applicable.** Verified live: this repo
   uses no on-device AI and no GGUF/LLM — code search for `gguf` /
-  `llama` returns docs-only mentions (INTENT.md, handbooks README,
+  `llama` returns docs-only mentions (intent.md, handbooks README,
   reconciliation log, handbook notes). The canonical shared GGUF
   store (Documents/.Sovereign_GGUFs) needs nothing here; nothing to
   re-point, nothing to build.
@@ -389,7 +389,7 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   honesty docs — MERGED (`9ce043b`).
 - D14 CI-gate half — workflow edit, laptop step; VM half landed in
   #106. Spec: `docs/geo-glyph-pipeline.md` (CI-gate section).
-- Foundation refresh (Phase C/D) — this PR: MEMORY.md, BRAIN.md,
+- Foundation refresh (Phase C/D) — this PR: memory.md, brain.md,
   artifact-chain/CHAIN.md corrected to master `7d38849`; handoff
   list at `docs/reconciliation/HANDOFF.md`; reconciliation log
   updated (closeout + placements + exhaustion run).

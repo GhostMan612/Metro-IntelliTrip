@@ -65,7 +65,7 @@ record the chain-visible decision and where the evidence is.
 
 ## D-0007 — 2026-12-07 — Closeout (open, product call)
 
-- **Artifact / gate:** PR #59 body; `BRAIN.md` handoff list
+- **Artifact / gate:** PR #59 body; `brain.md` handoff list
 - **Question:** Dead departures toggle — `departuresOpen` has no reachable UI trigger. Wire it, or remove it?
 - **Previous decision:** None — open.
 - **New decision:** OPEN. Needs a product decision, not a code fix.
