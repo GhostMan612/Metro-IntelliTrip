@@ -870,7 +870,6 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                         staleTracker.onVehiclesFailure()
                         update { it.copy(status = "Refresh failed: ${describe(vehiclesResult)}") }
                     }
-                    }
                 }
                 // One early retry per rate-limit streak (OBA `earlyRetryAfter`): only when this
                 // cycle was rate-limited AND the last cycle was fresh. A null `retryAfter`
