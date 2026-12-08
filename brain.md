@@ -52,7 +52,14 @@ work that is still open lives.
 one-line status header (landed vs still-open):
 
 - `raptor-lite-mp05.md` — full RAPTOR, needs D5 + MP-05 blueprint.
+  R5 frequency evidence added (REA pass 3): half-headway for
+  itineraries recommended, Monte Carlo reserved for accessibility.
 - `gtfs-fares-v2.md` — fares, needs D6 + live-feed fare check.
+  gtfs-lib finding added (REA pass 3): no Fares-v2 evaluator exists
+  in gtfs-lib; the engine must be written fresh per this spec.
+- `disruption-model-navitia.md` — disruption model, spec-only,
+  ideas-only (REA pass 3, Navitia AGPL-3.0): three periods, Effect
+  taxonomy, stay_in connection type, schedule-rewriting cancellations.
 - `traffic-mndot.md` — traffic, needs D10 + MnDOT API research.
 - `stidx005-null-interpolation-stage-b.md` — LANDED in #52.
 - `ci-mini-gtfs-validator.md` — LANDED in #51.
@@ -79,6 +86,13 @@ one-line status header (landed vs still-open):
   code only with attribution; GPL/AGPL clean-room spec only;
   decompiled proprietary code never pasted anywhere — these `.md`
   reports are clean; no decompiled source was pushed.
+- `docs/rea/rea-pass-3-2026-12-08.md` + `docs/rea/pass-3/` — R5
+  (MIT, reusable-logic-only), Conveyal gtfs-lib (BSD-2,
+  do-not-adopt-for-v2), Navitia (AGPL-3.0, ideas-only). Transitous
+  coverage VERIFIED (config): Twin Cities GTFS + GTFS-RT in
+  Transitous via Transitland Atlas — live API coverage test still
+  owed. Disruption spec added:
+  `docs/reconciliation/specs/disruption-model-navitia.md`.
 - Auto-copy result: 14/14 merged (PRs #68–#81); what stayed
   spec-only is listed in `docs/reconciliation/RECONCILIATION.md`
   (REA auto-copy section).

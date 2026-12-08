@@ -7,14 +7,16 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `1ead542` — qa: D15 attestation receipt for master 341c084 (#114), on top of `341c084` (#113). This snapshot update is carried by the Atlas 0.4.2 release bump.
-- CI for #114: **success** (all three jobs green; run 48169050599 push + 48169176315 PR).
+- **master:** `661653f` — docs: write the MP-05 planner blueprint (RAPTOR over STIDX v5) (#116), on top of `71bbcec` (#115). This snapshot update is carried by the REA pass-3 distill.
+- CI for #116: **success** (all three jobs green; run 48185836302).
 
 ## Open pull requests and issues
 
-- **Zero open PRs. Zero open issues.** (Verified live 8 Dec 2026
-  after #110 merged; #108 and #109 both merged earlier the same
-  day.)
+- **One open PR: #117 (draft, D5-gated — do NOT merge).** `rea/pass3: R5
+  half-headway frequency boarding utility (D5-gated, draft only)`, head
+  `718bbd9`, branch `rea/pass3-r5-half-headway`. Standalone utility + test,
+  unwired; the R5 half-headway logic from REA pass 3, gated on Glenn's D5
+  call. Zero open issues. (Verified live 8 Dec 2026.)
 
 ## Branches and tags
 
@@ -227,6 +229,17 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   kotlin-js-store yarn.lock` — `9ce043b`.
 - #110 `docs: refresh REPO_STATE to 3ebbc75f + correct Transit
   handbook README (closeout Phase 4)` — `7d38849`.
+- #111 `docs: Phase C/D foundation refresh — MEMORY/BRAIN/CHAIN to
+  7d38849, REPO_STATE refresh, Geo G6 correction, HANDOFF.md` —
+  `f8bd52c`.
+- #112 `docs: REPO_STATE touch-up — record #108/#109 merged, head
+  7d388497` — **closed UNMERGED** (subsumed by #111, not a merge).
+- #113 `docs: rename 4-file foundation to fleet lowercase pattern` —
+  `341c084`.
+- #114 `qa: D15 attestation receipt for master 341c084` — `1ead542`.
+- #115 `release: bump Atlas SDK to 0.4.2` — `71bbcec`.
+- #116 `docs: write the MP-05 planner blueprint (RAPTOR over STIDX v5)`
+  — `661653f`.
 
 ## Key open decisions
 
@@ -239,9 +252,12 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   call + the MP-05 blueprint. Spec:
   `docs/reconciliation/specs/raptor-lite-mp05.md`.
 - **D6 GTFS-Fares v2** — OPEN. #68 ported the GraphHopper fare rule
-  model dormant (fare ENGINE not ported — needs Conveyal gtfs-lib;
-  no fare files in the live feed). Live-feed check first: if the
-  feed ships no fare files, do not build. Spec:
+  model dormant (fare ENGINE not ported — it must be written fresh per
+  the spec; Conveyal gtfs-lib supplies no Fares-v2 evaluator — REA
+  pass 3, see the gtfs-lib finding in `gtfs-fares-v2.md`; the earlier
+  "needs Conveyal gtfs-lib" line was wrong and is corrected here). No
+  fare files in the live feed. Live-feed check first: if the feed
+  ships no fare files, do not build. Spec:
   `docs/reconciliation/specs/gtfs-fares-v2.md`.
 - **D10 Traffic / MnDOT** — OPEN. Spec-only; MnDOT API research
   first. Spec: `docs/reconciliation/specs/traffic-mndot.md`.
@@ -332,12 +348,14 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   reconciliation log, handbook notes). The canonical shared GGUF
   store (Documents/.Sovereign_GGUFs) needs nothing here; nothing to
   re-point, nothing to build.
-- Specs inventory (`docs/reconciliation/specs/`, 8 files):
+- Specs inventory (`docs/reconciliation/specs/`, 9 files):
   `ci-trigger-gap-plan-u.md` (landed #65),
   `ci-mini-gtfs-validator.md` (landed #51),
   `stidx005-null-interpolation-stage-b.md` (landed #52),
-  `raptor-lite-mp05.md` (D5-gated), `gtfs-fares-v2.md` (D6-gated),
+  `raptor-lite-mp05.md` (D5-gated; R5 frequency evidence added, pass 3),
+  `gtfs-fares-v2.md` (D6-gated; gtfs-lib finding added, pass 3),
   `traffic-mndot.md` (D10-gated),
+  `disruption-model-navitia.md` (spec-only, ideas-only, pass 3),
   `device-verification-checklists.md` (device-only),
   `local-clone-resync.md` (laptop step).
 - Handbooks inventory (`docs/handbooks/`, 10 PDFs + README): Transit
@@ -348,14 +366,31 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   Android Graphics Filament, Lottie & Compose Canvas (#94).
 - REA inventory (`docs/rea/`): pass-1 report + 3 app notes
   (onebusaway, opentripplanner, transportr); pass-2 report + 12 app
-  notes; 14 copy PRs #68–#81 merged. Left spec-only: R12 fare engine
-  (needs Conveyal gtfs-lib), RAPTOR Phase B boarding semantics (D5),
-  F16 speed-scaled arrival radius (calibration decision), TRACKING
-  visual state, durable partial-byte persistence, StopDetailBody LCE
-  wiring, MOTIS Twin Cities coverage, GraphHopper real-engine test,
-  itinerary follow-ups (fares/CO₂, per-leg map focus, step-free
-  toggle UI, earlier/later paging, gallery shape, intermediate
-  stops, occupancy), OBA hide/read persistence + alert dialog UI.
+  notes; pass-3 report + 3 detail files (r5, gtfs-lib, navitia).
+  Verdicts, pass 3: R5 MIT reusable-logic-only (engine ideas-only);
+  gtfs-lib BSD-2 do-not-adopt-for-v2 (Fares-v1 parse/validate only);
+  Navitia AGPL-3.0 ideas-only (disruption model + stay-in). 14 copy
+  PRs #68–#81 merged; R5 half-headway utility draft #117 (D5-gated).
+  Transitous coverage VERIFIED (config): Twin Cities GTFS + GTFS-RT
+  in Transitous (`feeds/us-mn.json`, static
+  `f-9zv-twin~cities~minnesota` + RT `f-twin~cities~minnesota~rt`
+  via Transitland Atlas, matching the Metro Transit feed/version) —
+  caveats: aggregation, not a direct URL; volunteer best-effort
+  ("prefer the dedicated provider for critical use cases"); the
+  "non-commercial open-source apps only" usage line UNVERIFIED
+  (search-sourced only). Left spec-only: R12 fare engine (fresh build
+  per spec — gtfs-lib supplies no Fares-v2 evaluator), RAPTOR Phase B
+  boarding semantics (D5), F16 speed-scaled arrival radius
+  (calibration decision), TRACKING visual state, durable partial-byte
+  persistence, StopDetailBody LCE wiring, MOTIS Twin Cities coverage
+  — VERIFIED (config) with the live-API test still owed,
+  GraphHopper real-engine test, itinerary follow-ups (fares/CO₂,
+  per-leg map focus, step-free toggle UI, earlier/later paging,
+  gallery shape, intermediate stops, occupancy), OBA hide/read
+  persistence + alert dialog UI. Still owed: (a) live API coverage
+  test for the MOTIS provider against Transitous; (b) read-only
+  GTFS-RT content capture (absolute times vs delays, NO_DATA/SKIPPED
+  stops, trip-id mismatches).
 - Device verification: W-04 store seam done (#55) + production-host
   proof (#62); W-01/W-02/W-06 physical-device checklists open (see
   `docs/reconciliation/specs/device-verification-checklists.md`);
@@ -375,6 +410,12 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
 - Plan V re-commission — Glenn's call (see Plan V above).
 - D5 / D6 / D10 decisions — Glenn's call (specs in
   `docs/reconciliation/specs/`).
+- Live API coverage test for the MOTIS provider against Transitous
+  (Transitous config coverage verified in REA pass 3; no live routed
+  query made yet).
+- Read-only GTFS-RT content capture (absolute times vs delays,
+  NO_DATA/SKIPPED stops, trip-id mismatches) — REA pass 3 gap, still
+  open.
 - Device checklists W-01/W-02/W-06 + splash cold-start eyeball
   (Moto G, light + dark).
 - QA attestation run on master (no committed receipt attests the
