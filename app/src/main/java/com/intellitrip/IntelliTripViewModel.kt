@@ -16,6 +16,7 @@ import com.intellitrip.domain.RadarFrame
 import com.intellitrip.domain.ScopeState
 import com.intellitrip.scope.ScopeEngine
 import com.intellitrip.domain.TripPlanRequest
+import com.intellitrip.domain.TripUpdate
 import com.intellitrip.domain.UserLocation
 import com.intellitrip.domain.Vehicle
 import com.intellitrip.domain.WeatherAlert
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicReference
 
 data class AppState(
     val status: String = "Idle",
@@ -60,6 +62,18 @@ data class AppState(
     /** Stop-specific GTFS-Realtime trip updates, kept separate from vehicles. */
     val tripUpdates: List<com.intellitrip.domain.TripUpdate> = emptyList(),
     val tripUpdatesFetchedAt: Instant? = null,
+    /**
+     * True when the departures on screen are last-good realtime data: a poll
+     * failed (or the provider served its own stale copy past the 120 s TTL)
+     * while a previous good snapshot was still held. The board keeps showing
+     * the last good departures with a stale badge instead of going blank or
+     * showing an error. Adapted from OneBusAway's
+     * `ArrivalsUiState.Content.isStale` (see [RealtimeStaleTracker]).
+     * Cleared by the next fresh poll of both board feeds.
+     */
+    val departuresStale: Boolean = false,
+    /** When the last-good realtime snapshot behind [departuresStale] was received. */
+    val departuresLastGoodAt: Instant? = null,
     /** Live GTFS-Realtime service alerts, polled with vehicles and trip updates. */
     val serviceAlerts: List<com.intellitrip.domain.ServiceAlert> = emptyList(),
     val serviceAlertsFetchedAt: Instant? = null,
@@ -147,6 +161,14 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
     private var refreshJob: Job? = null
     private var alertsRefreshJob: Job? = null
     private var planningJob: Job? = null
+
+    /**
+     * Last-good realtime snapshot behind [AppState.departuresStale].
+     * See [RealtimeStaleTracker]: one holder for the two board feeds
+     * (vehicles + trip updates), published fresh or flagged stale by the
+     * poll outcomes in [loadLiveTransit] and [startRefreshJob].
+     */
+    private val staleTracker = RealtimeStaleTracker()
 
     /**
      * True while the activity is at least STARTED (audit M15/M16, Plan O).
@@ -369,20 +391,39 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
             val updatesDeferred = async { host.realtime.tripUpdates().first() }
             val alertsDeferred = async { host.realtime.alerts().first() }
             when (val result = vehiclesDeferred.await()) {
-                is ProviderResult.Success -> onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds)
-                is ProviderResult.StaleSuccess -> onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds)
-                else -> update { it.copy(status = "Live transit unavailable: ${describe(result)}") }
+                is ProviderResult.Success -> {
+                    staleTracker.onFreshVehicles(result.data, result.freshness.fetchedAt)
+                    onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds)
+                }
+                is ProviderResult.StaleSuccess -> {
+                    staleTracker.onStaleVehicles(result.data)
+                    onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds)
+                }
+                else -> {
+                    staleTracker.onVehiclesFailure()
+                    update { it.copy(status = "Live transit unavailable: ${describe(result)}") }
+                }
             }
             when (val result = updatesDeferred.await()) {
-                is ProviderResult.Success -> onTripUpdates(result.data, result.freshness.fetchedAt)
-                is ProviderResult.StaleSuccess -> onTripUpdates(result.data, result.freshness.fetchedAt)
-                else -> update { it.copy(status = "Live predictions unavailable: ${describe(result)}") }
+                is ProviderResult.Success -> {
+                    staleTracker.onFreshTripUpdates(result.data, result.freshness.fetchedAt)
+                    onTripUpdates(result.data, result.freshness.fetchedAt)
+                }
+                is ProviderResult.StaleSuccess -> {
+                    staleTracker.onStaleTripUpdates(result.data)
+                    onTripUpdates(result.data, result.freshness.fetchedAt)
+                }
+                else -> {
+                    staleTracker.onTripUpdatesFailure()
+                    update { it.copy(status = "Live predictions unavailable: ${describe(result)}") }
+                }
             }
             when (val result = alertsDeferred.await()) {
                 is ProviderResult.Success -> onServiceAlerts(result.data, result.freshness.fetchedAt)
                 is ProviderResult.StaleSuccess -> onServiceAlerts(result.data, result.freshness.fetchedAt)
                 else -> update { it.copy(status = "Live service alerts unavailable: ${describe(result)}") }
             }
+            syncDeparturesStale()
         }
     }
 
@@ -763,24 +804,41 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                 val updatesDeferred = async { host.realtime.tripUpdates().first() }
                 val alertsDeferred = async { host.realtime.alerts().first() }
                 when (val result = vehiclesDeferred.await()) {
-                    is ProviderResult.Success -> { failures = 0; onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds) }
-                    is ProviderResult.StaleSuccess -> { failures = 0; onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds) }
+                    is ProviderResult.Success -> {
+                        failures = 0
+                        staleTracker.onFreshVehicles(result.data, result.freshness.fetchedAt)
+                        onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds)
+                    }
+                    is ProviderResult.StaleSuccess -> {
+                        failures = 0
+                        staleTracker.onStaleVehicles(result.data)
+                        onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds)
+                    }
                     is ProviderResult.RateLimited -> {
                         failures++
+                        staleTracker.onVehiclesFailure()
                         update { it.copy(status = "Refresh rate-limited (backing off ${backoffMs(failures) / 1000}s)") }
                     }
                     else -> {
                         failures++
+                        staleTracker.onVehiclesFailure()
                         update { it.copy(status = "Refresh failed: ${describe(result)}") }
                     }
                 }
                 when (val result = updatesDeferred.await()) {
-                    is ProviderResult.Success ->
+                    is ProviderResult.Success -> {
+                        staleTracker.onFreshTripUpdates(result.data, result.freshness.fetchedAt)
                         onTripUpdates(result.data, result.freshness.fetchedAt)
-                    is ProviderResult.StaleSuccess ->
+                    }
+                    is ProviderResult.StaleSuccess -> {
+                        staleTracker.onStaleTripUpdates(result.data)
                         onTripUpdates(result.data, result.freshness.fetchedAt)
-                    else -> update {
-                        it.copy(status = "Live predictions unavailable: ${describe(result)}")
+                    }
+                    else -> {
+                        staleTracker.onTripUpdatesFailure()
+                        update {
+                            it.copy(status = "Live predictions unavailable: ${describe(result)}")
+                        }
                     }
                 }
                 // Service alerts refresh with the same poll. An alerts
@@ -797,6 +855,7 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                         it.copy(status = "Live service alerts unavailable: ${describe(result)}")
                     }
                 }
+                syncDeparturesStale()
             }
         }
     }
@@ -1406,6 +1465,24 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
         _state.update(block)
     }
 
+    /**
+     * Publishes the stale tracker's flag into state after a poll cycle.
+     * Runs after all three feed branches so one cycle produces one flag
+     * update; the board is stale when either board feed is stale.
+     * Service alerts deliberately do not feed this flag (see the
+     * `startRefreshJob` comment): a dead alerts endpoint must not mark
+     * departures stale, and a stale badge is corrected on the next
+     * successful poll.
+     */
+    private fun syncDeparturesStale() {
+        update {
+            it.copy(
+                departuresStale = staleTracker.isStale,
+                departuresLastGoodAt = staleTracker.lastGoodAt,
+            )
+        }
+    }
+
     private fun invalidatePlan() {
         planningJob?.cancel()
         planningJob = null
@@ -1482,6 +1559,173 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
          */
         internal fun backoffMs(failures: Int): Long =
             (15_000L * (1L shl failures.coerceIn(0, 3))).coerceAtMost(120_000L)
+    }
+}
+
+/*
+ * Copyright (C) 2026 Open Transit Software Foundation
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * Adapted from OneBusAway/onebusaway-android,
+ * `onebusaway-android/src/main/java/org/onebusaway/android/ui/arrivals/ArrivalsRepository.kt`
+ * (`DefaultArrivalsRepository` / `LastGood`), commit
+ * 27c5818fcabf1fcfb021124eb27094f8a2232a72 (2026-11-02), Apache-2.0.
+ *
+ * What was copied (adapted): the `LastGood` AtomicReference holder — one
+ * consistent snapshot published per load, a fresh load publishing
+ * unconditionally, a failed refresh keeping the last good snapshot and
+ * flagging it stale — and the `isStale` flag carried on the board state.
+ *
+ * What was reimplemented (not copied): OBA loads one `StopArrivals`
+ * response, so its `LastGood` holds one snapshot plus one receipt time;
+ * Metro polls vehicles and trip updates as separate feeds, so the holder
+ * keeps one slot per feed and the board is stale when EITHER feed is
+ * stale. OBA re-projects the last good *server* clock forward by elapsed
+ * monotonic device time so stale ETAs keep advancing (#1612); Metro does
+ * NOT do that — its ETA math stays device-clock anchored (gap #6, out of
+ * scope for this change), so only the flag and the retained snapshot are
+ * ported, never the projection. OBA's stale path republishes its derived
+ * map snapshot via `compareAndSet` so a concurrent fresh load can never
+ * be rolled back; Metro has no derived snapshot to refresh, so the stale
+ * path changes only the flag — the AtomicReference still holds the single
+ * consistent publish, and the CAS discipline stands if a concurrent
+ * manual-refresh path is ever added (the same reason OBA's
+ * `refreshGeneration` guard is recorded as a constraint, not built).
+ */
+
+/**
+ * Holds the last good realtime snapshot for the departure board and
+ * tracks whether what the board shows is fresh or last-good.
+ *
+ * Pure Kotlin (no Android types) so it is JVM-unit-testable on its own;
+ * see [StaleFallbackTest]. The ViewModel owns one instance and publishes
+ * [isStale] / [lastGoodAt] into [AppState] after each poll cycle via
+ * `syncDeparturesStale()`.
+ *
+ * Rules, mirroring `DefaultArrivalsRepository.getArrivals`:
+ * - A fresh poll result publishes unconditionally (new data always wins)
+ *   and clears that feed's stale bit.
+ * - A provider `StaleSuccess` (feed past the 120 s TTL) keeps the data
+ *   but marks the feed stale: the data IS last-good data.
+ * - A failed poll keeps the last good snapshot and flags the feed stale —
+ *   but only when that feed has last-good data at all. A failure before
+ *   any good load leaves the flag clear: there is nothing to show, so
+ *   there is nothing to badge stale (OBA's failure-with-no-prior-data
+ *   returns an error for the same reason).
+ * - A fresh result for one feed never clears the other feed's stale bit:
+ *   the board is stale while either feed feeding it is stale.
+ * - Service alerts never touch this tracker: a dead alerts endpoint
+ *   must not mark departures stale.
+ */
+internal class RealtimeStaleTracker {
+
+    /**
+     * Everything derived from the last good poll, held as one unit so
+     * readers see a mutually consistent pair: the data and when it was
+     * received. One slot per board feed (Metro polls two feeds where OBA
+     * loads one response); a slot is null until its feed first lands.
+     * Published through the single [AtomicReference] [lastGood] with one
+     * write per outcome, so a concurrent fresh publish can never be
+     * rolled back or mixed with an old receipt time.
+     */
+    private data class LastGood(
+        val vehicles: List<Vehicle>?,
+        val vehiclesReceivedAt: Instant?,
+        val tripUpdates: List<TripUpdate>?,
+        val tripUpdatesReceivedAt: Instant?,
+    )
+
+    private val lastGood = AtomicReference<LastGood?>(null)
+
+    private var vehiclesStale = false
+    private var tripUpdatesStale = false
+
+    /** True when the board is showing last-good data for either board feed. */
+    val isStale: Boolean get() = vehiclesStale || tripUpdatesStale
+
+    /**
+     * When the last-good snapshot was received — the older of the two
+     * feeds' receipt times, so the badge age measures the stalest feed
+     * feeding the board. Null when nothing has ever landed (in which
+     * case [isStale] is false too).
+     */
+    val lastGoodAt: Instant?
+        get() = listOfNotNull(
+            lastGood.get()?.vehiclesReceivedAt,
+            lastGood.get()?.tripUpdatesReceivedAt,
+        ).minOrNull()
+
+    /** A fresh vehicle-positions poll: publish unconditionally, clear the stale bit. */
+    fun onFreshVehicles(vehicles: List<Vehicle>, receivedAt: Instant) {
+        publish(vehicles = vehicles, vehiclesReceivedAt = receivedAt)
+        vehiclesStale = false
+    }
+
+    /**
+     * The provider served its own cached copy past the TTL: keep the data
+     * (the state already holds it) but mark the feed stale. The original
+     * receipt time is deliberately NOT refreshed — the badge age measures
+     * the data, not the re-serve.
+     */
+    fun onStaleVehicles(vehicles: List<Vehicle>) {
+        publish(vehicles = vehicles)
+        vehiclesStale = true
+    }
+
+    /** A failed vehicle-positions poll: keep last-good, flag stale if there is any. */
+    fun onVehiclesFailure() {
+        if (lastGood.get()?.vehicles != null) vehiclesStale = true
+    }
+
+    /** A fresh trip-updates poll: publish unconditionally, clear the stale bit. */
+    fun onFreshTripUpdates(updates: List<TripUpdate>, receivedAt: Instant) {
+        publish(tripUpdates = updates, tripUpdatesReceivedAt = receivedAt)
+        tripUpdatesStale = false
+    }
+
+    /** The provider served its own cached copy past the TTL (see [onStaleVehicles]). */
+    fun onStaleTripUpdates(updates: List<TripUpdate>) {
+        publish(tripUpdates = updates)
+        tripUpdatesStale = true
+    }
+
+    /** A failed trip-updates poll: keep last-good, flag stale if there is any. */
+    fun onTripUpdatesFailure() {
+        if (lastGood.get()?.tripUpdates != null) tripUpdatesStale = true
+    }
+
+    /**
+     * Merges one feed's new data into the holder, keeping the other
+     * feed's slot (and its receipt time) untouched. A null argument
+     * means "keep what is there", never "clear it". The
+     * [AtomicReference.updateAndGet] CAS loop makes the read-modify-write
+     * atomic, so two feeds publishing at once cannot lose each other.
+     */
+    private fun publish(
+        vehicles: List<Vehicle>? = null,
+        vehiclesReceivedAt: Instant? = null,
+        tripUpdates: List<TripUpdate>? = null,
+        tripUpdatesReceivedAt: Instant? = null,
+    ) {
+        lastGood.updateAndGet { prev ->
+            LastGood(
+                vehicles = vehicles ?: prev?.vehicles,
+                vehiclesReceivedAt = vehiclesReceivedAt ?: prev?.vehiclesReceivedAt,
+                tripUpdates = tripUpdates ?: prev?.tripUpdates,
+                tripUpdatesReceivedAt = tripUpdatesReceivedAt ?: prev?.tripUpdatesReceivedAt,
+            )
+        }
     }
 }
 

@@ -38,6 +38,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.intellitrip.ui.DepartureBoard
 import com.intellitrip.ui.Destination
 import com.intellitrip.ui.MapCanvas
 import com.intellitrip.ui.MapChrome
@@ -348,6 +349,10 @@ private fun MapPane(
             },
         )
 
+        // One clock read for both departure surfaces so the stale badge
+        // age agrees between the Explore board and the stop sheet.
+        val now = Clock.System.now()
+
         if (departuresOpen) {
             NearbyDeparturesSheet(
                 departures = model.nearbyDepartures(),
@@ -359,6 +364,11 @@ private fun MapPane(
                     model.focusStop(it.stopKey)
                     onDeparturesOpenChange(false)
                 },
+                staleBadgeText = DepartureBoard.staleBadgeText(
+                    state.departuresStale,
+                    state.departuresLastGoodAt,
+                    now,
+                ),
             )
         }
 
@@ -374,7 +384,7 @@ private fun MapPane(
                 vehicles = state.vehicles.associateBy { it.key.vehicleId },
                 journeys = state.journeys,
                 departures = model.nearbyDepartures(),
-                now = Clock.System.now(),
+                now = now,
                 // Static-feed lookups for the itinerary leg timeline.
                 stopsByKey = state.staticFeed?.stopsByKey ?: emptyMap(),
                 routesByKey = state.staticFeed?.routesByKey ?: emptyMap(),
@@ -403,6 +413,11 @@ private fun MapPane(
                 trackedVehicleKey = state.trackedVehicleKey,
                 trackingStatus = state.trackingStatus,
                 onStopTrackingVehicle = model::stopTrackingVehicle,
+                staleBadgeText = DepartureBoard.staleBadgeText(
+                    state.departuresStale,
+                    state.departuresLastGoodAt,
+                    now,
+                ),
             )
         }
 

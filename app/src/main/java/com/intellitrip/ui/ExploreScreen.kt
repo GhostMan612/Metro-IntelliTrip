@@ -69,6 +69,12 @@ fun NearbyDeparturesSheet(
     onDownloadSchedules: () -> Unit,
     onDismiss: () -> Unit,
     onSelectDeparture: (Departure) -> Unit,
+    /**
+     * Board-level stale badge text (see [DepartureBoard.staleBadgeText]),
+     * or null when the board is fresh. Rendered under the header so the
+     * rider sees last-good departures WITH the badge, never silently.
+     */
+    staleBadgeText: String? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     // Ticker: recompute waits every 30s without refetching. Sheet dismissal
@@ -93,6 +99,10 @@ fun NearbyDeparturesSheet(
     ) {
         Column(modifier = Modifier.padding(horizontal = Space.lg)) {
             SheetHeaderRow(title = "Nearby departures")
+
+            if (staleBadgeText != null) {
+                StaleBadge(text = staleBadgeText)
+            }
 
             if (!hasFeed) {
                 EmptyPanel(
@@ -293,6 +303,30 @@ private fun RoutePill(shortName: String?, longName: String?, color: Color?, head
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/**
+ * Stale badge, shared by the Explore board rows and the stop sheet rows.
+ *
+ * A board-level warning, not a per-row one: the departures themselves are
+ * still the last good data, and the badge names the fact once at the top
+ * of the board. Plain text (not cleared semantics) so a screen reader
+ * announces it — unlike the step-free chip, there is no per-row label
+ * carrying this fact.
+ */
+@Composable
+fun StaleBadge(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.status.warning,
+        modifier = modifier.padding(top = Space.sm),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /**

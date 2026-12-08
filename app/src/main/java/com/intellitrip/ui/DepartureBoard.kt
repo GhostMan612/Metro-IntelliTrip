@@ -284,6 +284,34 @@ object DepartureBoard {
         }.sortedBy { it.scheduledTime }
     }
 
+    /**
+     * The stale badge for the departure board.
+     *
+     * The board-level counterpart to OBA's `ArrivalsUiState.Content.isStale`:
+     * when a poll failed (or the provider served its own stale copy) the
+     * board keeps showing the last good departures, and this badge says so
+     * instead of leaving the rider to guess why the times stopped moving.
+     * Pure, so it is JVM-unit-testable ([DepartureBoardTest]).
+     *
+     * @param isStale true when the departures on screen are last-good data.
+     * @param lastGoodAt when the last good realtime snapshot was received,
+     *   or null when it is not known (the badge then carries no age).
+     * @param now the instant the badge is rendered at.
+     * @return the badge text, or null when the board is fresh and no badge
+     *   belongs on it.
+     */
+    fun staleBadgeText(isStale: Boolean, lastGoodAt: Instant?, now: Instant): String? {
+        if (!isStale) return null
+        val ageMinutes = lastGoodAt?.let { ((now - it).inWholeSeconds / 60).coerceAtLeast(0L) }
+        val age = when (ageMinutes) {
+            null -> ""
+            0L -> " · updated just now"
+            1L -> " · updated 1 min ago"
+            else -> " · updated $ageMinutes min ago"
+        }
+        return "Showing last good departures — live data unavailable$age"
+    }
+
     /** One scheduled departure as stored in the feed, resolved to absolute time. */
     data class ScheduledDeparture(
         val tripId: String,
