@@ -139,6 +139,10 @@ android {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation("androidx.core:core-ktx:1.13.1")
+    // SplashScreen API (layers 1+2): 1.0.1 is the current stable; minSdk 26
+    // is above the library's 23 floor. No Lottie/Coil: layer 3 (animated
+    // launch composable) is spec-only until its asset is designed.
+    implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")

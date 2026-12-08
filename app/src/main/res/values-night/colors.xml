@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Night variant of the launch canvas: UrbanSignal CanvasDark. The
+         splash background and icon background resolve to this after dark. -->
+    <color name="ic_launcher_background">#FF0D1522</color>
+</resources>
