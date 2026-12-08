@@ -1,198 +1,391 @@
-# Repo state snapshot — Metro IntelliTrip (6 Dec 2026)
+# Repo state snapshot — Metro IntelliTrip (8 Dec 2026)
 
-Snapshot date: 6 Dec 2026. Reconciled live via `gh` against
-`GhostMan612/Metro-IntelliTrip` (deep reconciliation, 6 Dec 2026).
+Snapshot date: 8 Dec 2026. Reconciled live via `gh` against
+`GhostMan612/Metro-IntelliTrip` (closeout Phase 4, 8 Dec 2026).
 Default branch is **master** (not main). This snapshot names the
 verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `6638416` — release: bump Atlas SDK to 0.4.1 and
-  record Wave 2 decisions + Plan U (#66), on top of `a9086bd`
-  (Plan U, #65). This snapshot update is carried by the D1/D5
-  Phase A change.
-- CI for #66: **success** (all jobs green; publish run 47825965926
-  green, `atlas-maven` tip `008099b`).
+- **master:** `3ebbc75fc5e9e72f0d3a4cf202fdb1f09d2eb7de` — docs(handbooks): place Android
+  Graphics Filament, Lottie & Compose Canvas complete 10-pack
+  masterbook (#94, merged `3ebbc75f`), on top of `0d75ac0`
+  (OSS Licensing v1.2 handbook, #92).
+- CI for #94: **success** (all three jobs green on head `cb38950b`;
+  run `48030658309 (PR run; push run 48030640922 also all-green on the same head)`).
 
 ## Open pull requests and issues
 
-- **None.** Zero open pull requests and zero open issues at
-  snapshot time.
-- PRs #24 (MBTiles offline basemap) and #25 (handbook masterbook)
-  merged 2026-12-06; audit fixes #35–#40 (M9, M1, M2, M4, M10, M5),
-  #42 (M13), #44 (M14), #45 (M12), #47 (M15–M17) and #48 (T4-m1)
-  merged the same day. QA D15 receipts landed in #50. Decision-log
-  #54 locked D-M1/D-L1/D-E1; handbook placements #56 (Geo/MapLibre
-  v1.2) and this PR (Testing & QA v1.2) merged 2026-12-06.
+- **#108** `fix(scorer): pass real static transfers to transfer
+  intelligence (T3-m3)` — open draft, head `50756a1a`, MERGEABLE.
+  Not closeout scope; untouched by this run.
+- **#109** `docs: mark NexTrip + GTFS-Flex reference-only; document
+  kotlin-js-store yarn.lock` — open draft, head `ada6b96f`,
+  MERGEABLE, CI pending. Not closeout scope; untouched by this run.
+- **Zero open issues.**
 
 ## Branches and tags
 
-- Remote branches: only **`master`** and **`atlas-maven`** (the
-  immutable published Maven repository; separate history by design).
+- Remote branches: only **`master`**, **`atlas-maven`** (the
+  immutable published Maven repository; separate history by design),
+  `fix/scorer-real-transfers` (#108), `docs/data-sources-honesty`
+  (#109). #94's branch was auto-deleted by GitHub on merge.
 - `deleteBranchOnMerge` is on; merged head branches are deleted.
-  No stale remote branches remain.
-- Tags (local == remote): `archive/android-legacy-2026-11-08`,
-  `atlas-v0.2.0`, `atlas-v0.3.0`, `atlas-v0.3.1`, `atlas-v0.3.2`,
-  `atlas-v0.3.3`, `atlas-v0.4.0`.
-- Local branches: `master` only. Two worktrees, both clean at `812bfd1`
-  (the pre-#53 head, per Glenn 6 Dec 2026 ~21:05 CST). No stashes. Lightweight GitHub
-  rulesets block branch deletion and force-pushes on `master`
-  and `atlas-maven` (enforcing the immutable-release contract
-  at the GitHub layer); normal PR merges and fast-forward
+- Tags: `archive/android-legacy-2026-11-08`, `atlas-v0.2.0`,
+  `atlas-v0.3.0`, `atlas-v0.3.1`, `atlas-v0.3.2`, `atlas-v0.3.3`,
+  `atlas-v0.4.0`, `atlas-v0.4.1`.
+- Lightweight GitHub rulesets block branch deletion and force-pushes
+  on `master` and `atlas-maven` (enforcing the immutable-release
+  contract at the GitHub layer); normal PR merges and fast-forward
   publish pushes are unaffected.
 
 ## Atlas SDK publication state
 
-- `atlasVersion=0.4.1` on master (this bump, patch); previous release
-  0.4.0: tag `atlas-v0.4.0` → `12aaeb1`, `atlas-maven` tip
-  `eebd4ec` published from `12aaeb1`.
-- **0.4.1 published on tag:** merging this bump and pushing tag
-  `atlas-v0.4.1` triggers `atlas-publish.yml`, after which
-  `atlas-maven` contains `com.intellitrip.atlas` 0.4.1 — covering
-  #45–#64 (Plan L wheelchair + UI half, Plan O lifecycle, Plan E
-  Stage B interpolation, T2-m9 ETag polling, W-04 IndexedDB store,
-  W-09 web host/lifecycle) and Plan U (#65), all missing from
-  0.4.0. Per the immutable contract, 0.4.0 and 0.3.3 are not
-  republished.
-- **Why patch 0.4.1:** public-API diff of `core/` between `12aaeb1`
-  and the parent head `a9086bd` is strictly additive — no removed
-  or changed public signatures (new `interpolateStopTimes` engine,
-  conditional-fetch result + default interface method, trailing-
-  default fields `stepFree`/`wheelchairBoarding`/`effect`, new
-  `Pathway`/`Level`/`AlertEffect` types). Binary-compatible per
-  the release rule.
-- **Why 0.4.0 was minor:** the `55eb754`→`12aaeb1` diff contained
-  one binary signature change (#36 replaced the public
-  `GtfsServiceTime.instantOn(...): Instant?` extension with a
-  domain member returning `Instant`), so 0.4.0 was a minor bump.
+- `atlasVersion=0.4.1` on master (tag `atlas-v0.4.1` exists;
+  `atlas-maven` tip `008099b` carries 0.4.1 — verified live:
+  `com/intellitrip/atlas/atlas-domain/0.4.1` present).
+- 0.4.1 covers #45–#66 (Plan L wheelchair + UI half, Plan O
+  lifecycle, Plan E Stage B interpolation, T2-m9 ETag polling, W-04
+  IndexedDB store, W-09 web host/lifecycle, Plan U CI triggers).
+- Landed since 0.4.1 and NOT in any published Atlas version: #67
+  ADR-008 (STIDX v5 CSR contract, Phase A), REA auto-copy #68–#81,
+  splash layers 1+2 (#82), closeout docs #83–#87, handbooks #88–#94,
+  root files + artifact-chain scaffold (#95–#96), T-wave fixes
+  #97–#107 (incl. D14 glyph pipeline #106). A 0.4.2/0.5.0 bump and
+  publish is a Glenn/laptop decision — no release flow exists in
+  this run.
 
-## Landed since the previous snapshot (`55eb754`)
+## Landed since the previous snapshot (`6638416`, #66)
 
-- PR #31 resolved the Transit/GTFS C1 catch: GTFS-RT
-  `stop_sequence` is now plumbed through both decoders and the
-  realtime model, and both `DepartureRealtime` and the planner
-  join stop-time updates sequence-first, failing closed when
-  sequence data is present but unmatched.
-- MBTiles offline basemap (#24) plus hardening (#32); CSV BOM
-  handling (#30), synthetic mini-GTFS fixture (#29), feed TTL
-  timestamps (#34), downstream delay propagation (#35, M9),
-  noon-anchored service-day clock (#36, M1), yesterday service-day
-  planning (#37, M2), frequency-expansion guard (#38, M4),
-  transfer buffers (#39, M10), null stop-time legs (#40, M5),
-  Pareto-optimal selection (#42, M13), honest crow-flies walks
-  (#44, M14 — 1.4x transfer safety factor, straight-line label,
-  `bikes_allowed`), wheelchair step-free path (#45, M12),
-  lifecycle gate (#47, M15–M17), arrival-cue latch (#48, T4-m1),
-  QA D15 receipts (#50), gtfs-validator CI gate (#51, M20),
-  Plan E Stage B 3-tier stop-time interpolation (#52),
-  ETag conditional polling with 304 reaffirmation (#53, T2-m9),
-  decision-log locking D-M1/D-L1/D-E1 (#54), Geospatial/MapLibre/
-  MBTiles masterbook v1.2 placed (#56), Testing & QA masterbook
-  v1.2 placed (#57), IndexedDB-backed OfflineFileStore (#55, W-04),
-  web host bootstrap + MapLibre lifecycle + Chrome E2E (#62, W-09),
-  Plan U CI triggers (#65), Atlas 0.4.1 bump (this PR).
-  Binary cache format is v4 (`bikes_allowed` in v3,
-  `wheelchair_boarding` in v4).
+One line per merged PR, #24–#108 (titles read live via `gh pr view`;
+merge SHAs are the squash-merge commits on master unless noted).
+PRs #1–#23 predate this reconciliation (Nov 2026).
+
+- #24 `Add validated MBTiles offline basemap support` — `880716d`
+  (merge commit, pre-mandate).
+- #25 `docs(handbooks): add Transit / GTFS / Multimodal Routing
+  10-Pack Masterbook` — `c96fe9d`.
+- #26 `docs(knowledge-base): closeout decisions + repo state snapshot
+  (2026-12-06)` — `c3340ce`.
+- #27 `fix(map): make stale-vehicle dimming real (audit M18)` —
+  `67cfc1b`.
+- #28 `fix(feed): complete the swap gate — row counts + feed validity
+  (audit M21)` — `0f12783`.
+- #29 `test(gtfs): synthetic mini_gtfs.zip fixture + offline suite
+  (audit M20, partial)` — `92780fc`.
+- #30 `fix(gtfs-static): UTF-8 decode + BOM strip in CSV path (audit
+  M3)` — `fce9fd8`.
+- #31 `fix(gtfs-rt): decode stop_sequence and TripDescriptor
+  schedule_relationship (audit M6/M7, closeout C1)` — `56466d7`.
+- #32 `fix(mbtiles): integrity + tile-content verification (audit
+  M19, PR #24 follow-up)` — `8ae55e1`.
+- #33 `fix(gtfs): honour exact_times=1 in planner and departure board
+  (Plan K, audit M11)` — `0971c0f`.
+- #34 `fix(rt): feed-level TTL + timestamp discipline (audit M8, Plan
+  H)` — `c28b7d1`.
+- #35 `fix(rt): propagate delays downstream along the trip (audit M9,
+  Plan I)` — `86b4895`.
+- #36 `fix(time): anchor service-day clock at noon minus 12h (audit
+  M1, Plan A)` — `ec7dfcc`.
+- #37 `fix(planner): query yesterday's service day in
+  planWithRealtime (audit M2, Plan B)` — `fa1b209`.
+- #38 `fix(planner): guard frequency expansion before constructing
+  times (audit M4, Plan D)` — `6b675c6`.
+- #39 `fix(planner): real transfer buffers in earliestConnection
+  (audit M10, Plan J)` — `496a25f`.
+- #40 `fix(planner): stop fabricating zero-duration legs for null
+  stop times (audit M5, Plan E Stage A)` — `48fccf7`.
+- #41 `docs: reconcile repo state snapshot to 48fccf7` (Glenn) —
+  `b679d85`.
+- #42 `fix(planner): Pareto-optimal result selection (audit M13, Plan
+  M)` — `f83691c`.
+- #43 `release: bump Atlas SDK to 0.4.0` (Glenn) — `12aaeb1`.
+- #44 `fix(planner): honest crow-flies walks — transfer safety factor
+  + straight-line label + bikes_allowed (audit M14, Plan N)` —
+  `c1c383a`.
+- #45 `fix(a11y): parse wheelchair_boarding + step-free filter and
+  board badge (audit M12, Plan L)` — `cbd6952`.
+- #46 `ci: bump checkout and setup-java to v5` (Glenn) — `f26be72`.
+- #47 `fix(lifecycle): gate refresh, location, and map glide loop on
+  STARTED (audit M15–M17, Plan O)` — `795e69c`.
+- #48 `fix(cue): latch the arrival cue to once per journey (audit
+  T4-m1, Plan R)` — `4abcad5`.
+- #49 `docs: reconcile repo state snapshot to 4abcad5b (Wave 2)` —
+  `6a09fee`.
+- #50 `feat(qa): canonical QA D15 receipt schema, emitter/validator,
+  and CI gate` — `5d865f9`.
+- #51 `feat(ci): gtfs-validator gate and RealFeed graceful skip
+  (M20/Plan S)` — `a120281`.
+- #52 `feat(planner): shared interpolated stop times (Plan E Stage
+  B)` — `812bfd1`.
+- #53 `feat(gtfs-rt): ETag conditional polling with 304 reaffirmation
+  (T2-m9)` — `6c92176`.
+- #54 `docs: lock reconciliation calls (D-M1, D-L1, D-E1) +
+  REPO_STATE to 6c92176` — `4111fbb`.
+- #55 `feat(offline): durable IndexedDB-backed OfflineFileStore on
+  wasmJs (W-04/WO-016)` — `3dcc334`.
+- #56 `docs(handbooks): place Geospatial/MapLibre/MBTiles masterbook
+  v1.2` — `7e49cdd`.
+- #57 `docs(handbooks): place Testing & QA masterbook v1.2 +
+  REPO_STATE to 7e49cdd` — `93e4d3c`.
+- #58 `test(glide): JVM-test the MapCanvas glide-loop lifecycle gate
+  (audit M17, Plan O)` — `ea6439f`.
+- #59 `QA-M14: rotation/config-change tests + rememberSaveable fixes
+  for peek sheets` — `383df0a`.
+- #60 `test(cue): ViewModel-level wiring test for the Plan R
+  arrival-cue latch (audit T4-m1)` — `04fbf1f`.
+- #61 `fix(planner): mirror +1 service date and find cross-date
+  transfers (audit M2, Plan B follow-ups)` — `7d7fe53`.
+- #62 `feat(web): host offline bootstrap, MapLibre lifecycle
+  hardening, Chrome E2E (W-09/WO-015)` — `8fcfc6b` (another agent's
+  work, landed mid-run).
+- #63 `feat(board): render '~' marker for approximate departure times
+  (Plan E)` — `38fced9`.
+- #64 `Plan L UI half: step-free toggle, board badge, pathways, alert
+  cross-reference, OTP wheelchair flag` — `37c1165`.
+- #65 `fix(ci): drop master-only branch filters so all PRs and pushes
+  get CI (Plan U)` — `a9086bd`.
+- #66 `release: bump Atlas SDK to 0.4.1` — `6638416`.
+- #67 `docs+contract: ADR-008 STIDX v5 CSR + RAPTOR scope, live-feed
+  baseline, pattern contract (D1/D5 Phase A)` — `9685075`.
+- #68 `rea/r12: port GraphHopper reader-gtfs fare rule model (dormant,
+  D6 open)` — `78db45c`.
+- #69 `rea: progress-gate the arrival cue on the final leg (OsmAnd
+  F15, ideas-only)` — `51c62ea`.
+- #70 `Add derived LocationState enum (DENIED/DISABLED/ENABLED)` —
+  `19e2080`.
+- #71 `REA auto-copy: OsmAnd offline lifecycle — delta space check +
+  HTTP Range resume (IDEAS-ONLY)` — `b182a60`.
+- #72 `REA R7: port GraphHopper foot-model values + rules into
+  walk-time computation` — `224694f`.
+- #73 `feat(routing): GraphHopper embeddable engine as optional local
+  fallback (R8)` — `9b623a9`.
+- #74 `feat(board): stale fallback + isStale badge (REA R1,
+  OneBusAway)` — `c7b7240`.
+- #75 `REA pass 2 steal-list #3: itinerary results list + leg timeline
+  (ideas-only)` — `6802954`.
+- #76 `feat(board): LCE 3-state grammar in Compose (REA R11,
+  Transportr LceAnimator)` — `b580e6c`.
+- #77 `fix(gtfs): keep transfer types 4/5 identity + trip ids in
+  parser (REA OTP stay-seated)` — `9042e04`.
+- #78 `feat(routing): MOTIS/Transitous provider as second online
+  fallback (R9)` — `a95c7b0`.
+- #79 `REA R2: Duplicate trip-instance collapse (OneBusAway
+  ArrivalDedup)` — `ede7c99`.
+- #80 `REA R3: Alert active-window filtering (OneBusAway
+  planActiveAlerts)` — `28b35ae`.
+- #81 `REA R4+R5+R6: OBA polling discipline — nextPollDelayMs,
+  RateLimitGate, response-anchored refresh` — `6aa76b8`.
+- #82 `feat(splash): custom startup splash — launch theme +
+  SplashScreen API (layers 1+2)` — `8061b99`.
+- #83 `docs(audits): place 5 Dec 2026 transit/GTFS 10-pack audit +
+  tracks 1-5 (NOT RECONCILED)` — `dfcc6e5`.
+- #84 `docs(reconciliation): place 8 build specs (landed vs
+  still-open)` — `e5e90dd`.
+- #85 `docs(reconciliation+rea): place full reconciliation log + REA
+  pass 1/2 reports` — `cdc87ee`.
+- #86 `docs(splash): place layer-3 launch-composable spec` —
+  `7c1b328`.
+- #87 `docs(notes): place handbook working notes (transit-gtfs,
+  geo-maplibre, qa-master)` — `4918395`.
+- #88 `docs(handbooks): place Kotlin & Android complete 10-pack
+  masterbook` — `4866075`.
+- #89 `docs(handbooks): place Jetpack Compose complete 10-pack
+  masterbook` — `74c5a96`.
+- #90 `docs(handbooks): place Android Gradle KTS, NDK & 16 KB complete
+  10-pack masterbook` — `7b2164f`.
+- #91 `docs(handbooks): place Android Security Hardening complete
+  10-pack masterbook` — `466a90c`.
+- #92 `docs(handbooks): place OSS Licensing, Compliance & SBOM complete
+  10-pack masterbook (v1.2)` — `0d75ac0`.
+- #93 `docs(handbooks): place Git & GitHub Actions CI-CD complete
+  10-pack masterbook (v1.1)` — `2e0b7eb`.
+- #94 `docs(handbooks): place Android Graphics Filament, Lottie &
+  Compose Canvas complete 10-pack masterbook` — `3ebbc75f`.
+- #95 `docs(root): add INTENT.md, MEMORY.md, SOUL.md, BRAIN.md` —
+  `0ea9eb2`.
+- #96 `docs(chain): add artifact-chain scaffold (CHAIN, templates,
+  decisions, RSI evals)` — `41fc74c`.
+- #97 `fix(test): load debug GTFS feed from test resources, drop dead
+  main asset` — `d015aa4`.
+- #98 `fix(qa): dedup duplicate suite names in QA receipt emitter` —
+  `373c52b`.
+- #99 `fix(board): headway pill uses the active frequency window
+  (T3-m5)` — `9d8290e`.
+- #100 `fix(domain): servicesOn agrees with isActive on an empty feed
+  (T1-m9)` — `74dacb4`.
+- #101 `fix(gtfs): fail closed on invalid parser input (T1-m4, T1-m7,
+  T3-m2)` — `78e2ab2`.
+- #102 `fix(map): trimToSpan falls back to a connector on a degenerate
+  span (T3-m8)` — `80574f4`.
+- #103 `feat(gtfs-rt): decode Alert.cause into the domain alert
+  (T2-m5)` — `43801ca`.
+- #104 `feat(board): early-arrival status (T2-m2)` — `7dcb438`.
+- #105 `feat(rt): log TripUpdate→static-trip match rate per poll
+  (T2-m3)` — `c0f357e`.
+- #106 `feat(geo): D14 offline glyph pipeline — pinned fontnik + Noto
+  Sans fontstack` — `ce9dc5f`.
+- #107 `fix(otp): honour request parameters and carry leg geometry
+  (T3-m7)` — `63d1802`.
+- #108 — open, see above (not merged).
 
 ## Key open decisions
 
+- **D5 RAPTOR vs hybrid (MP-05)** — OPEN. ADR-008 (#67) locks
+  STIDX v5 flat-binary CSR + pattern grouping and pins round-based
+  RAPTOR scope (caps and `journeyCutoff` removed, closed-form
+  frequency in all rounds, #42 Pareto preserved, realtime post-pass
+  annotation via an injectable time-accessor seam, ADR-007 hybrid
+  intact). Engine (Phase B) and v5 cutover (Phase C) need the D5
+  call + the MP-05 blueprint. Spec:
+  `docs/reconciliation/specs/raptor-lite-mp05.md`.
+- **D6 GTFS-Fares v2** — OPEN. #68 ported the GraphHopper fare rule
+  model dormant (fare ENGINE not ported — needs Conveyal gtfs-lib;
+  no fare files in the live feed). Live-feed check first: if the
+  feed ships no fare files, do not build. Spec:
+  `docs/reconciliation/specs/gtfs-fares-v2.md`.
+- **D10 Traffic / MnDOT** — OPEN. Spec-only; MnDOT API research
+  first. Spec: `docs/reconciliation/specs/traffic-mndot.md`.
+- **D1 STIDX vs SQLite** — OPEN, deferred to D5 (D-E1, #54). ADR-008
+  locks the STIDX v5 direction; the deferred question is whether
+  full RAPTOR dictates a different layout. Plan E Stage B (#52) is
+  done and needs no STIDX change.
+- **D4 180 s feed TTL + ETag on RT polls** — SETTLED BY
+  IMPLEMENTATION. 120 s per-update TTL kept (#34, Plan H — matches
+  `MAX_PREDICTION_AGE_SECONDS` / board 120 s; the book's 180 s not
+  adopted); ETag conditional polling with 304 reaffirmation landed
+  (#53, T2-m9). Device proof of the gate behaviour outstanding.
+- **D9 Polyline6 + Douglas-Peucker vs stride decimation** — OPEN. No
+  work; stride decimation stands.
+- **D14 glyph pipeline** — LANDED (#106, 8 Dec 2026): pinned fontnik
+  (`tools/glyphs/package.json` + lockfile), `tools/glyphs/
+  build-glyphs.sh`, Noto Sans Regular + Bold `.pbf` ranges 0–1023
+  shipped in `app/src/main/assets/glyphs/`, spec at
+  `docs/geo-glyph-pipeline.md`. Note: the Geo handbook entry (G6)
+  still says "no glyph pipeline" — that entry is stale, not
+  corrected by this PR (Transit entry only).
+- **D2/D3/D7/D8 — CLOSED by merged work.** D2 decode `stop_sequence`
+  and join by it: yes, #31. D3 downstream delay propagation vs
+  strict per-stop matching: the book's `is_live` rule adopted for
+  propagated rows (#35). D7 #24 MBTiles: merged (#24 + hardening
+  #32). D8 synthetic `mini_gtfs.zip` + gtfs-validator: landed (#29,
+  #51).
+- **Wave 2 decisions locked (D-M1 / D-L1 / D-E1, #54).** Plan M: the
+  merged 3-axis Pareto rule stands. Plan L: the built step-free
+  implementation stands (#45 + UI half #64). Plan E Stage B closed
+  via #52; D1 deferred to D5. Record:
+  `docs/decisions/reconciliation-calls-2026-12-06.md`.
+- **QA D15 — complete.** Canonical v1.2 schema at `docs/qa/SCHEMA.md`;
+  committed receipts in `docs/qa/runs/` (one JSON per run,
+  `<date>_<short-sha>.json`); stdlib emitter/validator at
+  `scripts/qa/emit_qa_run.py`; CI validates committed receipts and
+  uploads a fresh `qa-run-receipt` artifact per run (never
+  auto-commits to `master`). Latest committed receipt
+  `2026-12-07_8edc247.json` (status `pass`, local trigger, branch
+  `feat/qa-d15-receipts`, commit `8edc247`) — no QA run attests
+  master yet; attestation on the current head is owed (laptop).
+- **Plan U — complete (#65).** CI branch filters removed: `push`
+  and `pull_request` trigger on every ref (plus
+  `workflow_dispatch`), so non-master-base PRs get CI.
+- **Plan V (M23 master-plan truth pass) — BLOCKED, re-commission is
+  Glenn's call.** Worker answer removed by safety classifiers 6 Dec
+  2026; not re-delegated, rephrased, re-created, or answered from
+  knowledge. Verified live at `6c92176`: all 17 MP links + all 9 DEC
+  links in the master plan point at nonexistent files; §11 DoD still
+  names `assembleRelease`/`apiCheck`, neither in CI.
 - **Masterbook closeout (Glenn, 6 Dec 2026)** —
-  `docs/decisions/masterbook-closeout-2026-12-06.md`. Still open:
-  - **QA D15 — complete.** Canonical v1.2 schema at `docs/qa/SCHEMA.md`;
-    committed receipts in `docs/qa/runs/` (one JSON per run,
-    `<date>_<short-sha>.json`); stdlib emitter/validator at
-    `scripts/qa/emit_qa_run.py`; CI validates committed receipts and
-    uploads a fresh `qa-run-receipt` artifact per run (never
-    auto-commits to `master`).
-  - **M20 / Plan S — complete.** MobilityData gtfs-validator 9.0.1
-    (pinned JAR + SHA-256) gates `mini_gtfs.zip` at zero
-    unallowlisted ERRORs in CI (`scripts/qa/gtfs_validator_gate.py`,
-    allowlist currently empty — the one genuine fixture error was
-    fixed in the generator); the live feed is advisory-only
-    (step-summary counts, `gtfs-validator-reports` artifact).
-    `RealFeed*` tests skip via JUnit assumption only on
-    fetch/transport failure; bytes-arrived decode/assertion
-    failures still fail.
-  - **Plan E Stage B — complete.** One shared pure interpolator
-    (`interpolateStopTimes` in atlas-domain) fills interior null
-    stop times in service-day seconds via shape-distance →
-    Haversine → uniform-index tiers, used identically by
-    `StaticNetworkPlanner` and the departure board (interpolated
-    rows stay marked approximate on the board; realtime still
-    annotates over the interpolated schedule). Leading/trailing
-    and backwards gaps stay null and skip with a reason. Tier 1
-    needs `shape_dist_traveled`, which the disk stop-time index
-    does not store, so index-backed paths resolve through
-    Tiers 2–3.
-  - **T2-m9 — complete.** GTFS-RT polls are conditional: per-URL
-    `ETag`/`If-None-Match` with 304 snapshot reaffirmation (no
-    re-decode, freshness refreshed), additive `fetchConditional`
-    default on `GtfsRealtimeFetcher` (0.4.x-compatible; no
-    signature break), JVM `HttpURLConnection` + wasmJs browser
-    bridge implementations (CORS-hidden ETag degrades to
-    unconditional polling). See `docs/OFFLINE_MODEL.md`.
-  - **W-04 / WO-016 (OfflineFileStore) — complete at the store seam.**
-    The sync common contract is unchanged (0.4.1-safe): the wasmJs
-    actual is an IndexedDB write-through cache (native `Uint8Array`
-    payloads, writes resolve on transaction completion) hydrated by
-    `open()` and flushed by `awaitDurableWrites()`, with quota
-    mapping, corruption fail-closed, and memory-only degradation.
-    Proof: `OfflineFileStoreWasmTest` in real Chrome headless
-    (`wasmJsBrowserTest`, local + CI). Host wiring landed with
-    W-09 (#62, below).
-  - **W-09 / WO-015 (+ W-03 browser proof) — substantially complete.**
-    The web host now bootstraps the durable store at startup
-    (`open()` hydration, manifest persisted + flushed after feed
-    activation, quota failures surfaced as status — never a startup
-    crash). `WebMapRenderer` lifecycle is hardened: pre-load updates
-    queue and replay, post-dispose updates no-op, `destroy()` is
-    single-guarded/idempotent (state clears even if JS removal
-    throws), and remount works. Browser proof in real ChromeHeadless
-    (local + CI, feeding D15 receipts): Wasm static GTFS decode of
-    `mini_gtfs.zip`, portable GTFS-RT decode of known bytes, host
-    bootstrap reload durability, and renderer lifecycle — the last
-    against an explicit MapLibre JS stub at the GL boundary (the
-    vendored lib is not on atlas-map-web's test classpath), while a
-    probe confirms this Chrome creates real WebGL contexts.
-    Remaining: real MapLibre GL rendering/Chromium eye-check and
-    production-host basemap rendering (W-09 remainder).
-  - **D1 + D5 Phase A — complete.** ADR-008
-    (`docs/decisions/ADR-008-raptor-stidx-v5.md`) locks STIDX v5
-    flat-binary CSR + pattern grouping (SQLite rejected: no
-    zero-dep WasmJs story, async vs sync seam, row-store vs
-    columnar scans) and pins round-based RAPTOR scope (caps and
-    `journeyCutoff` removed, closed-form frequency in all rounds,
-    #42 Pareto preserved, realtime post-pass annotation via an
-    injectable time-accessor seam, ADR-007 hybrid intact). Live-feed
-    baseline measured on the #51 skip guardrail: 467 patterns,
-    STIDX v4 26,649,988 bytes vs projected v5 14,057,062, warm
-    planner median 396ms / p95 868ms over the 10-pair corpus.
-    Additive internal `PatternTable` contract landed with zero
-    behavior change; engine (Phase B) and v5 cutover (Phase C)
-    remain open.
-  - **Wave 2 decisions locked (D-M1 / D-L1 / D-E1).** Plan M: the
-    merged 3-axis Pareto rule stands (arrival + strictly-fewer-
-    transfers + walking) — audit flag closed. Plan L: the built
-    step-free implementation stands (#45 + UI half #64) —
-    build-vs-delete flag closed. Plan E Stage B closed via #52;
-    D1 (STIDX vs SQLite) deferred until D5 full RAPTOR dictates
-    the index layout. Record:
-    `docs/decisions/reconciliation-calls-2026-12-06.md`.
-  - **Plan U — complete (#65).** CI branch filters removed: `push`
-    and `pull_request` trigger on every ref (plus
-    `workflow_dispatch`), so non-master-base PRs get CI. The
-    decision-doc Plan U section is updated accordingly.
-  - **Geo D14:** pin the glyph builder to an exact version in
-    `package.json`. No `package.json` in this repo (builder lives
-    elsewhere); not actionable here.
-  - C1 (above) is resolved and implemented.
-  - TS MCP D12, Godot D11, Federal D11, Flutter D1/C9 recorded in
-    full in the closeout doc; not repo-specific here.
+  `docs/decisions/masterbook-closeout-2026-12-06.md`. Buildout CLOSED
+  6 Dec 2026: 60 sets across 13 repos, zero book-sized Matrix gaps
+  left. Merge authority: Glenn's standing auto-merge order (7 Dec
+  2026 ~17:17 CST) — all green PRs authorized for auto-merge +
+  auto-prune (CI green on the PR head AND MERGEABLE/CLEAN, drafts
+  marked ready first, squash-merge, prune only after confirming the
+  merge; red stays open).
+- TS MCP D12, Godot D11, Federal D11, Flutter D1/C9 recorded in full
+  in the closeout doc; not repo-specific here.
 
 ## Program status
 
-- Masterbook buildout **CLOSED** 6 Dec 2026: 60 sets across 13 repos, zero
-  book-sized Matrix gaps left.
+- Masterbook buildout **CLOSED** 6 Dec 2026.
 - Phases 00–09 closed; see `docs/blueprints/PHASE-09-sdk-extraction.md`
   and `docs/audits/2026-11-10-closure-audit.md` for carried-forward items.
-- Glenn leads code builds from here. Merge authority remains Glenn's alone.
+- Closeout Phases 1–4 done: audit + specs placed (#83–#84),
+  reconciliation log + REA reports (#85), splash layer-3 spec (#86),
+  handbook working notes (#87), handbooks #88–#94, root files (#95),
+  artifact-chain scaffold (#96), this REPO_STATE refresh + Transit
+  README corrections (this PR). Phase 5 is the closeout log update
+  (workspace file, not a repo PR).
+- Glenn leads code builds from here.
+- Binary cache format is **v6** (`Transfer.fromTripKey`/`toTripKey`
+  in v6, #77; pathways/levels in v5, #64; `wheelchairBoarding` in
+  v4, #45; `bikesAllowed` in v3, #44; v1/v2 caches still read).
+- Splash: layers 1+2 merged (#82 — launch theme + SplashScreen API,
+  dark variants built); layer 3 spec-only
+  (`docs/splash/layer-3-spec.md` — animated launch composable,
+  Lottie JSON preferred, ≤200 KB, 1–2 s). Cold-start eyeball on the
+  Moto G (light + dark) is the remaining device check.
+- GGUF / on-device AI: **not applicable.** Verified live: this repo
+  uses no on-device AI and no GGUF/LLM — code search for `gguf` /
+  `llama` returns docs-only mentions (INTENT.md, handbooks README,
+  reconciliation log, handbook notes). The canonical shared GGUF
+  store (Documents/.Sovereign_GGUFs) needs nothing here; nothing to
+  re-point, nothing to build.
+- Specs inventory (`docs/reconciliation/specs/`, 8 files):
+  `ci-trigger-gap-plan-u.md` (landed #65),
+  `ci-mini-gtfs-validator.md` (landed #51),
+  `stidx005-null-interpolation-stage-b.md` (landed #52),
+  `raptor-lite-mp05.md` (D5-gated), `gtfs-fares-v2.md` (D6-gated),
+  `traffic-mndot.md` (D10-gated),
+  `device-verification-checklists.md` (device-only),
+  `local-clone-resync.md` (laptop step).
+- Handbooks inventory (`docs/handbooks/`, 10 PDFs + README): Transit
+  / GTFS / Multimodal Routing 10-pack; Geospatial/MapLibre/MBTiles
+  v1.2; Testing & QA v1.2; Kotlin & Android; Jetpack Compose;
+  Android Gradle KTS, NDK & 16 KB; Android Security Hardening; Git &
+  GitHub Actions CI-CD v1.1; OSS Licensing, Compliance & SBOM v1.2;
+  Android Graphics Filament, Lottie & Compose Canvas (#94).
+- REA inventory (`docs/rea/`): pass-1 report + 3 app notes
+  (onebusaway, opentripplanner, transportr); pass-2 report + 12 app
+  notes; 14 copy PRs #68–#81 merged. Left spec-only: R12 fare engine
+  (needs Conveyal gtfs-lib), RAPTOR Phase B boarding semantics (D5),
+  F16 speed-scaled arrival radius (calibration decision), TRACKING
+  visual state, durable partial-byte persistence, StopDetailBody LCE
+  wiring, MOTIS Twin Cities coverage, GraphHopper real-engine test,
+  itinerary follow-ups (fares/CO₂, per-leg map focus, step-free
+  toggle UI, earlier/later paging, gallery shape, intermediate
+  stops, occupancy), OBA hide/read persistence + alert dialog UI.
+- Device verification: W-04 store seam done (#55) + production-host
+  proof (#62); W-01/W-02/W-06 physical-device checklists open (see
+  `docs/reconciliation/specs/device-verification-checklists.md`);
+  splash cold-start eyeball (light + dark) on Moto G open.
+- Laptop work: substantial work exists on Glenn's local laptop;
+  merging it back needs an overseen process — PRs from rebased
+  branches only, CI green on the head AND MERGEABLE/CLEAN,
+  squash-merge, prune after confirming. No direct pushes to master,
+  no merging diverged branches without rebase + green CI. No laptop
+  branch is pushed to the remote.
+- Local clone: re-sync is a Glenn-side / local-model step
+  (local-git work in the VM clone is stopped by an execution-risk
+  flag; the clone is not used for builds, diffs, or pushes).
+
+## Laptop-crew handoff queue
+
+- Plan V re-commission — Glenn's call (see Plan V above).
+- D5 / D6 / D10 decisions — Glenn's call (specs in
+  `docs/reconciliation/specs/`).
+- Device checklists W-01/W-02/W-06 + splash cold-start eyeball
+  (Moto G, light + dark).
+- QA attestation run on master (no committed receipt attests the
+  current head).
+- Laptop-work merge (overseen rebased-PR process, above).
+- Local-clone re-sync.
+- 16 KB ELF gate in CI (Gradle book G3; workflow-scope — Glenn's
+  browser/laptop step).
+- SHA-pin CI actions (Git book G1 / Security S3 / QA Q6) — Glenn's
+  call.
+- SBOM / CI license gate (OSS O2) — Glenn's call.
+- Version catalog / dual-edition (Gradle G1/G4) — Glenn's call.
+- https-only build check (Security S2) — Glenn's call.
+- #108 scorer fix (T3-m3) — in flight, not closeout scope.
+- #109 data-sources honesty docs — in flight, not closeout scope.
+- Atlas 0.4.2/0.5.0 bump + publish — Glenn's call.
