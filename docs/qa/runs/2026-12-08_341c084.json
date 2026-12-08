@@ -1,0 +1,526 @@
+{
+  "schema_version": "1.2",
+  "run_id": "2026-12-08_341c084",
+  "timestamp_utc": "2026-12-08T21:46:04Z",
+  "repo": "GhostMan612/Metro-IntelliTrip",
+  "branch": "qa/d15-attest-341c084",
+  "commit_sha": "341c084b2c92ff9188fd69eed26b675648061d68",
+  "trigger": "local",
+  "workflow_run_id": null,
+  "status": "pass",
+  "duration_ms": 29126,
+  "suites": [
+    {
+      "name": "com.intellitrip.ArrivalCueWiringTest",
+      "status": "pass",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 18248
+    },
+    {
+      "name": "com.intellitrip.ArrivalGateTest",
+      "status": "pass",
+      "total": 11,
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 26
+    },
+    {
+      "name": "com.intellitrip.BackoffTest",
+      "status": "pass",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 8
+    },
+    {
+      "name": "com.intellitrip.DepartureRealtimeTest",
+      "status": "pass",
+      "total": 32,
+      "passed": 32,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 39
+    },
+    {
+      "name": "com.intellitrip.LifecycleGateTest",
+      "status": "pass",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 602
+    },
+    {
+      "name": "com.intellitrip.MbtilesOfflineTest",
+      "status": "pass",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 3923
+    },
+    {
+      "name": "com.intellitrip.PlannerEndpointStateTest",
+      "status": "pass",
+      "total": 18,
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 233
+    },
+    {
+      "name": "com.intellitrip.RefreshDelayTest",
+      "status": "pass",
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 2
+    },
+    {
+      "name": "com.intellitrip.ScopePresetsTest",
+      "status": "pass",
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 10
+    },
+    {
+      "name": "com.intellitrip.StaleFallbackTest",
+      "status": "pass",
+      "total": 11,
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 16
+    },
+    {
+      "name": "com.intellitrip.TripUpdateMatchRateTest",
+      "status": "pass",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 5
+    },
+    {
+      "name": "com.intellitrip.VehicleFollowTest",
+      "status": "pass",
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 11
+    },
+    {
+      "name": "com.intellitrip.WalkEstimateTest",
+      "status": "pass",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 9
+    },
+    {
+      "name": "com.intellitrip.domain.StopTimeInterpolationTest",
+      "status": "pass",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 294
+    },
+    {
+      "name": "com.intellitrip.gtfs.DurableRehydrationTest",
+      "status": "pass",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 928
+    },
+    {
+      "name": "com.intellitrip.gtfs.GoldenFormatTest",
+      "status": "pass",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 35
+    },
+    {
+      "name": "com.intellitrip.gtfs.GtfsStaticParserTest",
+      "status": "pass",
+      "total": 23,
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 64
+    },
+    {
+      "name": "com.intellitrip.gtfs.InMemoryStaticTransitProviderTest",
+      "status": "pass",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 23
+    },
+    {
+      "name": "com.intellitrip.gtfs.MiniGtfsTest",
+      "status": "pass",
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 71
+    },
+    {
+      "name": "com.intellitrip.gtfs.RealFeedSmokeTest",
+      "status": "pass",
+      "total": 4,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 1,
+      "duration_ms": 22
+    },
+    {
+      "name": "com.intellitrip.gtfs.Sha256Test",
+      "status": "pass",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 77
+    },
+    {
+      "name": "com.intellitrip.gtfs.SnapshotSeedTest",
+      "status": "pass",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 0
+    },
+    {
+      "name": "com.intellitrip.gtfs.StaticFeedBinaryCacheTest",
+      "status": "pass",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 16
+    },
+    {
+      "name": "com.intellitrip.gtfs.StaticFeedRefreshTest",
+      "status": "pass",
+      "total": 17,
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 561
+    },
+    {
+      "name": "com.intellitrip.gtfs.StaticFeedTransactionTest",
+      "status": "pass",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 65
+    },
+    {
+      "name": "com.intellitrip.gtfs.StopTimeIndexTest",
+      "status": "pass",
+      "total": 15,
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 19
+    },
+    {
+      "name": "com.intellitrip.gtfs.ZipReaderTest",
+      "status": "pass",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 68
+    },
+    {
+      "name": "com.intellitrip.gtfsrt.DecoderParityTest",
+      "status": "pass",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 740
+    },
+    {
+      "name": "com.intellitrip.gtfsrt.GtfsRealtimeMapperTest",
+      "status": "pass",
+      "total": 10,
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 132
+    },
+    {
+      "name": "com.intellitrip.gtfsrt.JvmFeedDecoderTest",
+      "status": "pass",
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 806
+    },
+    {
+      "name": "com.intellitrip.gtfsrt.PollingGtfsRealtimeClientTest",
+      "status": "pass",
+      "total": 17,
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 652
+    },
+    {
+      "name": "com.intellitrip.gtfsrt.PortableFeedDecoderTest",
+      "status": "pass",
+      "total": 11,
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 40
+    },
+    {
+      "name": "com.intellitrip.gtfsrt.UrlGtfsRealtimeFetcherConditionalTest",
+      "status": "pass",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 370
+    },
+    {
+      "name": "com.intellitrip.gtfsrt.WasmDecoderProofTest",
+      "status": "pass",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 0
+    },
+    {
+      "name": "com.intellitrip.map.web.WebMapRendererLifecycleTest",
+      "status": "pass",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 1
+    },
+    {
+      "name": "com.intellitrip.map.web.WebRenderBridgeTest",
+      "status": "pass",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 1
+    },
+    {
+      "name": "com.intellitrip.offline.BasemapPolicyTest",
+      "status": "pass",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 1
+    },
+    {
+      "name": "com.intellitrip.offline.DigestTest",
+      "status": "pass",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 1
+    },
+    {
+      "name": "com.intellitrip.offline.OfflineFileStoreWasmTest",
+      "status": "pass",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 1
+    },
+    {
+      "name": "com.intellitrip.offline.StalenessModelTest",
+      "status": "pass",
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 2
+    },
+    {
+      "name": "com.intellitrip.routing.LiveFeedBaselineMeasurementTest",
+      "status": "pass",
+      "total": 1,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "duration_ms": 88
+    },
+    {
+      "name": "com.intellitrip.routing.OtpLiveSmokeTest",
+      "status": "pass",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 119
+    },
+    {
+      "name": "com.intellitrip.routing.PatternTableTest",
+      "status": "pass",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 77
+    },
+    {
+      "name": "com.intellitrip.routing.RealFeedPlanTimeTest",
+      "status": "pass",
+      "total": 4,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 1,
+      "duration_ms": 69
+    },
+    {
+      "name": "com.intellitrip.ui.DepartureBoardTest",
+      "status": "pass",
+      "total": 56,
+      "passed": 56,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 99
+    },
+    {
+      "name": "com.intellitrip.ui.FormattingTest",
+      "status": "pass",
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 19
+    },
+    {
+      "name": "com.intellitrip.ui.GlideLoopGateTest",
+      "status": "pass",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 324
+    },
+    {
+      "name": "com.intellitrip.ui.ItineraryListTest",
+      "status": "pass",
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 25
+    },
+    {
+      "name": "com.intellitrip.ui.LceStateTest",
+      "status": "pass",
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 9
+    },
+    {
+      "name": "com.intellitrip.ui.PlanModePolicyTest",
+      "status": "pass",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 10
+    },
+    {
+      "name": "com.intellitrip.ui.SavedPlacesStoreTest",
+      "status": "pass",
+      "total": 13,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 160
+    },
+    {
+      "name": "com.intellitrip.webspike.SpikeTest",
+      "status": "pass",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 0
+    },
+    {
+      "name": "com.intellitrip.webspike.WebDemoTest",
+      "status": "pass",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 1
+    },
+    {
+      "name": "com.intellitrip.webspike.WebHostBootstrapWasmTest",
+      "status": "pass",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 2
+    },
+    {
+      "name": "com.intellitrip.webspike.WebProductionTest",
+      "status": "pass",
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 2
+    },
+    {
+      "name": "com.intellitrip.webspike.WebStaticDecodeWasmTest",
+      "status": "pass",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 0
+    }
+  ],
+  "flaky_tests": [],
+  "quarantined_tests": [],
+  "environment": {
+    "os": "Windows 11",
+    "jdk": "25.0.4.1",
+    "gradle": "8.10"
+  },
+  "notes": "D15 attestation for master 341c084 (#113): full local gradlew test run, 2026-12-08."
+}
