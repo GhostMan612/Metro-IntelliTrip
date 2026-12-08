@@ -22,6 +22,7 @@ import com.intellitrip.domain.Vehicle
 import com.intellitrip.domain.WeatherAlert
 import com.intellitrip.gtfs.RefreshOutcome
 import com.intellitrip.gtfs.StaticFeed
+import com.intellitrip.gtfsrt.collapseDuplicateTripInstances
 import com.intellitrip.offline.BasemapAvailability
 import com.intellitrip.offline.CacheEntry
 import com.intellitrip.offline.InstallResult
@@ -1433,9 +1434,25 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
     )
 
     private fun onTripUpdates(updates: List<com.intellitrip.domain.TripUpdate>, fetchedAt: Instant) {
+        val current = _state.value
+        // REA R2 (OBA `collapseDuplicateTripInstances`, adapted): collapse duplicate TripUpdates
+        // for one trip instance before they reach the board — the single choke point every
+        // TripUpdate enters state through. The static trip's block id identifies the block-id
+        // phantom; the vehicle-positions snapshot identifies which duplicate's coach has
+        // actually reported a position. Both lookups stay lazy: the collapse returns the input
+        // untouched — without calling either lambda — when no trip instance duplicates, so the
+        // static-trip map is built only on a poll that actually duplicates.
+        val blockIds by lazy {
+            current.staticFeed?.trips?.associate { it.key.tripId to it.blockId }
+        }
+        val positionedVehicles = current.vehicles.map { it.key.vehicleId }.toSet()
+        val deduped = updates.collapseDuplicateTripInstances(
+            blockIdOf = { tripId -> blockIds?.get(tripId) },
+            hasVehiclePosition = { vehicleId -> vehicleId in positionedVehicles },
+        )
         _state.update {
             it.copy(
-                tripUpdates = updates,
+                tripUpdates = deduped,
                 tripUpdatesFetchedAt = fetchedAt,
             )
         }
