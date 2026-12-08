@@ -11,13 +11,14 @@ Triggers here are human handoff + PRs.
 
 ## Current state
 
-- **Master head:** `8061b99` at closeout start (7 Dec 2026); closeout
-  PRs #83+ land on top of it. See `docs/REPO_STATE.md` for the live
+- **Master head:** `7d38849` (8 Dec 2026, closeout Phase 4, PR #110). See `docs/REPO_STATE.md` for the live
   head — this file is refreshed when REPO_STATE is.
 - **Merged work:** Waves 1–3 (PRs #24–#67), REA auto-copy 14/14
-  (#68–#81), splash layers 1+2 (#82). Full log:
+  (#68–#81), splash layers 1+2 (#82), handbooks 7/7 (#88–#94),
+  exhaustion run P1–P13 (#97–#109), closeout root files (#95),
+  chain scaffold (#96), REPO_STATE refresh (#110). Full log:
   `docs/reconciliation/RECONCILIATION.md`.
-- **Open PRs / issues:** zero at closeout start.
+- **Open PRs / issues:** zero.
 
 ## Open items and owners
 
@@ -27,7 +28,8 @@ Triggers here are human handoff + PRs.
 | D6 fares | Laptop crew | Feed has no fare files today; spec in-repo |
 | D10 traffic | Laptop crew | MnDOT research first; spec in-repo |
 | Device legs W-04/W-01/W-02/W-06 + splash cold-start eyeball | Laptop crew / device | Checklists in `docs/reconciliation/specs/device-verification-checklists.md`; results per QA D15 |
-| Laptop-work merge | Glenn (overseen) | Rebased-PR process only; no laptop branch pushed as of 7 Dec 17:42 |
+| Laptop-work merge | Glenn (overseen) | Rebased-PR process only; no laptop branch pushed as of the 7 Dec 17:42 check |
+| D14 CI-gate half | Laptop crew | Workflow edit the VM token cannot touch; spec in `docs/geo-glyph-pipeline.md` (CI-gate section); VM half landed in #106 |
 | Layer-3 splash asset | Laptop crew (design) | Spec in `docs/splash/layer-3-spec.md` |
 | Dead departures toggle | Glenn (product call) | Flagged in #59 |
 | Plan V | BLOCKED | Re-commission is Glenn's call; do not re-run from the VM |
@@ -37,7 +39,7 @@ Triggers here are human handoff + PRs.
 - **Self-aware — in place.** `docs/REPO_STATE.md` (single true-state
   file) + the four root files (`INTENT.md`, `MEMORY.md`, `SOUL.md`,
   `BRAIN.md`) + this board. A fresh agent reads REPO_STATE first.
-- **Self-teaching — in place.** The 3 handbooks + README entries teach
+- **Self-teaching — in place.** The 10 handbooks + README entries teach
   the next agent the repo's rules; `BRAIN.md` is the index; the audit
   and REA reports are the worked examples.
 - **Self-building — in place.** The spec packs in
@@ -63,8 +65,11 @@ Six artifacts: intent, spec, plan, the diff with its tests, the PR
 with its review findings, and the incident record that opens the next
 intent. Version history is the audit trail. Gates concentrate human
 judgment: intent accepted → spec approved → plan built → diff reviewed
-→ Glenn merges. Nothing merges on a green check alone; nothing
-auto-merges, auto-pushes, or auto-commits.
+→ merge under Glenn's standing auto-merge + auto-prune authorization
+(7 Dec ~17:17 CST): merge only when CI is verified green on the PR
+head AND the PR is MERGEABLE/CLEAN; drafts marked ready first;
+squash-merge; prune only after confirming. Nothing pushes directly to
+`master`, nothing auto-commits without a PR, nothing merges red.
 
 ## What the chain is NOT (not ported, on purpose)
 

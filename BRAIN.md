@@ -16,7 +16,7 @@ work that is still open lives.
 5. **Then `artifact-chain/CHAIN.md`** — the status board: what is
    open, who owns it, and the five rungs.
 
-## Handbooks (3 books + README)
+## Handbooks (10 books + README)
 
 - `docs/handbooks/README.md` — the index; each entry records the
   book, its fit against this repo's code (verified, not the book's
@@ -29,6 +29,20 @@ work that is still open lives.
   — Geospatial, MapLibre & MBTiles, v1.2.
 - `docs/handbooks/testing_qa_master_complete_10pack_masterbook_v1.2.pdf`
   — Testing & QA Master, v1.2.
+- `docs/handbooks/kotlin_android_complete_10pack_masterbook.pdf`
+  — Kotlin & Android, 10-pack (#88).
+- `docs/handbooks/jetpack_compose_complete_10pack_masterbook.pdf`
+  — Jetpack Compose, 10-pack (#89).
+- `docs/handbooks/android_gradle_kts_ndk_16kb_complete_10pack_masterbook.pdf`
+  — Android Gradle KTS, NDK & 16 KB, 10-pack (#90).
+- `docs/handbooks/android_security_hardening_complete_10pack_masterbook.pdf`
+  — Android Security Hardening, 10-pack (#91).
+- `docs/handbooks/oss_licensing_compliance_sbom_complete_10pack_masterbook_v1.2.pdf`
+  — Open-Source Licensing, Commercial Compliance & SBOM, v1.2 (#92).
+- `docs/handbooks/git_github_actions_cicd_complete_10pack_masterbook_v1.1.pdf`
+  — Git & GitHub Actions CI-CD, v1.1 (#93).
+- `docs/handbooks/android_graphics_filament_lottie_canvas_complete_10pack_masterbook.pdf`
+  — Android Graphics: Filament, Lottie & Compose Canvas, 10-pack (#94).
 - Working notes (the raw material the README entries were distilled
   from): `docs/notes/` — transit-gtfs, geo-maplibre, qa-master.
 
@@ -102,10 +116,15 @@ one-line status header (landed vs still-open):
 4. **Device legs W-04/W-01/W-02/W-06 + splash cold-start eyeball**
    (light + dark, Moto G). Checklists in-repo; results per QA D15.
 5. **Laptop-work merge** — overseen rebased-PR process ONLY (no
-   laptop branch pushed as of 7 Dec 17:42 check). No direct pushes
-   to `master`, no merging diverged branches without rebase + green CI.
+   laptop branch pushed as of the 7 Dec 17:42 check; remote branches
+   are otherwise master, atlas-maven, plus short-lived VM branches).
+   No direct pushes to `master`, no merging diverged branches
+   without rebase + green CI.
 6. **Layer-3 splash asset design** — Lottie JSON preferred, ≤200 KB,
    from the existing arrow mark. Spec in-repo.
 7. **Dead departures toggle** — product call (flagged in #59).
 8. **Plan V — still BLOCKED.** No output to push; re-commission is
    Glenn's call. Do not re-run it from the VM.
+9. **D14 CI-gate half** — spec-only (workflow edit the VM token
+   cannot touch). Spec: `docs/geo-glyph-pipeline.md` (CI-gate
+   section). The VM half (script + fontstack) landed in #106.
