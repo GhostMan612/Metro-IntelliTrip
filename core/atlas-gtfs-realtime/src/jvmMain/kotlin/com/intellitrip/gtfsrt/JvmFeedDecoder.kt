@@ -105,6 +105,9 @@ private fun GtfsRealtime.Alert.toRtAlert(): RtAlert = RtAlert(
     // `effect` is wire field 7 (field 5 is `informed_entity`).
     // Absent on the wire reads as the proto default UNKNOWN_EFFECT (8).
     effectNumber = effect.number,
+    // `cause` is wire field 6. Absent on the wire reads as the proto
+    // default UNKNOWN_CAUSE (1).
+    causeNumber = cause.number,
     informedEntities = informedEntityList.map { selector ->
         RtEntitySelector(
             routeId = selector.routeId,

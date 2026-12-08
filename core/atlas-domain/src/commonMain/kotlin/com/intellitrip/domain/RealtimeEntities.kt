@@ -41,6 +41,30 @@ enum class AlertEffect {
     ACCESSIBILITY_ISSUE,
 }
 
+/**
+ * GTFS-Realtime `Alert.Cause` (wire enum, audit T2-m5 remainder).
+ *
+ * The enum's declaration order is NOT the wire order:
+ * UNKNOWN_CAUSE is wire 1, not 0. The mapper translates the raw
+ * wire number, so an unknown future value degrades to
+ * [UNKNOWN_CAUSE] rather than crashing the feed — the same
+ * discipline as [AlertEffect].
+ */
+enum class AlertCause {
+    UNKNOWN_CAUSE,
+    OTHER_CAUSE,
+    TECHNICAL_PROBLEM,
+    STRIKE,
+    DEMONSTRATION,
+    ACCIDENT,
+    HOLIDAY,
+    WEATHER,
+    MAINTENANCE,
+    CONSTRUCTION,
+    POLICE_ACTIVITY,
+    MEDICAL_EMERGENCY,
+}
+
 data class ServiceAlert(
     val id: String,
     val headline: String,
@@ -59,6 +83,8 @@ data class ServiceAlert(
      * states no window — the alert is then assumed always-active (see [isAlertActive]).
      */
     val activePeriod: List<AlertActiveWindow> = emptyList(),
+    /** Decoded from `Alert.cause` (wire field 6); UNKNOWN_CAUSE when the feed omits it. */
+    val cause: AlertCause = AlertCause.UNKNOWN_CAUSE,
 )
 
 /**
@@ -77,8 +103,10 @@ data class AlertActiveWindow(
  * which is how republished-duplicate alerts are collapsed (OBA #1593).
  *
  * Adapted from OneBusAway Android (`models/ObaSituationExtensions.kt`, `contentKey`, Apache-2.0,
- * upstream HEAD `27c5818`, 2026-11-02): OBA's key also covers advice and reason, which Metro's
- * `ServiceAlert` does not carry. Fields are joined with a NUL separator so adjacent values
+ * upstream HEAD `27c5818`, 2026-11-02): OBA's key also covers advice and reason. Metro's
+ * `ServiceAlert` now carries `cause` (the reason) but the key still covers only the
+ * rider-visible text + severity, so a cause-only republish does not split a group.
+ * Fields are joined with a NUL separator so adjacent values
  * can't run together and collide across field boundaries.
  */
 val ServiceAlert.contentKey: String

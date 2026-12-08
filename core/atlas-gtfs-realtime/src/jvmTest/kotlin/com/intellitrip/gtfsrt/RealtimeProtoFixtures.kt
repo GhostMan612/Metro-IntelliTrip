@@ -159,6 +159,44 @@ internal object RealtimeProtoFixtures {
             .toByteArray()
 
     /**
+     * A `WEATHER` alert (Alert.Cause wire 8) built with the
+     * generated bindings: the parity test proves the portable decoder
+     * reads the same cause number off the same bytes, and the mapper
+     * test proves the domain translation.
+     */
+    fun causeAlertsFeed(): ByteArray =
+        GtfsRealtime.FeedMessage.newBuilder()
+            .setHeader(
+                GtfsRealtime.FeedHeader.newBuilder()
+                    .setGtfsRealtimeVersion("2.0")
+                    .setTimestamp(1_760_000_000)
+            )
+            .addEntity(
+                GtfsRealtime.FeedEntity.newBuilder()
+                    .setId("alert-cause")
+                    .setAlert(
+                        GtfsRealtime.Alert.newBuilder()
+                            .setHeaderText(
+                                GtfsRealtime.TranslatedString.newBuilder()
+                                    .addTranslation(
+                                        GtfsRealtime.TranslatedString.Translation.newBuilder()
+                                            .setText("Snow delays service")
+                                            .setLanguage("en")
+                                    )
+                            )
+                            .setSeverityLevel(GtfsRealtime.Alert.SeverityLevel.WARNING)
+                            .setCause(GtfsRealtime.Alert.Cause.WEATHER)
+                            .addInformedEntity(
+                                GtfsRealtime.EntitySelector.newBuilder()
+                                    .setRouteId("901")
+                                    .setStopId("34")
+                            )
+                    )
+            )
+            .build()
+            .toByteArray()
+
+    /**
      * An alert with a bounded `active_period`, a description and a URL (REA R3), built with
      * the generated bindings: the parity test proves the portable decoder reads the same
      * window, URL and description off the same bytes.

@@ -411,6 +411,9 @@ object PortableFeedDecoder : FeedDecoder {
         // generated bindings' `getEffect().number`. Field 7, not 5:
         // field 5 is `informed_entity`.
         var effectNumber = 8
+        // Proto default: UNKNOWN_CAUSE (wire number 1), matching the
+        // generated bindings' `getCause().number`. Field 6.
+        var causeNumber = 1
         val informedEntities = mutableListOf<RtEntitySelector>()
         while (reader.hasMore()) {
             val tag = reader.readTag()
@@ -423,6 +426,12 @@ object PortableFeedDecoder : FeedDecoder {
 
                 5 -> if (tag.wire == WIRE_LENGTH) {
                     informedEntities += parseEntitySelector(reader.readSubMessage())
+                } else {
+                    reader.skip(tag.wire)
+                }
+
+                6 -> if (tag.wire == WIRE_VARINT) {
+                    causeNumber = reader.readVarint().toInt()
                 } else {
                     reader.skip(tag.wire)
                 }
@@ -467,6 +476,7 @@ object PortableFeedDecoder : FeedDecoder {
             url = url,
             severityLevelNumber = severityLevelNumber,
             effectNumber = effectNumber,
+            causeNumber = causeNumber,
             informedEntities = informedEntities,
         )
     }

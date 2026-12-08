@@ -56,6 +56,15 @@ class DecoderParityTest {
     }
 
     @Test
+    fun causeAlertsMatchJavaBindings() {
+        // The cause field is the new wire field in this PR: both
+        // decoders must agree it is WEATHER (8), and the
+        // whole-model equality also pins the severity and the
+        // informed entity alongside it.
+        assertParity(RealtimeProtoFixtures.causeAlertsFeed())
+    }
+
+    @Test
     fun truncatedRealFeedIsRejectedByThePortableDecoder() {
         val bytes = RealtimeProtoFixtures.vehiclePositionsFeed()
         assertFailsWith<GtfsRealtimeException> {

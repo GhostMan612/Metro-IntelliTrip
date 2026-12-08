@@ -4,6 +4,7 @@ import com.intellitrip.contracts.FreshnessMetadata
 import com.intellitrip.contracts.ProviderError
 import com.intellitrip.contracts.ProviderResult
 import com.intellitrip.domain.AlertActiveWindow
+import com.intellitrip.domain.AlertCause
 import com.intellitrip.domain.AlertEffect
 import com.intellitrip.domain.alertSeverityOf
 import com.intellitrip.domain.DataScope
@@ -183,6 +184,7 @@ class GtfsRealtimeMapper(
                 }.toSet(),
                 affectsAgency = null,
                 effect = alertEffect(alert.effectNumber),
+                cause = alertCause(alert.causeNumber),
                 description = alert.descriptionText.translations.firstOrNull(),
                 url = alert.url.translations.firstOrNull(),
                 // GTFS-Realtime `active_period` (wire field 1): a bound of 0 reads as absent —
@@ -227,6 +229,30 @@ class GtfsRealtimeMapper(
         10 -> AlertEffect.NO_EFFECT
         11 -> AlertEffect.ACCESSIBILITY_ISSUE
         else -> AlertEffect.UNKNOWN_EFFECT
+    }
+
+    /**
+     * GTFS-Realtime `Alert.Cause` wire numbers: UNKNOWN_CAUSE=1,
+     * OTHER_CAUSE=2, TECHNICAL_PROBLEM=3, STRIKE=4, DEMONSTRATION=5,
+     * ACCIDENT=6, HOLIDAY=7, WEATHER=8, MAINTENANCE=9,
+     * CONSTRUCTION=10, POLICE_ACTIVITY=11, MEDICAL_EMERGENCY=12.
+     * An omitted field decodes as 1, and an unknown future number
+     * degrades to UNKNOWN_CAUSE — the same discipline as [alertEffect].
+     */
+    private fun alertCause(value: Int): AlertCause = when (value) {
+        1 -> AlertCause.UNKNOWN_CAUSE
+        2 -> AlertCause.OTHER_CAUSE
+        3 -> AlertCause.TECHNICAL_PROBLEM
+        4 -> AlertCause.STRIKE
+        5 -> AlertCause.DEMONSTRATION
+        6 -> AlertCause.ACCIDENT
+        7 -> AlertCause.HOLIDAY
+        8 -> AlertCause.WEATHER
+        9 -> AlertCause.MAINTENANCE
+        10 -> AlertCause.CONSTRUCTION
+        11 -> AlertCause.POLICE_ACTIVITY
+        12 -> AlertCause.MEDICAL_EMERGENCY
+        else -> AlertCause.UNKNOWN_CAUSE
     }
 
     /**
