@@ -125,3 +125,21 @@ Corrections (verified against master `cdc87ee`):
 Decisions for Glenn: 16 KB gate — add the Pack 6/9 ELF check (`readelf` + `zipalign -P 16`) to CI, or accept the gap against the Play deadline the book cites?; version catalog — adopt `libs.versions.toml` per Pack 1, or keep inline pins?
 
 Working notes: `~/workspace/masterbook-codex-brain/metro-placements/03-gradle/` (Drive PDF + SHA-256 + tree listing at master `cdc87ee`).
+
+## Android Security Hardening Complete 10-Pack Masterbook
+
+- `android_security_hardening_complete_10pack_masterbook.pdf` — Android Security Hardening Complete 10-Pack Masterbook, all 10 packs, 21 pp (Pack 10 first in file order). Real metadata: no Title/Author in the PDF metadata, Producer pypdf, no date/version. SHA-256 `4f18ef7b8bc73bc1539d21c2fd3bd6ae8f8ac4d5a580f953162501e462a7350e` (1,598,953 bytes). Drive set: "Android Security Hardening Cheat Sheets (4-Pack)". Packs: 1 Secrets, Android Keystore & Cryptography; 2 Network, TLS, OkHttp & WebView; 3 Manifest, IPC, Storage & Release Hardening; 4 BiometricPrompt, CryptoObject, StrongBox & Attestation; 5 SQLCipher, Scoped Storage, FileProvider & Screen Privacy; 6 Deep Links, Intent Redirection, Tapjacking & Providers; 7 NDK Memory Safety, JNI Hardening & 16 KB ELF Flags; 8 OAuth2 PKCE, Passkeys & Single-Flight Sessions; 9 Security Testing, APK Self-Audit, R8 & SHA-Pinned CI; 10 Threat Gallery & Master Index (20-row superset decoder).
+
+Fit here: OkHttp 4.12.0 + Retrofit 2.11.0 (Pack 2 lands); `app/src/main/res/xml/network_security_config.xml` verified — cleartext denied by default, allowed only for `127.0.0.1` (the loopback tile server, matching the Geo book's Pack 5 hardening); manifest is minimal (INTERNET, FINE+COARSE location, VIBRATE; single exported launcher activity); R8 minify in release; release signing env-gated.
+
+Corrections (verified against master `cdc87ee`):
+
+- S1 — No Keystore/Biometric/SQLCipher/Tink in the app deps or tree paths: Packs 1/4/5's local-vault halves do not land (no secrets stored on-device beyond the env-gated release keystore, which never ships in-repo).
+- S2 — Plain-http endpoints are still constructible: `app/build.gradle.kts` `require()` accepts `http://` or `https://` for the opt-in OTP/MOTIS endpoints. In practice the network security config blocks cleartext to any non-loopback host, so the config — not the build check — is the enforcement point.
+- S3 — No SHA-pinned actions in CI (Pack 9): `checkout@v5`, `setup-java@v5`, `setup-gradle@v4`, `cache@v4`, `upload-artifact@v4`, `android-emulator-runner@v2` are all tag-pinned; only the gtfs-validator CLI download is SHA-256-pinned. (Same observation as the Git book's G1.)
+
+Decisions for Glenn: tighten the build check to https-only (S2), or keep the current split where the network security config is the enforcement point?
+
+Working notes: `~/workspace/masterbook-codex-brain/metro-placements/04-security/` (Drive PDF + SHA-256 + tree listing at master `cdc87ee`).
+
+Box-set note: the Drive folder's top-level 00 file is the 4-pack master handbook (735,354 B); it was superseded by the 10-pack combined file in the "10-Pack Masterbook (Complete Box Set)" subfolder — only the 10-pack file was placed.
