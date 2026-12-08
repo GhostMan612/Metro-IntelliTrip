@@ -298,6 +298,7 @@ private fun StopDetailBody(
                             Text(
                                 text = when (d.status) {
                                     DepartureStatus.LIVE -> "Live"
+                                    DepartureStatus.EARLY -> "Early"
                                     DepartureStatus.CANCELED -> "Canceled"
                                     DepartureStatus.SKIPPED -> "Skipped"
                                     DepartureStatus.SCHEDULED -> "Schedule"
@@ -305,6 +306,7 @@ private fun StopDetailBody(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = when (d.status) {
                                     DepartureStatus.LIVE -> MaterialTheme.status.live
+                                    DepartureStatus.EARLY -> MaterialTheme.status.live
                                     DepartureStatus.CANCELED -> MaterialTheme.status.critical
                                     DepartureStatus.SKIPPED -> MaterialTheme.status.warning
                                     DepartureStatus.SCHEDULED -> MaterialTheme.status.scheduled

@@ -367,12 +367,16 @@ private fun ProvenanceBadge(
     val colors = MaterialTheme.status
     val label = when (status) {
         DepartureStatus.LIVE -> "Live"
+        DepartureStatus.EARLY -> "Early"
         DepartureStatus.CANCELED -> "Canceled"
         DepartureStatus.SKIPPED -> "Skipped"
         DepartureStatus.SCHEDULED -> "Schedule"
     }
     val tint = when (status) {
         DepartureStatus.LIVE -> colors.live
+        // An early bus is a fresh stop-specific prediction, like a
+        // live one: it earns the live tint, with its own word.
+        DepartureStatus.EARLY -> colors.live
         DepartureStatus.CANCELED -> colors.critical
         DepartureStatus.SKIPPED -> colors.warning
         DepartureStatus.SCHEDULED -> colors.scheduled
@@ -383,7 +387,7 @@ private fun ProvenanceBadge(
                 .clearAndSetSemantics { }
                 .background(
                     when {
-                        status == DepartureStatus.LIVE -> tint
+                        status == DepartureStatus.LIVE || status == DepartureStatus.EARLY -> tint
                         vehicleReporting -> tint.copy(alpha = 0.55f)
                         else -> Color.Transparent
                     },
