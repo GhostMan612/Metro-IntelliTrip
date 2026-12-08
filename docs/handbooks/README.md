@@ -93,3 +93,18 @@ Decisions for Glenn: none arising from this book — the non-landing halves (Roo
 Working notes: `~/workspace/masterbook-codex-brain/metro-placements/01-kotlin/` (Drive PDF + SHA-256 + tree listing at master `cdc87ee`).
 
 Box-set note: the Drive folder's top-level 00 file is the 4-pack master handbook (899,718 B); it was superseded by the 10-pack combined file in the "10-Pack Masterbook (Complete Box Set)" subfolder — only the 10-pack file was placed.
+
+## Jetpack Compose Complete 10-Pack Masterbook
+
+- `jetpack_compose_complete_10pack_masterbook.pdf` — Jetpack Compose Complete 10-Pack Masterbook (All 10 Packs Combined), all 10 packs, 63 pp (Pack 10 first in file order). Real metadata: no Title/Author in the PDF metadata, Producer pypdf, no date/version. SHA-256 `39370a1989c082279add8c6cd347b2d8b941beff1acf461808ae248917284c62` (2,200,787 bytes). Drive set: "Jetpack Compose Cheat Sheets (10-Pack)". Packs: 1 UI & Screen Architecture; 2 Canvas HUDs, Maps & Audio/EQ; 3 Motion, Gestures & AGSL Shaders; 4 Architecture, StateFlow & Data; 5 Testing, ADB QA & Release; 6 Material 3 Theming & Adaptive Layouts; 7 AI, Voice & Hardware Visual Quick-Peek; 8 Visual UI Wireframe Gallery; 9 Full-Screen App Archetypes Gallery; 10 Master Index & Prompt-Builder.
+
+Fit here: this repo IS Compose — Compose BOM 2024.09.03, material3, activity-compose, lifecycle-viewmodel-compose in `app/build.gradle.kts`; UI screens under `app/src/main/java/com/intellitrip/ui/` (`DepartureBoard`, `ExploreScreen`, `ItineraryList`, `MapCanvas`, `RiderNavigation`) + `ui/theme/Theme.kt` (Pack 6 lands); `MapCanvas.kt` is the Canvas surface (Pack 2 partially); core-splashscreen 1.0.1 (Pack 5's release half partially).
+
+Corrections (verified against master `cdc87ee`):
+
+- C1 — No Lottie/Coil in the app deps (`app/build.gradle.kts` comments it explicitly: layer-3 animated launch composable is spec-only, open PR #86). Pack 2's Lottie half and Pack 3's motion half are reference-only until the splash asset is designed.
+- C2 — No AGSL or JankStats in the app module's dependency list: Pack 3's AGSL half is unverified against this tree (absence checked in the app module's deps only, not asserted repo-wide from module code).
+
+Decisions for Glenn: none arising from this book — Lottie adoption is already gated on the splash-asset design decision (PR #86 / splash template), not a new decision this placement makes.
+
+Working notes: `~/workspace/masterbook-codex-brain/metro-placements/02-compose/` (Drive PDF + SHA-256 + tree listing at master `cdc87ee`).
