@@ -2,9 +2,9 @@
 
 ## Transit — Metro Transit
 - Service/data feeds: https://svc.metrotransit.org/
-- NexTrip Swagger: https://svc.metrotransit.org/swagger/index.html?
+- NexTrip Swagger: https://svc.metrotransit.org/swagger/index.html? — reference-only: no code consumes NexTrip (verified 8 Dec 2026 — zero code hits; docs mentions only).
 - Static GTFS: https://svc.metrotransit.org/mtgtfs/gtfs.zip
-- GTFS-Flex: https://svc.metrotransit.org/mtgtfs/gtfs-flex.zip
+- GTFS-Flex: https://svc.metrotransit.org/mtgtfs/gtfs-flex.zip — reference-only: no code consumes GTFS-Flex (verified 8 Dec 2026 — zero code hits; docs mentions only).
 - GTFS-RT vehicle positions: https://svc.metrotransit.org/mtgtfs/vehiclepositions.pb
 - GTFS-RT trip updates: https://svc.metrotransit.org/mtgtfs/tripupdates.pb
 - GTFS-RT alerts: https://svc.metrotransit.org/mtgtfs/alerts.pb
