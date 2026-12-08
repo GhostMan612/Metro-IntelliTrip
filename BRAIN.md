@@ -1,0 +1,111 @@
+# Brain — Metro-IntelliTrip
+
+The knowledge index. How to use this repo's knowledge, and where the
+work that is still open lives.
+
+## How to use it
+
+1. **Read `docs/REPO_STATE.md` first** — the single true-state file:
+   current master head, merged PRs, open decisions, device list.
+2. **Read `BRAIN.md` (this file)** — the map of where everything lives.
+3. **Read `INTENT.md`, `MEMORY.md`, `SOUL.md`** — what the repo is
+   for, where it has been, how it behaves.
+4. **Then the handbooks** (`docs/handbooks/README.md`) for the rules
+   of each domain, and the specs/audits/REA reports below for the
+   evidence behind them.
+5. **Then `artifact-chain/CHAIN.md`** — the status board: what is
+   open, who owns it, and the five rungs.
+
+## Handbooks (3 books + README)
+
+- `docs/handbooks/README.md` — the index; each entry records the
+  book, its fit against this repo's code (verified, not the book's
+  claims), the corrections the audit lens found, and Glenn's open
+  decisions. **Transit entry corrected in the closeout:** C1/C2/C10/
+  C11 now record their fixes (#31/#35/#36/#37/#40/#52/#30).
+- `docs/handbooks/transit_gtfs_multimodal_routing_complete_masterbook_8_pg2x.pdf`
+  — Transit, GTFS / GTFS-RT & Offline Multimodal Routing, 10 packs.
+- `docs/handbooks/geospatial_maplibre_mbtiles_complete_10pack_masterbook_v1.2.pdf`
+  — Geospatial, MapLibre & MBTiles, v1.2.
+- `docs/handbooks/testing_qa_master_complete_10pack_masterbook_v1.2.pdf`
+  — Testing & QA Master, v1.2.
+- Working notes (the raw material the README entries were distilled
+  from): `docs/notes/` — transit-gtfs, geo-maplibre, qa-master.
+
+## Specs (build instructions for the laptop crew)
+
+`docs/reconciliation/specs/` — one file per open item, each with a
+one-line status header (landed vs still-open):
+
+- `raptor-lite-mp05.md` — full RAPTOR, needs D5 + MP-05 blueprint.
+- `gtfs-fares-v2.md` — fares, needs D6 + live-feed fare check.
+- `traffic-mndot.md` — traffic, needs D10 + MnDOT API research.
+- `stidx005-null-interpolation-stage-b.md` — LANDED in #52.
+- `ci-mini-gtfs-validator.md` — LANDED in #51.
+- `ci-trigger-gap-plan-u.md` — LANDED in #65.
+- `device-verification-checklists.md` — device legs W-04/W-01/W-02/W-06.
+- `local-clone-resync.md` — local-clone re-sync (Glenn/laptop step).
+
+## Audit reports
+
+- `docs/audits/transit-gtfs-10pack-audit-2026-12-05.md` — consolidated
+  audit, verdict NOT RECONCILED (0 blockers, 23 MAJOR / 42 MINOR),
+  plans A–V, decisions D1–D10.
+- `docs/audits/track-1…5.md` — the five track reports behind it.
+- `docs/audits/2026-11-10-closure-audit.md` — the earlier closure
+  audit (untouched by the closeout).
+
+## REA reports (reuse evidence)
+
+- `docs/rea/rea-pass-1-2026-12-07.md` + `docs/rea/pass-1/` —
+  OneBusAway, OpenTripPlanner, Transportr (ideas + permissive code).
+- `docs/rea/rea-pass-2-2026-12-07.md` + `docs/rea/pass-2/` — 12 apps
+  (incl. MOTIS, Öffi, Organic Maps, OsmAnd, GraphHopper, Digitransit,
+  Transit, Citymapper, Metro Transit official). Guardrails: permissive
+  code only with attribution; GPL/AGPL clean-room spec only;
+  decompiled proprietary code never pasted anywhere — these `.md`
+  reports are clean; no decompiled source was pushed.
+- Auto-copy result: 14/14 merged (PRs #68–#81); what stayed
+  spec-only is listed in `docs/reconciliation/RECONCILIATION.md`
+  (REA auto-copy section).
+
+## Decision logs
+
+- `docs/decisions/reconciliation-calls-2026-12-06.md` — D-M1/D-L1/D-E1
+  locked, Plan U fixed, Plan V still needed.
+- `docs/decisions/masterbook-closeout-2026-12-06.md` — the masterbook
+  closeout decisions (QA D15, Geo D14, and the rest).
+- `docs/decisions/ADR-008-raptor-stidx-v5.md` — D1/D5 Phase A scope.
+- `artifact-chain/decisions/DECISIONS.md` — the chain's append-only
+  log; mirrors the above by link, does not duplicate them.
+
+## Reconciliation log
+
+- `docs/reconciliation/RECONCILIATION.md` — the full run log (6–7 Dec
+  2026): baseline, Waves 1–3, specs, REA auto-copy, splash, and the
+  closeout itself. The workspace original carries the closeout record;
+  this in-repo copy is the log as placed.
+
+## Splash
+
+- `docs/splash/layer-3-spec.md` — layer-3 animated launch composable
+  (spec-only; asset design is a laptop-crew task). Layers 1+2 are
+  live on master (PR #82).
+
+## Laptop-crew handoff (Phase 5 — the queue)
+
+1. **RAPTOR Phase B** — needs Glenn's D5 call + MP-05 blueprint;
+   spec now in-repo (`docs/reconciliation/specs/raptor-lite-mp05.md`).
+2. **D6 fares** — feed has no fare files today; check the feed, then
+   the call. Spec in-repo.
+3. **D10 traffic** — MnDOT research, then the call. Spec in-repo.
+4. **Device legs W-04/W-01/W-02/W-06 + splash cold-start eyeball**
+   (light + dark, Moto G). Checklists in-repo; results per QA D15.
+5. **Laptop-work merge** — overseen rebased-PR process ONLY (no
+   laptop branch pushed as of 7 Dec 17:42 check). No direct pushes
+   to `master`, no merging diverged branches without rebase + green CI.
+6. **Layer-3 splash asset design** — Lottie JSON preferred, ≤200 KB,
+   from the existing arrow mark. Spec in-repo.
+7. **Dead departures toggle** — product call (flagged in #59).
+8. **Plan V — still BLOCKED.** No output to push; re-commission is
+   Glenn's call. Do not re-run it from the VM.
