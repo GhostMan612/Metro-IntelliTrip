@@ -133,9 +133,10 @@ class PortableFeedDecoderTest {
         // the fixture was written. The JVM-only parity test proves the
         // same bytes through the generated Java bindings.
         val cause = bytes(
-            "0a0b0a03322e301880f09dc70612390a0b616c6572742d63617573652a2a2a09" +
-                "0a0339303112023334300852190a13536e6f772064656c61797320736572" +
-                "766963651202656e7003",
+            "0a0b0a03322e301880f09dc706123b0a0b616c6572742d63" +
+                "617573652a2c2a0912033930312a0233343008521b0a190a" +
+                "13536e6f772064656c61797320736572766963651202656e" +
+                "7003",
         )
         val feed = PortableFeedDecoder.decode(cause)
         val alert = feed.entities.single().alert!!
