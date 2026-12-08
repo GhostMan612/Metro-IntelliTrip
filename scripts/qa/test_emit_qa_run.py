@@ -100,6 +100,77 @@ class JUnitParsingTest(unittest.TestCase):
         self.assertEqual([s["name"] for s in suites], ["Discovered"])
 
 
+class DedupTest(unittest.TestCase):
+    def _write_variant(self, root, variant, xml):
+        report_dir = root / "app" / "build" / "test-results" / variant
+        report_dir.mkdir(parents=True)
+        (report_dir / "TEST-com.example.FooTest.xml").write_text(xml, encoding="utf-8")
+
+    def test_two_variant_xmls_collapse_to_one(self):
+        debug_xml = (
+            '<testsuite name="com.example.FooTest" tests="4" failures="0" '
+            'errors="0" skipped="0" time="0.054"/>'
+        )
+        release_xml = (
+            '<testsuite name="com.example.FooTest" tests="4" failures="0" '
+            'errors="0" skipped="0" time="0.076"/>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_variant(root, "testDebugUnitTest", debug_xml)
+            self._write_variant(root, "testReleaseUnitTest", release_xml)
+            suites = qa.discover_suites(root)
+        self.assertEqual(len(suites), 1)
+        self.assertEqual(suites[0]["name"], "com.example.FooTest")
+        self.assertEqual(suites[0]["total"], 4)
+        self.assertEqual(suites[0]["status"], "pass")
+
+    def test_duration_is_not_doubled(self):
+        debug_xml = (
+            '<testsuite name="com.example.FooTest" tests="4" failures="0" '
+            'errors="0" skipped="0" time="0.054"/>'
+        )
+        release_xml = (
+            '<testsuite name="com.example.FooTest" tests="4" failures="0" '
+            'errors="0" skipped="0" time="0.076"/>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_variant(root, "testDebugUnitTest", debug_xml)
+            self._write_variant(root, "testReleaseUnitTest", release_xml)
+            suites = qa.discover_suites(root)
+        # max(54, 76), not 54 + 76 = 130.
+        self.assertEqual(suites[0]["duration_ms"], 76)
+
+    def test_failing_variant_wins_the_status(self):
+        debug_xml = (
+            '<testsuite name="com.example.FooTest" tests="4" failures="0" '
+            'errors="0" skipped="0" time="0.054"/>'
+        )
+        release_xml = (
+            '<testsuite name="com.example.FooTest" tests="4" failures="1" '
+            'errors="0" skipped="0" time="0.076"/>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_variant(root, "testDebugUnitTest", debug_xml)
+            self._write_variant(root, "testReleaseUnitTest", release_xml)
+            suites = qa.discover_suites(root)
+        self.assertEqual(len(suites), 1)
+        self.assertEqual(suites[0]["status"], "fail")
+        self.assertEqual(suites[0]["failed"], 1)
+        self.assertEqual(suites[0]["passed"], 3)
+
+    def test_validator_rejects_duplicate_suite_names(self):
+        receipt = make_receipt(
+            suites=[make_suite(name="SuiteA"), make_suite(name="SuiteA")]
+        )
+        errors = qa.validate_receipt_data(receipt)
+        self.assertTrue(
+            any("duplicate suite name: SuiteA" in e for e in errors), errors
+        )
+
+
 class RollupTest(unittest.TestCase):
     def test_pass_by_default(self):
         self.assertEqual(qa.rollup_status([make_suite()], [], []), "pass")

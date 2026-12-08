@@ -130,15 +130,54 @@ def parse_junit_xml(path, flaky_tests=(), quarantined_tests=()):
     return parsed
 
 
+_STATUS_RANK = {"pass": 0, "flaky": 1, "quarantined": 2, "fail": 3}
+
+
+def _merge_suite_variants(existing, incoming):
+    """Merge a duplicate-name suite report into the kept entry.
+
+    Two variant runs of one suite (e.g. `testDebugUnitTest` +
+    `testReleaseUnitTest`) are one suite: worst status wins
+    (fail > quarantined > flaky > pass), counts take the max, `passed` is
+    recomputed from the merged counts, and duration is the max — never
+    summed, so the receipt duration is not double-counted.
+    """
+    if _STATUS_RANK[incoming["status"]] > _STATUS_RANK[existing["status"]]:
+        existing["status"] = incoming["status"]
+    existing["total"] = max(existing["total"], incoming["total"])
+    existing["failed"] = max(existing["failed"], incoming["failed"])
+    existing["skipped"] = max(existing["skipped"], incoming["skipped"])
+    existing["passed"] = max(0, existing["total"] - existing["failed"] - existing["skipped"])
+    existing["duration_ms"] = max(existing["duration_ms"], incoming["duration_ms"])
+    return existing
+
+
 def discover_suites(root, flaky_tests=(), quarantined_tests=()):
-    """Find and parse every JUnit report under **/build/test-results/**/*.xml."""
+    """Find and parse every JUnit report under **/build/test-results/**/*.xml.
+
+    Two variant runs of one suite are one suite: a `gradlew test` run emits
+    both a `testDebugUnitTest` and a `testReleaseUnitTest` report for the
+    same suite name (same totals, slightly different durations). Reports
+    are grouped by suite name and duplicates merged worst-status-wins
+    (fail > quarantined > flaky > pass), with max(total/failed/skipped),
+    `passed` recomputed from the merged counts, and duration_ms = max
+    (never summed) so the receipt duration is not double-counted.
+    """
     root = Path(root)
-    suites = []
+    by_name = {}
     for xml_path in sorted(root.glob("**/build/test-results/**/*.xml")):
         try:
-            suites.extend(parse_junit_xml(xml_path, flaky_tests, quarantined_tests))
+            parsed = parse_junit_xml(xml_path, flaky_tests, quarantined_tests)
         except ET.ParseError as exc:
             print(f"warning: skipping unparseable report {xml_path}: {exc}", file=sys.stderr)
+            continue
+        for suite in parsed:
+            name = suite["name"]
+            if name in by_name:
+                _merge_suite_variants(by_name[name], suite)
+            else:
+                by_name[name] = suite
+    suites = list(by_name.values())
     suites.sort(key=lambda s: s["name"])
     return suites
 
@@ -368,6 +407,23 @@ def validate_receipt_data(data, *, filename=None, in_runs_dir=False):
             errors.append(f"{label}.status must be one of {', '.join(STATUSES)}")
         for field in ("total", "passed", "failed", "skipped", "duration_ms"):
             _check_non_negative_int(suite, field, label, errors)
+
+    # Defense in depth for hand-written receipts: the emitter dedups by
+    # suite name, so a receipt listing the same suite twice is invalid.
+    # One grandfathered exception: the historical baseline
+    # docs/qa/runs/2026-12-07_8edc247.json was emitted by the pre-dedup
+    # emitter and lists 13 suites twice. It is preserved as evidence of
+    # the bug and must not be rewritten, so it is exempted by name — and
+    # CI validates the whole runs dir (ci.yml "Validate QA receipts"),
+    # so without this exemption that step would fail on the baseline
+    # itself. Every other receipt, including fresh emits, is rejected.
+    if filename != "2026-12-07_8edc247.json":
+        seen_names = set()
+        for suite in suites:
+            if isinstance(suite, dict) and isinstance(suite.get("name"), str) and suite["name"]:
+                if suite["name"] in seen_names:
+                    errors.append(f"duplicate suite name: {suite['name']}")
+                seen_names.add(suite["name"])
 
     for field in ("flaky_tests", "quarantined_tests"):
         value = data.get(field)
