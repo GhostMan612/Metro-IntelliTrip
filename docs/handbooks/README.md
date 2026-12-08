@@ -75,3 +75,21 @@ Decisions for Glenn: D15 follow-on — device runs: extend D15's one-file-per-ru
 Working notes (tuned to this repo): `~/workspace/research_notes/qa-master-handbook-notes.md` (with `qa-v11-diff`, `qa-v12-diff`).
 
 Box-set note: the Drive folder also holds a "10-Pack Masterbook (Complete Box Set)" subfolder (the same book split into 11 per-pack files); its 00 file is the v1 book (1,597,983 B, SHA-256 `e0ddd213e6d9f0ddfa40787c27a716e55a2db17e99f0066b3569f98152a24102`), not v1.2 — only the top-level v1.2 single PDF was placed.
+
+## Kotlin & Android Complete 10-Pack Masterbook
+
+- `kotlin_android_complete_10pack_masterbook.pdf` — Kotlin & Android Complete 10-Pack Masterbook (All 10 Packs Combined), all 10 packs, 25 pp (Pack 10 first in file order). Real metadata: Title "Kotlin & Android Complete 10-Pack Masterbook (All 10 Packs Combined)", Author "Gemini", Producer pypdf, no date/version. SHA-256 `56731780ea22d05fcab8d7a5afff9899ba7ba9d7fb043c088ba4231330b96bea` (1,934,456 bytes). Drive set: "Kotlin & Android Cheat Sheets (4-Pack)". Packs: 1 Core Kotlin, Null Safety, Coroutines & Flow; 2 Architecture, Room SQLite, Hilt DI & WorkManager; 3 Gradle KTS, Flavors, NDK, 16 KB & ADB QA; 4 Networking, OkHttp, Retrofit & Offline-First Sync; 5 Lifecycle, Process Death, SavedState & Navigation; 6 Foreground Services (API 34–36), Notifications & Doze; 7 Scoped Storage, MediaStore, SAF & DataStore; 8 Performance, Memory, StrictMode & Baseline Profiles; 9 Kotlin Testing, Turbine, Migrations & Compose UI QA; 10 Visual Gallery, 15-Row Decoder, Muse Prompts & 10-Pack Index.
+
+Fit here: this repo is Kotlin throughout (237 `.kt` files at master `cdc87ee`); kotlinx-coroutines 1.9.0 + kotlinx-datetime/serialization in `app/build.gradle.kts`; Retrofit 2.11.0 + OkHttp 4.12.0, so Pack 4 lands; Compose UI throughout `app/src/main/java/com/intellitrip/ui/` (Pack 5's UI half); 91 test files with `runTest` virtual-time precedent (Pack 9 partially).
+
+Corrections (verified against master `cdc87ee`):
+
+- K1 — No Room, Hilt, WorkManager, DataStore, or Tink in `app/build.gradle.kts`: Pack 2's SSOT stack and Pack 7's DataStore+Tink half do not describe this repo. Offline state is the custom STIDX binary timetable index + `SavedPlacesStore` (see Transit entry C4), not Room. The book is a reference for a future migration, not a description.
+- K2 — No foreground service anywhere: no FGS in the manifest, no `Service` subclass in the tree (only GTFS service-calendar domain names). Pack 6 does not land here; polling is ViewModel-owned (Transit entry C8).
+- K3 — No NDK build in the app module: no `ndkVersion`/CMake in `app/build.gradle.kts`; the only native code arrives via the MapLibre dependency (`proguard-rules.pro` keeps its JNI layer). Pack 3's NDK half is reference-only here.
+
+Decisions for Glenn: none arising from this book — the non-landing halves (Room SSOT, FGS, NDK build) are reference-only; adopting any of them would be a new decision, not one this placement makes.
+
+Working notes: `~/workspace/masterbook-codex-brain/metro-placements/01-kotlin/` (Drive PDF + SHA-256 + tree listing at master `cdc87ee`).
+
+Box-set note: the Drive folder's top-level 00 file is the 4-pack master handbook (899,718 B); it was superseded by the 10-pack combined file in the "10-Pack Masterbook (Complete Box Set)" subfolder — only the 10-pack file was placed.
