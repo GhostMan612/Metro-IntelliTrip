@@ -1,0 +1,190 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-contracts",
+    "version": "0.4.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "metadataApiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-metadata",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-contracts-metadata.jar",
+          "url": "atlas-contracts-0.4.2.jar",
+          "size": 8418,
+          "sha512": "ec96e9e9d6255baaab3ba53742d1301e9b14bda97288d7b4893b215eaf36cf91bab6c450a87c7590e802a597e91d8863ca8f4336c898f02f63fd21226b754cce",
+          "sha256": "b19f6237c25d68f3f8a86b8d7b113a02049a37924d1cb43ad144ab035b13452e",
+          "sha1": "161678dafb6346a7103b91619e7817bd52c48b88",
+          "md5": "cdf9924f6fc2fb6ca7216adc5470b647"
+        }
+      ]
+    },
+    {
+      "name": "metadataSourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "files": [
+        {
+          "name": "atlas-contracts-kotlin-sources.jar",
+          "url": "atlas-contracts-0.4.2-sources.jar",
+          "size": 7152,
+          "sha512": "cf45f538969ce2be323ab9253ac369c8d1f459b38f7540ff59990e24d9bbfd581e11c0d343d327ae30f0a5265d688a7c136507bfdc60a23a819c85ffc93de58e",
+          "sha256": "c21c8a386fecd44bbed1f0fc3845d25b0838074374092da9bea000687f3ea4ee",
+          "sha1": "6ad453d43560226a4c2c4b92c254657242b25f83",
+          "md5": "6fae071a34033bee9ed2d10652821d58"
+        }
+      ]
+    },
+    {
+      "name": "jvmApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-contracts-jvm/0.4.2/atlas-contracts-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-contracts-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "jvmRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-contracts-jvm/0.4.2/atlas-contracts-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-contracts-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "jvmSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-contracts-jvm/0.4.2/atlas-contracts-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-contracts-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-contracts-wasm-js/0.4.2/atlas-contracts-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-contracts-wasm-js",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-contracts-wasm-js/0.4.2/atlas-contracts-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-contracts-wasm-js",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-contracts-wasm-js/0.4.2/atlas-contracts-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-contracts-wasm-js",
+        "version": "0.4.2"
+      }
+    }
+  ]
+}

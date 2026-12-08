@@ -1,0 +1,144 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../atlas-contracts/0.4.2/atlas-contracts-0.4.2.module",
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-contracts",
+    "version": "0.4.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-contracts-wasm-js.klib",
+          "url": "atlas-contracts-wasm-js-0.4.2.klib",
+          "size": 48639,
+          "sha512": "031de14ae5e61c2e29982ef6f3d2381a5cd32da6736b741e2f3ba95c0fb0c20fa8e96136c308896f4c67517a3cf2cb7bad15315268364c68bb597beab4387307",
+          "sha256": "479719e9d63ae7261e9c94ac9e62735848fc7ba403f7e8487c6523ce43f4d143",
+          "sha1": "81ab9e9b11e458b21adc546d7a6f9a3bb768be55",
+          "md5": "75dd8d59d6322123a0faaa9d60ca5d8d"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-contracts-wasm-js.klib",
+          "url": "atlas-contracts-wasm-js-0.4.2.klib",
+          "size": 48639,
+          "sha512": "031de14ae5e61c2e29982ef6f3d2381a5cd32da6736b741e2f3ba95c0fb0c20fa8e96136c308896f4c67517a3cf2cb7bad15315268364c68bb597beab4387307",
+          "sha256": "479719e9d63ae7261e9c94ac9e62735848fc7ba403f7e8487c6523ce43f4d143",
+          "sha1": "81ab9e9b11e458b21adc546d7a6f9a3bb768be55",
+          "md5": "75dd8d59d6322123a0faaa9d60ca5d8d"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "files": [
+        {
+          "name": "atlas-contracts-wasm-js-sources.jar",
+          "url": "atlas-contracts-wasm-js-0.4.2-sources.jar",
+          "size": 11674,
+          "sha512": "d2764a6ff943a672983f3c9ba1ab6e81a30565f77cf10f3a5a4765acf42d9adaf2880c0ffd55830661d42a59ce8adf78c326606ca61998b63b74c3c2f693961d",
+          "sha256": "1bfbdbb427f334efbe009184c65a3be16eec91aae8d543fcb5cde65164f4c00c",
+          "sha1": "6dc562232db7d9e993b4a04d98e0051660317ee9",
+          "md5": "d7279a903e7511e5ec851aa93c22bfbf"
+        }
+      ]
+    }
+  ]
+}

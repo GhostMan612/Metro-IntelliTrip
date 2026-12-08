@@ -1,0 +1,151 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../atlas-offline/0.4.2/atlas-offline-0.4.2.module",
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-offline",
+    "version": "0.4.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "jvmApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-core",
+          "version": {
+            "requires": "1.8.0"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-offline-jvm.jar",
+          "url": "atlas-offline-jvm-0.4.2.jar",
+          "size": 84878,
+          "sha512": "63529f5e8d070b0d868d17441224f7873dae40c35ea5450e6147f611dccb3aab11d779bc21b4af3260d78176279eda9fbfa7223186d2041370227c2ff9f3c3f8",
+          "sha256": "6b440eaf4357519219e729fe94a54f11e5b616bda7d2ba5ca43c4dcccd979118",
+          "sha1": "3e9cd618bfe5a5e80b54d14c066e20125261e416",
+          "md5": "40fe1875fd8548af9155a9d1c44d8543"
+        }
+      ]
+    },
+    {
+      "name": "jvmRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-core",
+          "version": {
+            "requires": "1.8.0"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-gtfs-static",
+          "version": {
+            "requires": "0.4.2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-offline-jvm.jar",
+          "url": "atlas-offline-jvm-0.4.2.jar",
+          "size": 84878,
+          "sha512": "63529f5e8d070b0d868d17441224f7873dae40c35ea5450e6147f611dccb3aab11d779bc21b4af3260d78176279eda9fbfa7223186d2041370227c2ff9f3c3f8",
+          "sha256": "6b440eaf4357519219e729fe94a54f11e5b616bda7d2ba5ca43c4dcccd979118",
+          "sha1": "3e9cd618bfe5a5e80b54d14c066e20125261e416",
+          "md5": "40fe1875fd8548af9155a9d1c44d8543"
+        }
+      ]
+    },
+    {
+      "name": "jvmSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "files": [
+        {
+          "name": "atlas-offline-jvm-sources.jar",
+          "url": "atlas-offline-jvm-0.4.2-sources.jar",
+          "size": 25020,
+          "sha512": "c891d4cbc592a98d623acc937b4f5d9ce15bc26a916d4d66be3550ea3bfd04a307fed11305e95b9bb7b6471d15add7804ccff2ec547b9ecd77e1ae511a3cfcdf",
+          "sha256": "98dd6f4f6458db45c76303f283eed07f3ed512482e1df14c5fc2dffd26cf5950",
+          "sha1": "3aba141f8ce22db068adaf233c0a274a0258a16b",
+          "md5": "1a704de74224bd4421ce905bb668853b"
+        }
+      ]
+    }
+  ]
+}

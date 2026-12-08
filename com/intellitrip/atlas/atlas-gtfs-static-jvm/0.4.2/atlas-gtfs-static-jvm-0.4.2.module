@@ -1,0 +1,172 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../atlas-gtfs-static/0.4.2/atlas-gtfs-static-0.4.2.module",
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-gtfs-static",
+    "version": "0.4.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "jvmApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-core",
+          "version": {
+            "requires": "1.8.0"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-contracts",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-gtfs-static-jvm.jar",
+          "url": "atlas-gtfs-static-jvm-0.4.2.jar",
+          "size": 219956,
+          "sha512": "de98a227f470d323fbdef1e073875bf7f422096f43386bbfc0c7af99c07c9058b3ac301a04a5259bcb5a2dc3645c58fc44dbe23bfaf49996c1a17824f4e9b022",
+          "sha256": "c13f3aedb65df0491cdbaf3a13b42f4ca7b9a18d9d92f6dfa67b868dc8f3f2f4",
+          "sha1": "34cb88f462a1299caf814275f7bdfba876ef7aff",
+          "md5": "78f56837666da973b9d804d775dc9eba"
+        }
+      ]
+    },
+    {
+      "name": "jvmRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-core",
+          "version": {
+            "requires": "1.8.0"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-contracts",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-gtfs-static-jvm.jar",
+          "url": "atlas-gtfs-static-jvm-0.4.2.jar",
+          "size": 219956,
+          "sha512": "de98a227f470d323fbdef1e073875bf7f422096f43386bbfc0c7af99c07c9058b3ac301a04a5259bcb5a2dc3645c58fc44dbe23bfaf49996c1a17824f4e9b022",
+          "sha256": "c13f3aedb65df0491cdbaf3a13b42f4ca7b9a18d9d92f6dfa67b868dc8f3f2f4",
+          "sha1": "34cb88f462a1299caf814275f7bdfba876ef7aff",
+          "md5": "78f56837666da973b9d804d775dc9eba"
+        }
+      ]
+    },
+    {
+      "name": "jvmSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "files": [
+        {
+          "name": "atlas-gtfs-static-jvm-sources.jar",
+          "url": "atlas-gtfs-static-jvm-0.4.2-sources.jar",
+          "size": 53485,
+          "sha512": "97eaf10c01264e87f99aa8c4436993aee002b64688f5551ed59ce33265b5f355efe633810522ed1b622ccdd8c3b4eda3b64601c0793869e0751ebf28143fefa6",
+          "sha256": "5fd6c8a37f81a31e62a26cc97b0362e95b39cc66a82dda074c17437b51bb7f3b",
+          "sha1": "e3b8563d596e3d7b323d4f063cb5e10610b392e4",
+          "md5": "0e9c091e6501eb64b17b53284ea76d29"
+        }
+      ]
+    }
+  ]
+}

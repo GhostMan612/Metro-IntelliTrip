@@ -1,0 +1,204 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-engine",
+    "version": "0.4.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "metadataApiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-metadata",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-contracts",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-scope",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-routing",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-map",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-engine-metadata.jar",
+          "url": "atlas-engine-0.4.2.jar",
+          "size": 3586,
+          "sha512": "daf2ce3a4e8315e2f85f565a8924fde90c2f5303304f821347c124ee3c61a253a8c36189bb85947445e5a7f4329e0244940fa4831407954b1869e4803eccdc0e",
+          "sha256": "f1c488066bd3f3a92edcde9ba83cd77bf25571d182f95009b3f7018bf3c27950",
+          "sha1": "d6383c500a8ed2e0350fcc8385bf1b5f958f7c81",
+          "md5": "08a25987c86bd78133e5131c3d8d9e80"
+        }
+      ]
+    },
+    {
+      "name": "metadataSourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "files": [
+        {
+          "name": "atlas-engine-kotlin-sources.jar",
+          "url": "atlas-engine-0.4.2-sources.jar",
+          "size": 3642,
+          "sha512": "fdd37a424337b6967e10e7511001694e04aabd665a8ad334d9baa3d2006657d9cc4d5030af3b9761b5a5f15da7c640235b30fcd40007c57c9c401f5ef0c17b10",
+          "sha256": "549706a531771831fecbd7873d4f842ce505c5453e1846fc2e95679f03e88a53",
+          "sha1": "815b0cafffa8e4893acbc3d767bd33ebffdb104b",
+          "md5": "a5e4467a8d1ea4794dbde125082551b0"
+        }
+      ]
+    },
+    {
+      "name": "jvmApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-engine-jvm/0.4.2/atlas-engine-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-engine-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "jvmRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-engine-jvm/0.4.2/atlas-engine-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-engine-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "jvmSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-engine-jvm/0.4.2/atlas-engine-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-engine-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-engine-wasm-js/0.4.2/atlas-engine-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-engine-wasm-js",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-engine-wasm-js/0.4.2/atlas-engine-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-engine-wasm-js",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-engine-wasm-js/0.4.2/atlas-engine-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-engine-wasm-js",
+        "version": "0.4.2"
+      }
+    }
+  ]
+}

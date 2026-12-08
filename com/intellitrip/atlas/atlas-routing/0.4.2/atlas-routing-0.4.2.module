@@ -1,0 +1,169 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-routing",
+    "version": "0.4.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "metadataApiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-metadata",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-routing-metadata.jar",
+          "url": "atlas-routing-0.4.2.jar",
+          "size": 14011,
+          "sha512": "ce3b33955023f7c212a1be4b4a0a0028cea9cbe7c1716ba5c5dae78d053ef977c552f9d84abe9baa5ace3588d5e79b27992b6e85a8486b0f7d2e9e7e25457d05",
+          "sha256": "3028a3e57d20b7bfa0bb6cd62bd9eac346c397063c1d82fe6f6f88bddb44451f",
+          "sha1": "7ab10cd917d0adaaad32242063799c7d6c277447",
+          "md5": "8cbb045aea2d3ad45dcf24871338bbbe"
+        }
+      ]
+    },
+    {
+      "name": "metadataSourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "files": [
+        {
+          "name": "atlas-routing-kotlin-sources.jar",
+          "url": "atlas-routing-0.4.2-sources.jar",
+          "size": 50404,
+          "sha512": "f5017f8ebf9cb7092d6d6dc18f31488eb1cee4be30ae91d12bedf365928ebe21b36122f51137d629392de75fbc361ae4164e520bbe4b6643693d6cc9d0208986",
+          "sha256": "7dae6c9a18293d273cd4d0464432ccf365ca73569978f109aeb6a9980720fddf",
+          "sha1": "846d9b1830badb873077f66577ae823db83d9178",
+          "md5": "a9d40e0df1e5903b9d8322f2eb966a79"
+        }
+      ]
+    },
+    {
+      "name": "jvmApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-routing-jvm/0.4.2/atlas-routing-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-routing-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "jvmRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-routing-jvm/0.4.2/atlas-routing-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-routing-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "jvmSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-routing-jvm/0.4.2/atlas-routing-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-routing-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-routing-wasm-js/0.4.2/atlas-routing-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-routing-wasm-js",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-routing-wasm-js/0.4.2/atlas-routing-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-routing-wasm-js",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-routing-wasm-js/0.4.2/atlas-routing-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-routing-wasm-js",
+        "version": "0.4.2"
+      }
+    }
+  ]
+}

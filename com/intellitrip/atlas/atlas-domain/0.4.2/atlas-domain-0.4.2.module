@@ -1,0 +1,176 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-domain",
+    "version": "0.4.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "metadataApiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-metadata",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-domain-metadata.jar",
+          "url": "atlas-domain-0.4.2.jar",
+          "size": 19852,
+          "sha512": "2e13167e68d40a5f250046af3d258b3b05b67f3e335ba71f6ecd28a63413aef30dba397c2c6df3802214a9148c1c8915e769096dda8d8fa140cf1d745302aa5f",
+          "sha256": "51c05a072b7fa6e17fe5d248ef707a8311cb8bb741d5c1801513127e6dcd9146",
+          "sha1": "fc76c61147efd560fcd702ef97d7057d8a95667c",
+          "md5": "b67771a44bc793d6e2fc418baa2344fe"
+        }
+      ]
+    },
+    {
+      "name": "metadataSourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "files": [
+        {
+          "name": "atlas-domain-kotlin-sources.jar",
+          "url": "atlas-domain-0.4.2-sources.jar",
+          "size": 25391,
+          "sha512": "75cbc7d1f0c57159a75dd614014c012f3db637f0c3e9c839ece1fe6b4830cef4dcf2d96103d4756549da98aff0a0493f39ca4931e83a14e491baf1a51cb5e4b7",
+          "sha256": "ddfce99f9a00fe510cb5cf874803ba3532ed2785f92fad3bc3ab821541b58850",
+          "sha1": "046902fdd84ba393be26a809afcd6573d11f01ef",
+          "md5": "15bb50ce637c68dbf1f7a368642f82aa"
+        }
+      ]
+    },
+    {
+      "name": "jvmApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-domain-jvm/0.4.2/atlas-domain-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-domain-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "jvmRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-domain-jvm/0.4.2/atlas-domain-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-domain-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "jvmSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-domain-jvm/0.4.2/atlas-domain-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-domain-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-domain-wasm-js/0.4.2/atlas-domain-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-domain-wasm-js",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-domain-wasm-js/0.4.2/atlas-domain-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-domain-wasm-js",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-domain-wasm-js/0.4.2/atlas-domain-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-domain-wasm-js",
+        "version": "0.4.2"
+      }
+    }
+  ]
+}

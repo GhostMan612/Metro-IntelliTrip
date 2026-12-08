@@ -1,0 +1,186 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../atlas-engine/0.4.2/atlas-engine-0.4.2.module",
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-engine",
+    "version": "0.4.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-contracts",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-scope",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-routing",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-map",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-engine-wasm-js.klib",
+          "url": "atlas-engine-wasm-js-0.4.2.klib",
+          "size": 20312,
+          "sha512": "80a3381dcad57c52cc5f09f6f04d9bbe14b06f25da9943f1bfade67791b7b60ec4649087cbba132d76ff52fd366908effdec85160bb8d1bb1bc6afdf99e035c8",
+          "sha256": "594f84be8040ca12caecc4192dedbc7c998df85c143a23abc9e091ad576887e2",
+          "sha1": "4a68033e5a82853723fb115d53802e7c44f9f205",
+          "md5": "031bec2f69c0d115a110ae76f59007ac"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-contracts",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-scope",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-routing",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-map",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-engine-wasm-js.klib",
+          "url": "atlas-engine-wasm-js-0.4.2.klib",
+          "size": 20312,
+          "sha512": "80a3381dcad57c52cc5f09f6f04d9bbe14b06f25da9943f1bfade67791b7b60ec4649087cbba132d76ff52fd366908effdec85160bb8d1bb1bc6afdf99e035c8",
+          "sha256": "594f84be8040ca12caecc4192dedbc7c998df85c143a23abc9e091ad576887e2",
+          "sha1": "4a68033e5a82853723fb115d53802e7c44f9f205",
+          "md5": "031bec2f69c0d115a110ae76f59007ac"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "files": [
+        {
+          "name": "atlas-engine-wasm-js-sources.jar",
+          "url": "atlas-engine-wasm-js-0.4.2-sources.jar",
+          "size": 3642,
+          "sha512": "fdd37a424337b6967e10e7511001694e04aabd665a8ad334d9baa3d2006657d9cc4d5030af3b9761b5a5f15da7c640235b30fcd40007c57c9c401f5ef0c17b10",
+          "sha256": "549706a531771831fecbd7873d4f842ce505c5453e1846fc2e95679f03e88a53",
+          "sha1": "815b0cafffa8e4893acbc3d767bd33ebffdb104b",
+          "md5": "a5e4467a8d1ea4794dbde125082551b0"
+        }
+      ]
+    }
+  ]
+}

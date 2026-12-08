@@ -1,0 +1,183 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-offline",
+    "version": "0.4.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "metadataApiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-metadata",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "dependencies": [
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-offline-metadata.jar",
+          "url": "atlas-offline-0.4.2.jar",
+          "size": 10006,
+          "sha512": "c851eadec007e8bc1d1b39642efffb8ff4a8ef67ce386cce24f2440213c4c7d2330107e0b9a469704c5bb9c97357687eb1e5536822b0245ecb3a233139507f44",
+          "sha256": "67d3071aff2e950a4e3872d84bbbe68b2309437f90b60668a73683d967651feb",
+          "sha1": "7f394bd64abf8379501f403e401169e2ce5229bd",
+          "md5": "97d70483e2a429b3e6c1a94710f7a74d"
+        }
+      ]
+    },
+    {
+      "name": "metadataSourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "files": [
+        {
+          "name": "atlas-offline-kotlin-sources.jar",
+          "url": "atlas-offline-0.4.2-sources.jar",
+          "size": 21443,
+          "sha512": "f3366171f5d84e68f357321e135f1ada780b1210b67d9f55c8a8617bf2adc3282ec0b42e49d4c9569ce674dc4c35f6cd72b51506fe170d1a22ad5a4592628c45",
+          "sha256": "8fbc1bd5e2204349128c62780f0121a3427b18b03b63e1af32d375af22041033",
+          "sha1": "a2b335c14b83030ee733f92cc1246e083d5387d0",
+          "md5": "cf78055ced1c043ae80931026ddd63c2"
+        }
+      ]
+    },
+    {
+      "name": "jvmApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-offline-jvm/0.4.2/atlas-offline-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-offline-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "jvmRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-offline-jvm/0.4.2/atlas-offline-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-offline-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "jvmSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../atlas-offline-jvm/0.4.2/atlas-offline-jvm-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-offline-jvm",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-offline-wasm-js/0.4.2/atlas-offline-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-offline-wasm-js",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-offline-wasm-js/0.4.2/atlas-offline-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-offline-wasm-js",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "available-at": {
+        "url": "../../atlas-offline-wasm-js/0.4.2/atlas-offline-wasm-js-0.4.2.module",
+        "group": "com.intellitrip.atlas",
+        "module": "atlas-offline-wasm-js",
+        "version": "0.4.2"
+      }
+    }
+  ]
+}

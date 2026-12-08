@@ -1,0 +1,144 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../atlas-map/0.4.2/atlas-map-0.4.2.module",
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-map",
+    "version": "0.4.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "jvmApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-core",
+          "version": {
+            "requires": "1.8.0"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-map-jvm.jar",
+          "url": "atlas-map-jvm-0.4.2.jar",
+          "size": 67328,
+          "sha512": "88825fe297f4a52e10904536536453aaaf0c949ea72856b6168975b32829a2d5be9548120231f41f690785b84f91014602db55843ab4a19e258bffae9e225fe2",
+          "sha256": "2fc4b31b0d06a7fea032c5ce9a2f274079aa2cb83f1c5fc4bcd16ac4feecb7e1",
+          "sha1": "31e7898d2a145189a2594b91bbe184a88b2bae0a",
+          "md5": "26159077e7d5d413ad3ac15558cdc625"
+        }
+      ]
+    },
+    {
+      "name": "jvmRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-core",
+          "version": {
+            "requires": "1.8.0"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-map-jvm.jar",
+          "url": "atlas-map-jvm-0.4.2.jar",
+          "size": 67328,
+          "sha512": "88825fe297f4a52e10904536536453aaaf0c949ea72856b6168975b32829a2d5be9548120231f41f690785b84f91014602db55843ab4a19e258bffae9e225fe2",
+          "sha256": "2fc4b31b0d06a7fea032c5ce9a2f274079aa2cb83f1c5fc4bcd16ac4feecb7e1",
+          "sha1": "31e7898d2a145189a2594b91bbe184a88b2bae0a",
+          "md5": "26159077e7d5d413ad3ac15558cdc625"
+        }
+      ]
+    },
+    {
+      "name": "jvmSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "files": [
+        {
+          "name": "atlas-map-jvm-sources.jar",
+          "url": "atlas-map-jvm-0.4.2-sources.jar",
+          "size": 13234,
+          "sha512": "1fba70d0746469f5a2cf4de3d412f5346c6b31911eb4d77f2eda337bc9f8fb5f816942ce12be9c17cfa932c4b26382bffde35d82dc93c66d7da03421ead9cba9",
+          "sha256": "b6cc0d3d5f81278a9cbd0e4fd79eaf75c5a3e6b8e9ad002e31280ecc09cd16ee",
+          "sha1": "35a832cb63e5512b6e928a297d5f9c66cbf7b876",
+          "md5": "c8688a8fda7c5d62730406264f710f00"
+        }
+      ]
+    }
+  ]
+}

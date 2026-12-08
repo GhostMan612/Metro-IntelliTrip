@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../atlas-routing/0.4.2/atlas-routing-0.4.2.module",
+    "group": "com.intellitrip.atlas",
+    "module": "atlas-routing",
+    "version": "0.4.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-routing-wasm-js.klib",
+          "url": "atlas-routing-wasm-js-0.4.2.klib",
+          "size": 210525,
+          "sha512": "37141a119e792313ff2aedf97ff0daf5e9cf953b99cc45f0b7ddc3e3d006684dccc5664f7f0d13700d037b4b7705fef67b74051f95bdfd4a36e07bb208d001ec",
+          "sha256": "933629ed071b14733e7a69114663e302b5980a36b6205e485fc51c5ef26334aa",
+          "sha1": "acb0e89091268d2568ded20284de2adf7586c7ec",
+          "md5": "f062a57fcd599cb39e705a1c970cb820"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.20"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-domain",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "com.intellitrip.atlas",
+          "module": "atlas-contracts",
+          "version": {
+            "requires": "0.4.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.6.2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "atlas-routing-wasm-js.klib",
+          "url": "atlas-routing-wasm-js-0.4.2.klib",
+          "size": 210525,
+          "sha512": "37141a119e792313ff2aedf97ff0daf5e9cf953b99cc45f0b7ddc3e3d006684dccc5664f7f0d13700d037b4b7705fef67b74051f95bdfd4a36e07bb208d001ec",
+          "sha256": "933629ed071b14733e7a69114663e302b5980a36b6205e485fc51c5ef26334aa",
+          "sha1": "acb0e89091268d2568ded20284de2adf7586c7ec",
+          "md5": "f062a57fcd599cb39e705a1c970cb820"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "files": [
+        {
+          "name": "atlas-routing-wasm-js-sources.jar",
+          "url": "atlas-routing-wasm-js-0.4.2-sources.jar",
+          "size": 50404,
+          "sha512": "f5017f8ebf9cb7092d6d6dc18f31488eb1cee4be30ae91d12bedf365928ebe21b36122f51137d629392de75fbc361ae4164e520bbe4b6643693d6cc9d0208986",
+          "sha256": "7dae6c9a18293d273cd4d0464432ccf365ca73569978f109aeb6a9980720fddf",
+          "sha1": "846d9b1830badb873077f66577ae823db83d9178",
+          "md5": "a9d40e0df1e5903b9d8322f2eb966a79"
+        }
+      ]
+    }
+  ]
+}
