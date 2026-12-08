@@ -5,6 +5,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -56,6 +57,25 @@ class ServiceCalendarTest {
         val cal = ServiceCalendar(emptyList(), emptyList(), setOf(monday))
         assertTrue(cal.isActive(svc, monday))
         assertFalse(cal.isActive(svc, saturday))
+    }
+
+    @Test
+    fun emptyCalendarServicesOnReturnsKnownServices() {
+        // Audit T1-m9: with no calendar data and no legacy allow-list,
+        // `isActive` assumes active — `servicesOn` must agree instead of
+        // returning an empty set for the same feed.
+        val cal = ServiceCalendar()
+        assertEquals(setOf(svc), cal.servicesOn(monday, setOf(svc)))
+        assertEquals(setOf(svc), cal.servicesOn(saturday, setOf(svc)))
+    }
+
+    @Test
+    fun legacyAllowListServicesOnUnchanged() {
+        // The allow-list branch is untouched by the empty-feed fix: only
+        // listed dates report the known services.
+        val cal = ServiceCalendar(emptyList(), emptyList(), setOf(monday))
+        assertEquals(setOf(svc), cal.servicesOn(monday, setOf(svc)))
+        assertEquals(emptySet(), cal.servicesOn(saturday, setOf(svc)))
     }
 
     @Test

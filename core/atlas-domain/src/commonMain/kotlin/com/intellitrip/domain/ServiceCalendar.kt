@@ -39,10 +39,16 @@ class ServiceCalendar(
         }
     }
 
+    /**
+     * With no calendar data and no legacy allow-list, every known service is
+     * assumed active — the same rule [isActive] applies — so the board and
+     * the planner cannot disagree on an empty feed. The legacy allow-list
+     * still restricts when present.
+     */
     fun servicesOn(date: LocalDate, knownServices: Set<ServiceKey>): Set<ServiceKey> {
         if (calendars.isEmpty() && calendarDates.isEmpty()) {
-            if (legacyActiveDates.isEmpty()) return emptySet()
-            return if (date in legacyActiveDates) knownServices else emptySet()
+            if (legacyActiveDates.isNotEmpty()) return if (date in legacyActiveDates) knownServices else emptySet()
+            return knownServices
         }
         val keys = (calendars.map { it.serviceKey } + calendarDates.map { it.serviceKey } + knownServices).toSet()
         return keys.filterTo(mutableSetOf()) { isActive(it, date) }
