@@ -366,7 +366,10 @@ class AtlasEngineTest {
         val connection = journey.transfers.single()
         assertEquals(TransferConfidence.MEDIUM, connection.confidence)
         assertTrue(
-            connection.rationale?.contains("Tight transfer buffer") == true,
+            // 120 s sits exactly on the scorer's 2-minute tight threshold
+            // (buffer < tightBuffer is false), so the no-transfer fallback
+            // reports the plain MEDIUM buffer rationale, not "Tight ...".
+            connection.rationale?.contains("Transfer buffer of 120s") == true,
             "rationale was: ${connection.rationale}",
         )
     }
