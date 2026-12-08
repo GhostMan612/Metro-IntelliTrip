@@ -180,3 +180,21 @@ Corrections (verified against master `cdc87ee`):
 Decisions for Glenn: adopt Pack 9's CI license gate + per-release SBOM emission, or keep the current no-gate posture (permissive deps only, no enforcement)?
 
 Working notes: `~/workspace/masterbook-codex-brain/metro-placements/05-oss/` (Drive PDF + SHA-256 + tree listing at master `cdc87ee`).
+
+## Android Graphics — Filament, Lottie & Compose Canvas Complete 10-Pack Masterbook
+
+- `android_graphics_filament_lottie_canvas_complete_10pack_masterbook.pdf` — Android Graphics, Filament, Lottie & JankStats Complete 10-Pack Masterbook, all 10 packs, 21 pp (Pack 10 first in file order). Real metadata: no Title/Author in the PDF metadata, Producer pypdf, no date/version. SHA-256 `c92e4beb09540e170aa472131135a7b3690691d483b08ebf7a7c61c9eed157d5` (1,875,047 bytes). Drive set: "Android Graphics - Filament, Lottie & Compose Canvas Cheat Sheets (4-Pack)". Packs: 1 Google Filament & .filamat PBR Materials; 2 Lottie & dotLottie in Jetpack Compose; 3 Compose Canvas, Path & AGSL RuntimeShader; 4 In-App Frame Measurement — Jetpack JankStats & FrameMetrics; 5 Compose Graphics Performance — graphicsLayer, drawWithCache & Blur; 6 Filament Advanced — glTF 2.0, IBL Lighting & Touch Picking; 7 Compose Motion, Shared Element Transitions & Spring Physics; 8 Android Hardware Surfaces — SurfaceView, TextureView & Vulkan; 9 GPU Profiling, Overdraw Audits & Screenshot QA; 10 Master Index & Visual Gallery.
+
+Fit here: the repo's graphics surface is MapLibre + Compose Canvas (`MapCanvas.kt`, `MapLibreMapRenderer.kt`) — Packs 2/3 partially (Canvas, not AGSL); splash Layers 1+2 built (launch theme + SplashScreen API), Layer 3 spec-only (open PR #86); Material 3 theming via `ui/theme/Theme.kt`.
+
+Corrections (verified against master `cdc87ee`):
+
+- R1 — No Filament, no Lottie: neither appears in `app/build.gradle.kts` deps (the build file comments "No Lottie/Coil" explicitly). Packs 1/6 (Filament/glTF) and Pack 2's Lottie half do not land — the repo renders maps, not 3D/PBR or Lottie animation.
+- R2 — No JankStats/FrameMetrics dep in the app module: Pack 4's in-app frame telemetry is not built; frame performance is unmeasured in-app.
+- R3 — No GPU profiling in CI: Pack 9's overdraw/screenshot QA half is not built (CI's 3 jobs cover build, GTFS validation, instrumented tests).
+
+Decisions for Glenn: none arising from this book — Filament/Lottie adoption would be new features (splash Layer 3 already has its own design gate in PR #86), not decisions this placement makes.
+
+Working notes: `~/workspace/masterbook-codex-brain/metro-placements/07-graphics/` (Drive PDF + SHA-256 + tree listing at master `cdc87ee`).
+
+Box-set note: the Drive folder's top-level 00 file is the 4-pack master handbook (785,299 B); it was superseded by the 10-pack combined file in the "10-Pack Masterbook (Complete Box Set)" subfolder — only the 10-pack file was placed.
