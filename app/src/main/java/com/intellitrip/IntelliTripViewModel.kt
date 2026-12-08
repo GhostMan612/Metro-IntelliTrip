@@ -24,13 +24,16 @@ import com.intellitrip.domain.WeatherAlert
 import com.intellitrip.gtfs.RefreshOutcome
 import com.intellitrip.gtfs.StaticFeed
 import com.intellitrip.gtfsrt.collapseDuplicateTripInstances
+import com.intellitrip.gtfsrt.nextPollDelayMs
 import com.intellitrip.offline.BasemapAvailability
 import com.intellitrip.offline.CacheEntry
 import com.intellitrip.offline.InstallResult
 import com.intellitrip.offline.loadStaticFeed
 import com.intellitrip.routing.RoutingNetwork
 import com.intellitrip.routing.TransferIntelligenceService
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.Instant
@@ -818,37 +821,67 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
      * Starts the 15 s realtime poll. Only called while foreground: the loop
      * itself has no lifecycle awareness, so every start site is gated by the
      * caller ([toggleAutoRefresh], [onForeground]).
+     *
+     * REA R4 (OBA `nextArrivalsPollDelay` / `ArrivalsPolling`, adapted): the interval is measured
+     * from the last *completed* response, not from poll start, so a slow fetch does not shorten
+     * the next interval — and a pause/resume keeps the same schedule. The first poll still
+     * waits the full interval, as before: the loop measures from the last completed response,
+     * and there is none yet. A rate-limited cycle earns one early retry per streak, at the
+     * provider's `Retry-After` when it sends one (OBA `earlyRetryAfter`); a second consecutive
+     * rate-limited cycle does not earn another, so a limit that persists doesn't speed the
+     * board up. The 15 s interval is Metro's own — OBA's 60 s literal is OBA-tuned and is NOT
+     * copied. Failure backoff itself lives in [backoffMs] (REA R5); the loop cadence here is
+     * the fixed interval minus the time the last cycle already took.
      */
     private fun startRefreshJob() {
         refreshJob = viewModelScope.launch {
             var failures = 0
+            var rateLimited = false
+            var lastCycleFresh = false
+            var lastResponseAt = Clock.System.now()
+            var earlyRetryAfter: Duration? = null
             while (isActive) {
-                delay(backoffMs(failures))
+                delay(nextRefreshDelay(Clock.System.now() - lastResponseAt, earlyRetryAfter))
                 val vehiclesDeferred = async { host.realtime.vehiclePositions().first() }
                 val updatesDeferred = async { host.realtime.tripUpdates().first() }
                 val alertsDeferred = async { host.realtime.alerts().first() }
-                when (val result = vehiclesDeferred.await()) {
+                val vehiclesResult = vehiclesDeferred.await()
+                when (vehiclesResult) {
                     is ProviderResult.Success -> {
                         failures = 0
-                        staleTracker.onFreshVehicles(result.data, result.freshness.fetchedAt)
-                        onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds)
+                        rateLimited = false
+                        staleTracker.onFreshVehicles(vehiclesResult.data, vehiclesResult.freshness.fetchedAt)
+                        onVehicles(vehiclesResult.data, vehiclesResult.freshness.fetchedAt, vehiclesResult.freshness.age.inWholeSeconds)
                     }
                     is ProviderResult.StaleSuccess -> {
                         failures = 0
-                        staleTracker.onStaleVehicles(result.data)
-                        onVehicles(result.data, result.freshness.fetchedAt, result.freshness.age.inWholeSeconds)
+                        rateLimited = false
+                        staleTracker.onStaleVehicles(vehiclesResult.data)
+                        onVehicles(vehiclesResult.data, vehiclesResult.freshness.fetchedAt, vehiclesResult.freshness.age.inWholeSeconds)
                     }
                     is ProviderResult.RateLimited -> {
                         failures++
+                        rateLimited = true
                         staleTracker.onVehiclesFailure()
-                        update { it.copy(status = "Refresh rate-limited (backing off ${backoffMs(failures) / 1000}s)") }
+                        update { it.copy(status = "Refresh rate-limited (backing off ${backoffMs(failures, rateLimited = true) / 1000}s)") }
                     }
                     else -> {
                         failures++
                         staleTracker.onVehiclesFailure()
-                        update { it.copy(status = "Refresh failed: ${describe(result)}") }
+                        update { it.copy(status = "Refresh failed: ${describe(vehiclesResult)}") }
                     }
                 }
+                // One early retry per rate-limit streak (OBA `earlyRetryAfter`): only when this
+                // cycle was rate-limited AND the last cycle was fresh. A null `retryAfter`
+                // (the server sent none) earns no early retry — the next poll runs at the
+                // normal interval, which already respects the gate's cooldown.
+                earlyRetryAfter =
+                    if (vehiclesResult is ProviderResult.RateLimited && lastCycleFresh) {
+                        vehiclesResult.retryAfter
+                    } else {
+                        null
+                    }
+                lastCycleFresh = vehiclesResult is ProviderResult.Success
                 when (val result = updatesDeferred.await()) {
                     is ProviderResult.Success -> {
                         staleTracker.onFreshTripUpdates(result.data, result.freshness.fetchedAt)
@@ -879,6 +912,8 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
                         it.copy(status = "Live service alerts unavailable: ${describe(result)}")
                     }
                 }
+                // The cycle is complete: the next interval is measured from here (REA R4).
+                lastResponseAt = Clock.System.now()
                 syncDeparturesStale()
             }
         }
@@ -1614,12 +1649,42 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
             }
 
         /**
-         * Poll interval with exponential backoff on consecutive failures.
-         * 15 s base, doubling per failure, capped at 120 s. Rate limits must
-         * not be retried at a fixed 15 s cadence.
+         * The realtime poll interval (REA R4): 15 s, Metro's own cadence. OBA's arrivals loop
+         * uses a 60 s period; that literal is OBA-tuned and is NOT copied — only the timing
+         * rule travels (interval measured from the last completed response, early-retry
+         * clamped into the same bound).
          */
-        internal fun backoffMs(failures: Int): Long =
-            (15_000L * (1L shl failures.coerceIn(0, 3))).coerceAtMost(120_000L)
+        internal val REFRESH_INTERVAL: Duration = 15.seconds
+
+        /**
+         * The wait before the next realtime poll, [sinceLastResponse] after the last one:
+         * what's left of the 15 s interval, or of [earlyRetryAfter] when that cycle met a rate
+         * limit (see [IntelliTripViewModel.startRefreshJob]). Measured from the response either
+         * way, so a pause and resume keeps the same schedule.
+         *
+         * Adapted from OneBusAway Android (`ui/arrivals/ArrivalsContent.kt`,
+         * `nextArrivalsPollDelay`, Apache-2.0, upstream HEAD `27c5818`, 2026-11-02) with
+         * Metro's 15 s interval in place of OBA's 60 s. Pure, so it is unit-testable without
+         * coroutine machinery.
+         */
+        internal fun nextRefreshDelay(
+            sinceLastResponse: Duration,
+            earlyRetryAfter: Duration?,
+        ): Duration = ((earlyRetryAfter ?: REFRESH_INTERVAL) - sinceLastResponse)
+            .coerceIn(Duration.ZERO, REFRESH_INTERVAL)
+
+        /**
+         * Poll interval with failure-kind-split backoff on consecutive failures (REA R5).
+         *
+         * Delegates to OBA's `nextPollDelayMs` with Metro's 15 s interval: 0 failures → the
+         * interval; a transient failure (dropped connection, 5xx) retries first after 1 s,
+         * then doubles per failure; a 429 starts at the full interval, then doubles — a 429
+         * adds no load beyond healthy polling. The sticky `rateLimited` latch across a
+         * failure streak and the shift bound live in `nextPollDelayMs`. Cap is the interval
+         * × 8 = 120 s, unchanged from the old ladder's cap.
+         */
+        internal fun backoffMs(failures: Int, rateLimited: Boolean = false): Long =
+            nextPollDelayMs(failures, REFRESH_INTERVAL.inWholeMilliseconds, rateLimited)
     }
 }
 

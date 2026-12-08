@@ -40,6 +40,7 @@ import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.time.Duration
 import kotlin.math.sqrt
 
 class GtfsRealtimeException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -277,7 +278,6 @@ class PollingGtfsRealtimeClient(
     private val fetcher: GtfsRealtimeFetcher,
     private val providerId: String = "gtfs-realtime",
     private val pollIntervalMillis: Long = 10_000,
-    private val maxBackoffMillis: Long = 120_000,
     private val clock: () -> Instant = { Clock.System.now() },
     // `Dispatchers.IO` is JVM-only (unresolved on wasmJs); Default is the
     // portable choice. Fetch+decode are short and bounded, so the CPU pool
@@ -285,6 +285,12 @@ class PollingGtfsRealtimeClient(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.Default,
     /** Defaults to the platform decoder (JVM: Java protobuf; wasmJs: stub). */
     private val decoder: FeedDecoder = platformFeedDecoder(),
+    /**
+     * Monotonic clock for the shared 429 gate, mirroring [clock]. Null takes the gate's own
+     * monotonic origin. Tests pass a driven clock so the gate's 10 s cooldown can elapse
+     * without waiting out real time.
+     */
+    private val gateClock: (() -> Duration)? = null,
 ) {
 
     data class RealtimeFeedUrls(
@@ -316,6 +322,11 @@ class PollingGtfsRealtimeClient(
 
     private val mapper = GtfsRealtimeMapper(feedId)
 
+    // One fail-fast 429 gate for the whole feed, shared by the vehicles, trip-updates and
+    // alerts polls (REA R6, OBA `RateLimitGate`): a 429 on any feed closes it for all three,
+    // so the concurrent fetchers can't re-trip the limit together.
+    private val rateLimitGate = RateLimitGate(gateClock ?: RateLimitGate.monotonicClock())
+
     // Conditional-fetch state (audit T2-m9), keyed by feed URL so
     // TripUpdates, VehiclePositions and ServiceAlerts never share a
     // validator or a cached snapshot.
@@ -339,7 +350,8 @@ class PollingGtfsRealtimeClient(
 
     private fun <T> poll(url: String, transform: (RtFeedMessage) -> T): Flow<ProviderResult<T>> =
         flow {
-            var backoff = pollIntervalMillis
+            var failures = 0
+            var rateLimited = false
             while (currentCoroutineContext().isActive) {
                 val fetchedAt = clock()
                 val result: ProviderResult<T> = try {
@@ -347,12 +359,20 @@ class PollingGtfsRealtimeClient(
                     // may collect from the main dispatcher without blocking it.
                     withContext(ioDispatcher) {
                         val storedEtag = conditionalLock.withLock { etagsByUrl[url] }
-                        val outcome = try {
-                            fetcher.fetchConditional(url, storedEtag)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            throw FetchFailure(e)
+                        // REA R6 (OBA `RateLimitGate`): the fetch runs behind the feed's shared
+                        // 429 gate — a request sent while the gate is closed fails fast here
+                        // without touching the network. A real 429 from the fetcher closes the
+                        // gate and surfaces as `RateLimited`, never as `NetworkFailure`.
+                        val outcome = rateLimitGate.pass(feedId.value) {
+                            try {
+                                fetcher.fetchConditional(url, storedEtag)
+                            } catch (e: RateLimitedException) {
+                                throw e
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                throw FetchFailure(e)
+                            }
                         }
                         when (outcome) {
                             is ConditionalFetchResult.Modified -> {
@@ -450,6 +470,8 @@ class PollingGtfsRealtimeClient(
                             }
                         }
                     }
+                } catch (e: RateLimitedException) {
+                    ProviderResult.RateLimited(e.retryAfter)
                 } catch (e: FetchFailure) {
                     ProviderResult.NetworkFailure(ProviderError("Network failure for $url", e.cause))
                 } catch (e: CancellationException) {
@@ -464,8 +486,18 @@ class PollingGtfsRealtimeClient(
                 // off on StaleSuccess would only slow recovery detection.
                 val failed = result !is ProviderResult.Success &&
                     result !is ProviderResult.StaleSuccess
-                delay(if (failed) backoff else pollIntervalMillis)
-                if (failed) backoff = (backoff * 2).coerceAtMost(maxBackoffMillis)
+                if (failed) {
+                    failures++
+                    // Sticky latch (OBA `pollWithBackoff`): once any failure since the last
+                    // success was a 429, the longer backoff holds through later non-429
+                    // failures — a later timeout doesn't mean the refusal has lifted.
+                    rateLimited = rateLimited || result is ProviderResult.RateLimited
+                    delay(nextPollDelayMs(failures, pollIntervalMillis, rateLimited))
+                } else {
+                    failures = 0
+                    rateLimited = false
+                    delay(pollIntervalMillis)
+                }
             }
         }
 }
@@ -575,6 +607,41 @@ fun List<TripUpdate>.collapseDuplicateTripInstances(
     )
     val kept = byInstance.values.mapTo(HashSet()) { group -> group.minWith(preference).index }
     return filterIndexed { index, _ -> index in kept }
+}
+
+private const val MAX_BACKOFF_MULTIPLIER = 8
+private const val FIRST_RETRY_DELAY_MS = 1_000L
+
+/**
+ * Next poll delay after [consecutiveFailures] failed polls in a row: [intervalMs] when it is 0,
+ * otherwise an exponential retry doubling per failure, capped at [MAX_BACKOFF_MULTIPLIER] times
+ * [intervalMs]. Pure, so it is unit-testable without coroutine machinery.
+ *
+ * Adapted from OneBusAway Android (`extrapolation/data/TripObservationRepository.kt`,
+ * `nextPollDelayMs`, Apache-2.0, upstream HEAD `27c5818`, 2026-11-02).
+ *
+ * Where the retry starts depends on [rateLimited] — whether a failure since the last success was
+ * an HTTP 429:
+ * - **Otherwise** (a dropped connection, a 5xx) it starts at [FIRST_RETRY_DELAY_MS], below the
+ *   interval: the failed poll may be a session's first, with nothing on screen yet, and a prompt
+ *   retry usually lands.
+ * - **Rate limited** it starts at [intervalMs] — the normal cadence once, then doubling — so a
+ *   429 adds no load beyond healthy polling. A prompt retry would be refused too and may count
+ *   against the quota. How long a refusal lasts is barely measured (one probe of Puget Sound's
+ *   edge limiter, 2026-10-23: still refused at 10 s, clear by 20 s), so the interval is chosen
+ *   to cost nothing extra, not to match a known block length.
+ *
+ * Metro differences, stated: the cap is `intervalMs * 8`, replacing the client's old
+ * `maxBackoffMillis` (120 s) constructor parameter — at Metro's 10 s poll interval the failure
+ * cap is now 80 s. The 120 s feed TTL (`FEED_TTL_SECONDS`) is unchanged.
+ */
+fun nextPollDelayMs(consecutiveFailures: Int, intervalMs: Long, rateLimited: Boolean = false): Long {
+    if (consecutiveFailures <= 0) return intervalMs
+    val cap = intervalMs * MAX_BACKOFF_MULTIPLIER
+    val first = if (rateLimited) intervalMs else FIRST_RETRY_DELAY_MS
+    // Bound the shift so a long outage can't overflow; the cap is reached long before 2^30 s.
+    val retry = first shl (consecutiveFailures - 1).coerceAtMost(30)
+    return retry.coerceAtMost(cap)
 }
 
 

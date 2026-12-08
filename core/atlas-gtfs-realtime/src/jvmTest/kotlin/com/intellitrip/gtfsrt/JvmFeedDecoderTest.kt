@@ -101,7 +101,6 @@ class JvmFeedDecoderTest {
             ),
             fetcher = { RealtimeProtoFixtures.vehiclePositionsFeed() },
             pollIntervalMillis = 1_000,
-            maxBackoffMillis = 1_000,
             // Fixture header is 1_760_000_000; the clock must sit within Plan H's
             // 120 s feed TTL of it or poll() (correctly) emits StaleSuccess.
             clock = { Instant.fromEpochSeconds(1_760_000_000L) },
