@@ -108,3 +108,20 @@ Corrections (verified against master `cdc87ee`):
 Decisions for Glenn: none arising from this book — Lottie adoption is already gated on the splash-asset design decision (PR #86 / splash template), not a new decision this placement makes.
 
 Working notes: `~/workspace/masterbook-codex-brain/metro-placements/02-compose/` (Drive PDF + SHA-256 + tree listing at master `cdc87ee`).
+
+## Android Gradle KTS, NDK & 16 KB Compliance Complete 10-Pack Masterbook
+
+- `android_gradle_kts_ndk_16kb_complete_10pack_masterbook.pdf` — Android Gradle KTS, NDK & 16 KB Compliance Complete 10-Pack Masterbook, all 10 packs, 21 pp (Pack 10 first in file order). Real metadata: no Title/Author in the PDF metadata, Producer pypdf, no date/version. SHA-256 `c1f957284d9a60ac96032929097a56fe60b107f86d34926f1a1888fb5de4dc94` (1,857,423 bytes). Drive set: "Android Gradle KTS, NDK & 16 KB Compliance Cheat Sheets (10-Pack)". Packs: 1 Gradle KTS Architecture, Version Catalogs & Lifecycle; 2 Build Types, Product Flavors & Dual-Edition Apps; 3 Dependencies, BOMs, KSP & Multi-Module Convention Plugins; 4 R8 Shrinking, ProGuard Rules, Resource Shrinking & Retrace; 5 Android NDK, CMake Integration, ABIs & Native Packaging; 6 Google Play 16 KB Page-Size Compliance; 7 APK vs AAB Signing, Play App Signing & Bundletool; 8 Gradle Build Performance, Config Cache & Disk Isolation; 9 GitHub Actions Android CI-CD, 16 KB Gates & Play Tracks; 10 Master Index & Visual Gallery.
+
+Fit here: this repo IS multi-module KTS — `app` + 13 `core/*` modules, `settings.gradle.kts`, Gradle wrapper with jar, Foojay toolchain resolver 0.8.0 (JDK 17 auto-provision); R8 minify + resource shrinking in release with `app/proguard-rules.pro`; release signing env-gated (unsigned by default, `KEYSTORE_FILE` etc.); CI uses `gradle/actions/setup-gradle@v4` with JDK 21 Temurin.
+
+Corrections (verified against master `cdc87ee`):
+
+- G1 — No version catalog: no `libs.versions.toml` anywhere in the tree; versions are pinned inline per build file (Compose BOM 2024.09.03, Retrofit 2.11.0, OkHttp 4.12.0). Pack 1's catalog prescription is not adopted.
+- G2 — No NDK build: no `ndkVersion`/CMake in `app/build.gradle.kts`; native code arrives only via the MapLibre dependency. Packs 5–6 are reference-only except the 16 KB concept itself.
+- G3 — No 16 KB ELF gate in CI: `ci.yml` has no 16kb/16 KB step in any of its 3 jobs (build, gtfs-validator, android-tests). Pack 6/9's gate prescription is not built; the Play 16 KB deadline the book cites is unaddressed here.
+- G4 — No dual-edition flavors: single `applicationId com.intellitrip`, no `productFlavors` in `app/build.gradle.kts`. Pack 2's free/pro half does not land (single free app).
+
+Decisions for Glenn: 16 KB gate — add the Pack 6/9 ELF check (`readelf` + `zipalign -P 16`) to CI, or accept the gap against the Play deadline the book cites?; version catalog — adopt `libs.versions.toml` per Pack 1, or keep inline pins?
+
+Working notes: `~/workspace/masterbook-codex-brain/metro-placements/03-gradle/` (Drive PDF + SHA-256 + tree listing at master `cdc87ee`).
