@@ -1,4 +1,6 @@
-> Status: STILL OPEN — needs Glenn's D5 call + the MP-05 blueprint written first; D1 bundled with D5 per D-E1.
+> Status: BLUEPRINT WRITTEN — `docs/blueprints/MP-05-planner.md` (8 Dec 2026).
+> D5 scope is locked by ADR-008; D1 is bundled with D5 per D-E1. The
+> RAPTOR engine itself (Phase B) is not built yet.
 
 # SPEC — Full RAPTOR-lite rebuild, MP-05 (audit M13/M10/M14, decision D5)
 
