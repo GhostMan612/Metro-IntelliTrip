@@ -128,6 +128,7 @@ data class RtAlert(
      * badge; the mapper translates the number into [AlertEffect].
      */
     val effectNumber: Int = 8,
+    val informedEntities: List<RtEntitySelector> = emptyList(),
     /**
      * Raw `Alert.Cause` number (wire field 6).
      *
@@ -138,7 +139,6 @@ data class RtAlert(
      * [effectNumber].
      */
     val causeNumber: Int = 1,
-    val informedEntities: List<RtEntitySelector> = emptyList(),
 )
 
 data class RtTranslatedString(

@@ -74,8 +74,6 @@ data class ServiceAlert(
     val affectsAgency: AgencyId?,
     /** Decoded from `Alert.effect` (wire field 7); UNKNOWN_EFFECT when the feed omits it. */
     val effect: AlertEffect = AlertEffect.UNKNOWN_EFFECT,
-    /** Decoded from `Alert.cause` (wire field 6); UNKNOWN_CAUSE when the feed omits it. */
-    val cause: AlertCause = AlertCause.UNKNOWN_CAUSE,
     /** First `description_text` translation, when the feed sends one; null when absent. */
     val description: String? = null,
     /** First `url` translation, when the feed sends one; null when absent. */
@@ -85,6 +83,8 @@ data class ServiceAlert(
      * states no window — the alert is then assumed always-active (see [isAlertActive]).
      */
     val activePeriod: List<AlertActiveWindow> = emptyList(),
+    /** Decoded from `Alert.cause` (wire field 6); UNKNOWN_CAUSE when the feed omits it. */
+    val cause: AlertCause = AlertCause.UNKNOWN_CAUSE,
 )
 
 /**
