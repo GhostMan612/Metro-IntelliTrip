@@ -1489,6 +1489,27 @@ class IntelliTripViewModel(private val host: AtlasHost) : ViewModel() {
             blockIdOf = { tripId -> blockIds?.get(tripId) },
             hasVehiclePosition = { vehicleId -> vehicleId in positionedVehicles },
         )
+        // Audit T2-m3: log the TripUpdate→static-trip match rate for
+        // this poll — matched vs unmatched trip ids, against the static
+        // feed the board renders from. A low rate means the realtime
+        // feed is talking about trips the static feed does not know
+        // (stale static snapshot, or a provider-side trip id drift),
+        // so below 80% it is a warning, not debug noise. Log only, no
+        // UI: a <80% refresh prompt is a product decision, flagged as
+        // follow-up, not built here. The rate is computed on the
+        // deduped list — what the board actually uses — and skipped
+        // entirely when there is no static feed yet or the poll is
+        // empty (nothing to match against, nothing to warn about).
+        val staticTripIds = current.staticFeed?.trips?.map { it.key.tripId }?.toSet()
+        if (staticTripIds != null) {
+            val matchRate = tripUpdateMatchRate(deduped, staticTripIds)
+            if (matchRate.total > 0) {
+                val message = "TripUpdate match rate: ${matchRate.matched}/${matchRate.total} " +
+                    "(${matchRate.percent}%) matched against static feed; " +
+                    "${matchRate.total - matchRate.matched} unmatched trip ids"
+                if (matchRate.isBelowThreshold) Log.w(TAG, message) else Log.d(TAG, message)
+            }
+        }
         _state.update {
             it.copy(
                 tripUpdates = deduped,
@@ -1950,3 +1971,32 @@ internal fun AppState.activeJourney(): JourneyOption? {
 
 /** The id of the drawn journey, for callers that need to highlight it. */
 internal fun AppState.activeJourneyId(): String? = activeJourney()?.id
+
+/**
+ * TripUpdate→static-trip match rate for one poll (audit T2-m3).
+ *
+ * Pure, so it is unit-testable without a ViewModel: [matched] counts
+ * the updates whose trip id exists in the static feed, [total] counts
+ * the updates given (post-dedup — what the board actually uses).
+ * An empty poll has no rate to warn about, so it reports 100%.
+ */
+internal data class TripUpdateMatchRate(val matched: Int, val total: Int) {
+    /** Whole-percent match rate (100 when [total] is 0). */
+    val percent: Int get() = if (total == 0) 100 else matched * 100 / total
+
+    /** True when the rate drops below [WARN_THRESHOLD_PERCENT]. */
+    val isBelowThreshold: Boolean get() = percent < WARN_THRESHOLD_PERCENT
+
+    companion object {
+        /** Below this match rate a poll is logged as a warning (T2-m3). */
+        const val WARN_THRESHOLD_PERCENT: Int = 80
+    }
+}
+
+internal fun tripUpdateMatchRate(
+    updates: List<TripUpdate>,
+    staticTripIds: Set<String>,
+): TripUpdateMatchRate {
+    val matched = updates.count { it.tripKey.tripId in staticTripIds }
+    return TripUpdateMatchRate(matched, updates.size)
+}
