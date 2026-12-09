@@ -1,7 +1,8 @@
 # MP-05 — Planner rebuild: full RAPTOR over STIDX v5
 
 **Lane:** A · **Size:** XL · **Status:** Phase A complete (contract + baseline,
-#67); Phases B–C specified, not built.
+#67); Phase B engine implemented (`RaptorPlanner`, not yet the default);
+Phase C specified, not built.
 **Decisions:** D5 scope locked by ADR-008
 (`docs/decisions/ADR-008-raptor-stidx-v5.md`); D1 (index format) resolved
 there as STIDX v5. ADR-007 hybrid topology stands.
@@ -115,8 +116,16 @@ change shape.
 
 - **Phase A (done, #67):** ADR-008, live-feed measurements,
   `PatternTable` internal contract + tests, zero behavior change.
-- **Phase B:** RAPTOR engine behind the planner seam; footpath CSR from
-  transfers/siblings; parity corpus and gates 1–7.
+- **Phase B (engine landed, not cut over):** `RaptorPlanner` in
+  atlas-routing — round-based scans over `PatternTable`, closed-form
+  frequency boarding, footpath CSR from transfers/siblings with the
+  M10 buffer rules, step-free masks, cross-date search, per-round
+  journey representatives and the #42 Pareto contract, realtime
+  annotation post-pass. Kept internal; the app still constructs
+  `StaticNetworkPlanner` until Phase C. Tests: rounds bound, 3-transfer
+  chain the candidate planner caps, frequency, overnight, step-free,
+  realtime annotation, transfer-chain and fixture parity, on JVM and
+  in ChromeHeadless.
 - **Phase C:** STIDX v5 writer/reader (pattern CSR, trip time columns with
   Float32 `shape_dist_traveled`, footpath section), v4→v5 reindex,
   cutover, gate 8.
