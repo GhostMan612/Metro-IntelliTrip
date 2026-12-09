@@ -37,3 +37,43 @@
 - **Requires Glenn's D6 call** (build Fares v2 vs stay fare-URL-only). If D6 = stay deferred, close this as deferred — do not build.
 - Live-feed check first: does Metro Transit's `gtfs.zip` actually ship the Fares v2 files? Record the answer in the PR. If the feed ships no fare files, the parser is dead code — do not build it until the feed does.
 - Related: Plan L (wheelchair) is the a11y half of D6 — independent, can land first.
+
+## REA pass 3 — gtfs-lib finding (D6 stays open)
+
+Distilled 8 Dec 2026 from `docs/rea/rea-pass-3-2026-12-08.md` +
+`docs/rea/pass-3/gtfs-lib.md` (gtfs-lib `conveyal/gtfs-lib`, `dev` at
+`b657dfe7`, 21 Nov 2023, BSD-2-Clause). **D6 is NOT settled here** — this is
+evidence for Glenn's D6 call.
+
+**The R12 fare engine is NOT buildable on gtfs-lib.** gtfs-lib parses and
+validates Fares **v1** only:
+
+- `model/FareAttribute.java` — `fare_id`, `price`, `currency_type`,
+  `payment_method`, `transfers`, `transfer_duration`, `agency_id`.
+- `model/FareRule.java` — `fare_id`, `route_id`, `origin_id`,
+  `destination_id`, `contains_id`.
+- `validator/FaresValidator.java` — 26 lines, checks exactly one thing
+  (`transfers == 0 && transfer_duration > 0` is a `FARE_TRANSFER_MISMATCH`).
+
+**No fare evaluation anywhere** in the repo (a tree-wide grep for "fare" in
+`src/main/java` returns only the model classes, the one thin validator, and
+test fixtures). **No Fares-v2 entities at all** — no `FareProduct`,
+`FareLegRule`, `FareTransferRule`, or `Timeframe` in the complete `model/`
+listing. gtfs-lib cannot parse the files this spec needs.
+
+**Consequence:** the fare engine must be written **fresh in Metro per this
+spec** IF D6 approves AND the feed supplies fare data. gtfs-lib's remaining
+value is the Fares-v1 loader/validator *shape* as a pattern to follow if the
+feed ever ships legacy files; R5's `DCFareCalculator` (MIT, DC-hardcoded) is
+useful only as an evaluation *pattern* (classify ride → look up table → sum
+legs), not portable code.
+
+**Adoption note:** gtfs-lib is quiet since 2023 (last commit 21 Nov 2023,
+last push May 2024) — adopt as a frozen dependency or not at all. It is JVM +
+JDBC with no Android/KMP path, and Metro already has its own GTFS parser
+(STIDX); adding gtfs-lib would buy a second parser for files the feed does
+not ship. **Do NOT adopt as a dependency for the Fares-v2 target.**
+
+**Correction:** the earlier REPO_STATE line saying the fare engine "needs
+Conveyal gtfs-lib" was wrong — gtfs-lib supplies no Fares-v2 evaluator.
+Corrected in `docs/REPO_STATE.md` with this distill.
