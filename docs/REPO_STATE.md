@@ -249,8 +249,11 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   frequency in all rounds, #42 Pareto preserved, realtime post-pass
   annotation via an injectable time-accessor seam, ADR-007 hybrid
   intact). Engine (Phase B) and v5 cutover (Phase C) need the D5
-  call + the MP-05 blueprint. Spec:
-  `docs/reconciliation/specs/raptor-lite-mp05.md`.
+  call + the MP-05 blueprint. **Phase B engine landed**
+  (`RaptorPlanner`, internal, not the app default; JVM + Chrome tests):
+  the remaining D5 work is the cutover/parity sign-off, not the engine.
+  Spec: `docs/reconciliation/specs/raptor-lite-mp05.md`; blueprint:
+  `docs/blueprints/MP-05-planner.md`.
 - **D6 GTFS-Fares v2** — OPEN. #68 ported the GraphHopper fare rule
   model dormant (fare ENGINE not ported — it must be written fresh per
   the spec; Conveyal gtfs-lib supplies no Fares-v2 evaluator — REA
