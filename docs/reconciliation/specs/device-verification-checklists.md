@@ -1,6 +1,8 @@
-> Status: PARTIALLY EXECUTED 9 Dec 2026 on a physical device (BLU B160V, Android 14 /
-> API 34): the instrumented suite and launch smoke ran; the interactive checklists
-> below (backgrounding, GPS, audible cue, offline basemap, ride-along) remain manual.
+> Status: PARTIALLY EXECUTED on physical hardware — 9 Dec 2026 on BLU B160V (Android 14 /
+> API 34, master `0e2e735`) and 10 Dec 2026 on primary-target Motorola Moto G (2025)
+> (`moto g - 2025`, Android 16 / API 36, master `9dc3283`): the instrumented suite (20/20)
+> and cold-launch smoke passed on both devices; the interactive checklists below
+> (backgrounding, GPS, audible cue, offline basemap, ride-along) remain manual.
 
 # SPEC — Device-only verification checklists (all plans)
 
@@ -16,6 +18,21 @@
   Plan P dimming eyeball, Plan Q offline MBTiles restart, Plan F circulator,
   Plan L TalkBack, Plan R audible/vibration cue, Plan I ride-along, Plan N
   street walk, Plan A DST device clock, splash cold-start eyeball.
+
+### 2026-12-10 — Motorola Moto G (2025) (`moto g - 2025`, Android 16, API 36, arm64-v8a), master `9dc3283`
+- Primary target device (`ZT4222BMWN`, `motorola moto g - 2025`, Android 16 / API 36, `arm64-v8a`).
+- `:app:connectedDebugAndroidTest` on the physical device: **20/20 tests passed** in 28.23 s
+  (`AtlasHostInstrumentedTest` 8, `RiderSurfaceInstrumentedTest` 6,
+  `RotationStateInstrumentedTest` 6; 0 skipped, 0 failed).
+- Cold-launch smoke: `app-debug.apk` streamed install succeeded; `am start -S -W -n com.intellitrip/.MainActivity`
+  returned `Status: ok`, `LaunchState: COLD`, `TotalTime: 4262 ms`, `WaitTime: 4306 ms`;
+  `com.intellitrip/.MainActivity` confirmed as `topResumedActivity` / `ResumedActivity`;
+  zero `AndroidRuntime:E` / fatal exceptions in logcat.
+- QA D15 receipt: `docs/qa/runs/2026-12-10_9dc3283.json` (`status: "pass"`, 97 suites / 892 local tests + Moto G 2025 attestation).
+- NOT covered by this run (still manual): Plan O 10-minute backgrounding/GPS/glide,
+  Plan P stale dimming eyeball, Plan Q offline MBTiles restart, Plan F circulator,
+  Plan L TalkBack, Plan R audible/vibration cue, Plan I ride-along, Plan N
+  street walk, Plan A DST device clock. (Splash cold-start eyeball is moot after #120 reverted #82.)
 
 
 ## Why this file exists

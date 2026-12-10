@@ -6,7 +6,7 @@ anything unverifiable is labeled as such. Refreshed 10 Dec 2026.
 
 ## Where it stands
 
-- **Master head:** `f9cccce` (PR #127, 10 Dec 2026; latest code head
+- **Master head:** `9dc3283` (PR #128, 10 Dec 2026; latest code head
   `961739f`, PR #126). Zero open PRs, zero open issues.
 - **Default branch is `master`** (not main). Atlas SDK `0.4.2`
   (`atlasVersion=0.4.2` in `gradle.properties`, tag `atlas-v0.4.2` →
@@ -49,7 +49,7 @@ anything unverifiable is labeled as such. Refreshed 10 Dec 2026.
   four root files (this set); the artifact chain
   (`artifact-chain/`); REPO_STATE refresh + Transit README corrections (#110).
 - **8 Dec 2026 — handbook placements + exhaustion run.** All 7 Codex Brain sets placed and merged (PRs #88–#94): Kotlin, Compose, Gradle, Security, OSS v1.2, Git/CI v1.1, Graphics. Audit-diff sweep built and merged P1–P13 (PRs #97–#109): debug asset → test resources, QA emitter dedup, D14 glyph pipeline (generation succeeded on the VM; 8 PBFs shipped), servicesOn agreement, parser strictness, trimToSpan connector, headway active window, early-arrival badge, match-rate logging, OTP request params, scorer real transfers, Alert.cause, docs honesty.
-- **8–10 Dec 2026 — 0.4.2 release, RAPTOR Phase B + parity, live captures, W-04, device run** (PRs #111, #113–#127): 4-file lowercase rename (#113), QA D15 receipt for `341c084` (#114), Atlas SDK `0.4.2` bump + `atlas-v0.4.2` publish (#115), MP-05 planner blueprint (#116), REA pass-3 distill (#118), RAPTOR Phase B engine (#119) + R5 half-headway average-case mode (#117) + parity gaps closed & 10-pair live Metro Transit OD corpus (#126 — internal, 10/10 exact earliest-arrival match, warm median 130 ms vs 298 ms), splash revert (#120), D14 CI glyph fontstack gate (#121), live Transitous routed query + live Metro Transit GTFS-RT capture & OQ-1/OQ-5 verification (#122), W-04 durable IndexedDB `PlatformFileStore` on wasmJs + CI browser test (#123), doc contradiction cleanup (#124), first physical-device run recorded on BLU B160V Android 14 / API 34 (`20/20` instrumented, #125), `REPO_STATE` refresh (#127), and QA D15 receipt `2026-12-10_961739f.json` (97 suites / 892 tests).
+- **8–10 Dec 2026 — 0.4.2 release, RAPTOR Phase B + parity, live captures, W-04, device runs** (PRs #111, #113–#128): 4-file lowercase rename (#113), QA D15 receipt for `341c084` (#114), Atlas SDK `0.4.2` bump + `atlas-v0.4.2` publish (#115), MP-05 planner blueprint (#116), REA pass-3 distill (#118), RAPTOR Phase B engine (#119) + R5 half-headway average-case mode (#117) + parity gaps closed & 10-pair live Metro Transit OD corpus (#126 — internal, 10/10 exact earliest-arrival match, warm median 130 ms vs 298 ms), splash revert (#120), D14 CI glyph fontstack gate (#121), live Transitous routed query + live Metro Transit GTFS-RT capture & OQ-1/OQ-5 verification (#122), W-04 durable IndexedDB `PlatformFileStore` on wasmJs + CI browser test (#123), doc contradiction cleanup (#124), BLU B160V Android 14 / API 34 `20/20` instrumented run (#125), `REPO_STATE` refresh (#127), foundation refresh + QA D15 receipt `2026-12-10_961739f.json` (#128), and primary-target Motorola Moto G (2025) Android 16 / API 36 `20/20` instrumented + cold-launch smoke run (`2026-12-10_9dc3283.json`, 97 suites / 892 tests).
 
 ## Decisions locked
 
@@ -120,9 +120,12 @@ come and go.
 
 ## Device-only verification (never claimable from the VM)
 
-W-04 durable wasmJs storage is done (#55, #62, #123). First
-physical-device instrumented run recorded (#125, BLU B160V Android 14 /
-API 34, 20/20 `:app:connectedDebugAndroidTest`, launch smoke clean).
+W-04 durable wasmJs storage is done (#55, #62, #123). Physical-device
+instrumented + launch smoke runs recorded on BLU B160V Android 14 /
+API 34 (#125, 20/20 on `0e2e735`) and primary-target Motorola Moto G
+(2025) Android 16 / API 36 (10 Dec 2026, 20/20 in 28.23 s + cold-launch
+smoke clean `TotalTime: 4262 ms` on `9dc3283`, receipt
+`2026-12-10_9dc3283.json`).
 Remaining manual checklists: W-01/W-02/W-06 interactive checks
 (backgrounding/GPS/glide, stale dimming, offline MBTiles restart,
 circulator, TalkBack, audible cue, ride-along, street walk, DST clock);

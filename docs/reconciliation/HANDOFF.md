@@ -33,13 +33,17 @@ work needs Glenn's browser or a workflow-scope token.
 - **Next step:** research the MnDOT API, then the call.
 - **Spec:** `docs/reconciliation/specs/traffic-mndot.md`.
 
-## 4. Device / browser legs — partially executed; interactive checklists still manual
+## 4. Device / browser legs — partially executed on BLU B160V + primary-target Moto G (2025); interactive checklists still manual
 - **Status update (10 Dec 2026):** W-04 durable IndexedDB
   `PlatformFileStore` on wasmJs + CI browser test landed in #123
-  (`09d7c2d`). First physical-device run recorded in #125 (`31dd989`,
-  BLU B160V Android 14 / API 34, `:app:connectedDebugAndroidTest` 20/20
-  passed on `0e2e735`, launch smoke clean). Splash cold-start eyeball is
-  moot after #120 reverted #82.
+  (`09d7c2d`). Physical-device runs recorded: (1) BLU B160V Android 14 /
+  API 34 (`#125`, `31dd989`, `:app:connectedDebugAndroidTest` 20/20
+  passed on `0e2e735`, launch smoke clean); (2) primary-target
+  Motorola Moto G (2025) (`moto g - 2025`, Android 16 / API 36,
+  `arm64-v8a`, `:app:connectedDebugAndroidTest` 20/20 passed in 28.23 s
+  + cold-launch smoke clean, `TotalTime: 4262 ms`, zero fatal exceptions
+  on `9dc3283`; QA D15 receipt `docs/qa/runs/2026-12-10_9dc3283.json`).
+  Splash cold-start eyeball is moot after #120 reverted #82.
 - **Next step:** execute remaining manual checklists (Plan O
   backgrounding/GPS/glide, Plan P dimming, Plan Q offline MBTiles
   restart, Plan F circulator, Plan L TalkBack, Plan R audible/vibration

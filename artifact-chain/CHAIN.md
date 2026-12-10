@@ -11,7 +11,7 @@ Triggers here are human handoff + PRs.
 
 ## Current state
 
-- **Master head:** `f9cccce` (10 Dec 2026, PR #127; latest code head
+- **Master head:** `9dc3283` (10 Dec 2026, PR #128; latest code head
   `961739f`, PR #126). See `docs/REPO_STATE.md` for the live head —
   this file is refreshed when REPO_STATE is.
 - **Merged work:** Waves 1–3 (PRs #24–#67), REA auto-copy 14/14
@@ -23,8 +23,8 @@ Triggers here are human handoff + PRs.
   #126), D14 CI glyph gate (#121), live Transitous + GTFS-RT capture
   (#122), W-04 wasmJs IndexedDB `PlatformFileStore` (#123), doc
   contradiction cleanup (#124), BLU B160V 20/20 instrumented run (#125),
-  and REPO_STATE refresh (#127). Full log:
-  `docs/reconciliation/RECONCILIATION.md`.
+  REPO_STATE refresh (#127), and foundation refresh + QA D15 receipt
+  for `961739f` (#128). Full log: `docs/reconciliation/RECONCILIATION.md`.
 - **Open PRs / issues:** zero.
 
 ## Open items and owners
@@ -34,7 +34,7 @@ Triggers here are human handoff + PRs.
 | RAPTOR Phase C (STIDX v5 + cutover) | Glenn / laptop crew | Phase B engine (#119) + R5 half-headway (#117) + parity gates & live-feed OD corpus (#126) complete (`internal`); Phase C + app-default cutover await Glenn's D5 sign-off (`docs/blueprints/MP-05-planner.md`) |
 | D6 fares | Laptop crew | Feed has no fare files today; spec in-repo |
 | D10 traffic | Laptop crew | MnDOT research first; spec in-repo |
-| Device legs W-01/W-02/W-06 (manual) | Laptop crew / device | W-04 wasmJs durability done (#55/#62/#123); BLU B160V 20/20 instrumented recorded (#125); interactive checklists in `docs/reconciliation/specs/device-verification-checklists.md` remain manual (splash eyeball moot after #120) |
+| Device legs W-01/W-02/W-06 (manual) | Laptop crew / device | W-04 wasmJs durability done (#55/#62/#123); 20/20 instrumented + launch smoke recorded on BLU B160V API 34 (#125) and primary-target Motorola Moto G 2025 API 36 (`9dc3283`, receipt `2026-12-10_9dc3283.json`); interactive checklists in `docs/reconciliation/specs/device-verification-checklists.md` remain manual (splash eyeball moot after #120) |
 | Laptop-work merge | Glenn (overseen) | Rebased-PR process only; local clone + secondary worktree resynced onto `origin/master` 9–10 Dec 2026 |
 | D14 CI-gate half | DONE | Landed in #121 (`20fc9f9`); VM half landed in #106 (`ce9dc5f`) |
 | Layer-3 splash asset | Laptop crew (design) | Spec-only in `docs/splash/layer-3-spec.md` (#82 layers 1+2 reverted in #120) |
