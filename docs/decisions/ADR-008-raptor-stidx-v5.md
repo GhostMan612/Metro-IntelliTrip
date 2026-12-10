@@ -1,6 +1,8 @@
 # ADR-008: Full RAPTOR (D5) over STIDX v5 flat-binary CSR (D1)
 
-Status: Accepted (Phase A complete; Phases B–C follow this layout)
+Status: Accepted for design scope (Phase A complete). The D5 build
+authorization and the Phase B/C cutover remain Glenn's call, so
+`docs/REPO_STATE.md` keeps D5 listed as OPEN.
 Context: D1 (STIDX vs SQLite) was deferred until D5 (full RAPTOR) dictated
 the index layout (`docs/decisions/reconciliation-calls-2026-12-06.md`, D-E1).
 This ADR closes that bundle's design question. ADR-007's hybrid topology
