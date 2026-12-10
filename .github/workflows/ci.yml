@@ -36,6 +36,16 @@ jobs:
           python3 -m unittest discover -s scripts/qa -p "test_*.py"
           python3 scripts/qa/emit_qa_run.py --validate docs/qa/runs
 
+      - name: Gate glyph fontstack (Geo D14)
+        run: |
+          for font in "Noto Sans Regular" "Noto Sans Bold"; do
+            for range in 0-255 256-511 512-767 768-1023; do
+              f="app/src/main/assets/glyphs/$font/$range.pbf"
+              [ -s "$f" ] || { echo "missing or empty glyph file: $f" >&2; exit 1; }
+            done
+          done
+          echo "glyph fontstack OK: 8 .pbf files present and non-empty"
+
 # `bash ./gradlew` rather than `./gradlew`. The wrapper's executable bit is
       # recorded as 100755 in git, but a checkout that loses it (or a runner that
       # does not honor it) fails with exit 126 "Permission denied" before Gradle
