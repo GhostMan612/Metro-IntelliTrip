@@ -11,12 +11,19 @@ Triggers here are human handoff + PRs.
 
 ## Current state
 
-- **Master head:** `7d38849` (8 Dec 2026, closeout Phase 4, PR #110). See `docs/REPO_STATE.md` for the live
-  head — this file is refreshed when REPO_STATE is.
+- **Master head:** `f9cccce` (10 Dec 2026, PR #127; latest code head
+  `961739f`, PR #126). See `docs/REPO_STATE.md` for the live head —
+  this file is refreshed when REPO_STATE is.
 - **Merged work:** Waves 1–3 (PRs #24–#67), REA auto-copy 14/14
-  (#68–#81), splash layers 1+2 (#82), handbooks 7/7 (#88–#94),
-  exhaustion run P1–P13 (#97–#109), closeout root files (#95),
-  chain scaffold (#96), REPO_STATE refresh (#110). Full log:
+  (#68–#81), splash layers 1+2 (#82, reverted in #120), handbooks 7/7
+  (#88–#94), closeout root files & chain scaffold (#95–#96), exhaustion
+  run P1–P13 (#97–#109), foundation/QA/0.4.2 release (#110–#115),
+  MP-05 blueprint + REA pass-3 distill (#116, #118), RAPTOR Phase B +
+  R5 half-headway + parity gates & live-feed OD corpus (#119, #117,
+  #126), D14 CI glyph gate (#121), live Transitous + GTFS-RT capture
+  (#122), W-04 wasmJs IndexedDB `PlatformFileStore` (#123), doc
+  contradiction cleanup (#124), BLU B160V 20/20 instrumented run (#125),
+  and REPO_STATE refresh (#127). Full log:
   `docs/reconciliation/RECONCILIATION.md`.
 - **Open PRs / issues:** zero.
 
@@ -24,13 +31,13 @@ Triggers here are human handoff + PRs.
 
 | Item | Owner | Status |
 |---|---|---|
-| RAPTOR Phase B | Laptop crew | Needs Glenn's D5 call + MP-05 blueprint; spec in `docs/reconciliation/specs/raptor-lite-mp05.md` |
+| RAPTOR Phase C (STIDX v5 + cutover) | Glenn / laptop crew | Phase B engine (#119) + R5 half-headway (#117) + parity gates & live-feed OD corpus (#126) complete (`internal`); Phase C + app-default cutover await Glenn's D5 sign-off (`docs/blueprints/MP-05-planner.md`) |
 | D6 fares | Laptop crew | Feed has no fare files today; spec in-repo |
 | D10 traffic | Laptop crew | MnDOT research first; spec in-repo |
-| Device legs W-04/W-01/W-02/W-06 + splash cold-start eyeball | Laptop crew / device | Checklists in `docs/reconciliation/specs/device-verification-checklists.md`; results per QA D15 |
-| Laptop-work merge | Glenn (overseen) | Rebased-PR process only; no laptop branch pushed as of the 7 Dec 17:42 check |
-| D14 CI-gate half | Laptop crew | Workflow edit the VM token cannot touch; spec in `docs/geo-glyph-pipeline.md` (CI-gate section); VM half landed in #106 |
-| Layer-3 splash asset | Laptop crew (design) | Spec in `docs/splash/layer-3-spec.md` |
+| Device legs W-01/W-02/W-06 (manual) | Laptop crew / device | W-04 wasmJs durability done (#55/#62/#123); BLU B160V 20/20 instrumented recorded (#125); interactive checklists in `docs/reconciliation/specs/device-verification-checklists.md` remain manual (splash eyeball moot after #120) |
+| Laptop-work merge | Glenn (overseen) | Rebased-PR process only; local clone + secondary worktree resynced onto `origin/master` 9–10 Dec 2026 |
+| D14 CI-gate half | DONE | Landed in #121 (`20fc9f9`); VM half landed in #106 (`ce9dc5f`) |
+| Layer-3 splash asset | Laptop crew (design) | Spec-only in `docs/splash/layer-3-spec.md` (#82 layers 1+2 reverted in #120) |
 | Dead departures toggle | Glenn (product call) | Flagged in #59 |
 | Plan V | BLOCKED | Re-commission is Glenn's call; do not re-run from the VM |
 

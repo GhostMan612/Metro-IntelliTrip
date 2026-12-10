@@ -2,14 +2,15 @@
 
 Where this repo has been. Every claim here is verified against live
 master or the reconciliation log (`docs/reconciliation/RECONCILIATION.md`);
-anything unverifiable is labeled as such. Updated by the exhaustion run,
-8 Dec 2026.
+anything unverifiable is labeled as such. Refreshed 10 Dec 2026.
 
 ## Where it stands
 
-- **Master head:** `7d38849` (closeout Phase 4, PR #110, 8 Dec 2026). Zero open PRs, zero open issues.
-- **Default branch is `master`** (not main). Atlas SDK `0.4.1`
-  (`atlasVersion=0.4.1` in `gradle.properties`); binary cache format v6.
+- **Master head:** `f9cccce` (PR #127, 10 Dec 2026; latest code head
+  `961739f`, PR #126). Zero open PRs, zero open issues.
+- **Default branch is `master`** (not main). Atlas SDK `0.4.2`
+  (`atlasVersion=0.4.2` in `gradle.properties`, tag `atlas-v0.4.2` →
+  `71bbcec`, `atlas-maven` tip `04db318`); binary cache format v6.
 - **Repo:** GhostMan612/Metro-IntelliTrip, public Kotlin, live Metro
   Transit trip planner, Minneapolis.
 
@@ -38,15 +39,17 @@ anything unverifiable is labeled as such. Updated by the exhaustion run,
   filtering, OBA polling discipline. Left spec-only: fare engine,
   Phase B boarding semantics, F16 radius calibration, and the rest
   listed in `docs/rea/rea-pass-2-2026-12-07.md` §8.
-- **7 Dec 2026 — splash** (PR #82): layers 1+2 — launch theme +
-  SplashScreen API, light + dark. Layer 3 (animated launch
-  composable) is spec-only at `docs/splash/layer-3-spec.md`; no logo
-  exists, none invented; cold-start eyeball on Moto G still owed.
+- **7 Dec 2026 — splash** (PR #82, **reverted 10 Dec 2026 in PR #120**):
+  layers 1+2 (launch theme + SplashScreen API) were reverted per Glenn's
+  full-revert order (`16e2124`); no splash code is on `master`. Layer 3
+  (animated launch composable) remains spec-only at
+  `docs/splash/layer-3-spec.md`; no logo exists, none invented.
 - **7–8 Dec 2026 — closeout** (PRs #83–#87, #95–#96, #110): audit, specs, reconciliation
   log + REA reports, splash spec, research notes placed in-repo; the
   four root files (this set); the artifact chain
   (`artifact-chain/`); REPO_STATE refresh + Transit README corrections (#110).
 - **8 Dec 2026 — handbook placements + exhaustion run.** All 7 Codex Brain sets placed and merged (PRs #88–#94): Kotlin, Compose, Gradle, Security, OSS v1.2, Git/CI v1.1, Graphics. Audit-diff sweep built and merged P1–P13 (PRs #97–#109): debug asset → test resources, QA emitter dedup, D14 glyph pipeline (generation succeeded on the VM; 8 PBFs shipped), servicesOn agreement, parser strictness, trimToSpan connector, headway active window, early-arrival badge, match-rate logging, OTP request params, scorer real transfers, Alert.cause, docs honesty.
+- **8–10 Dec 2026 — 0.4.2 release, RAPTOR Phase B + parity, live captures, W-04, device run** (PRs #111, #113–#127): 4-file lowercase rename (#113), QA D15 receipt for `341c084` (#114), Atlas SDK `0.4.2` bump + `atlas-v0.4.2` publish (#115), MP-05 planner blueprint (#116), REA pass-3 distill (#118), RAPTOR Phase B engine (#119) + R5 half-headway average-case mode (#117) + parity gaps closed & 10-pair live Metro Transit OD corpus (#126 — internal, 10/10 exact earliest-arrival match, warm median 130 ms vs 298 ms), splash revert (#120), D14 CI glyph fontstack gate (#121), live Transitous routed query + live Metro Transit GTFS-RT capture & OQ-1/OQ-5 verification (#122), W-04 durable IndexedDB `PlatformFileStore` on wasmJs + CI browser test (#123), doc contradiction cleanup (#124), first physical-device run recorded on BLU B160V Android 14 / API 34 (`20/20` instrumented, #125), `REPO_STATE` refresh (#127), and QA D15 receipt `2026-12-10_961739f.json` (97 suites / 892 tests).
 
 ## Decisions locked
 
@@ -68,10 +71,13 @@ anything unverifiable is labeled as such. Updated by the exhaustion run,
 
 ## Decisions still open (Glenn's calls, not guessed)
 
-- **D5 — full RAPTOR vs hybrid.** ADR-008 locks Phase A scope
-  (STIDX v5 flat-binary CSR + pattern grouping, round-based RAPTOR);
-  Phase B (engine) + Phase C (v5 cutover) need the D5 call + the
-  MP-05 blueprint. Spec: `docs/reconciliation/specs/raptor-lite-mp05.md`.
+- **D5 — RAPTOR Phase C (STIDX v5) + app-default cutover.** Direction
+  locked by ADR-008; Phase B engine (`RaptorPlanner`, internal, #119),
+  R5 half-headway mode (#117), and full parity gates + 10-pair live
+  Metro Transit OD corpus (#126) are complete. Phase C (STIDX v5) and
+  switching `AtlasHost.kt` off `StaticNetworkPlanner` await Glenn's D5
+  sign-off. Spec: `docs/reconciliation/specs/raptor-lite-mp05.md`;
+  blueprint: `docs/blueprints/MP-05-planner.md`.
 - **D6 — GTFS-Fares v2.** Feed ships no fare files today; build
   nothing until the feed check + the call. Spec:
   `docs/reconciliation/specs/gtfs-fares-v2.md`.
@@ -114,7 +120,12 @@ come and go.
 
 ## Device-only verification (never claimable from the VM)
 
-W-04 (store seam done; production-host proof), W-01/W-02/W-06 physical
-device checklists, splash cold-start eyeball (light + dark, Moto G).
+W-04 durable wasmJs storage is done (#55, #62, #123). First
+physical-device instrumented run recorded (#125, BLU B160V Android 14 /
+API 34, 20/20 `:app:connectedDebugAndroidTest`, launch smoke clean).
+Remaining manual checklists: W-01/W-02/W-06 interactive checks
+(backgrounding/GPS/glide, stale dimming, offline MBTiles restart,
+circulator, TalkBack, audible cue, ride-along, street walk, DST clock);
+splash cold-start eyeball is moot after #120 reverted #82.
 Checklists: `docs/reconciliation/specs/device-verification-checklists.md`;
 results per QA D15 at `docs/qa/runs/<date>_<sha>.json`.

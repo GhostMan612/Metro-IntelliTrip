@@ -87,11 +87,12 @@ one-line status header (landed vs still-open):
   decompiled proprietary code never pasted anywhere — these `.md`
   reports are clean; no decompiled source was pushed.
 - `docs/rea/rea-pass-3-2026-12-08.md` + `docs/rea/pass-3/` — R5
-  (MIT, reusable-logic-only), Conveyal gtfs-lib (BSD-2,
-  do-not-adopt-for-v2), Navitia (AGPL-3.0, ideas-only). Transitous
-  coverage VERIFIED (config): Twin Cities GTFS + GTFS-RT in
-  Transitous via Transitland Atlas — live API coverage test still
-  owed. Disruption spec added:
+  (MIT, reusable-logic-only; half-headway boarding merged in #117),
+  Conveyal gtfs-lib (BSD-2, do-not-adopt-for-v2), Navitia (AGPL-3.0,
+  ideas-only). Transitous live routed query + live Metro Transit
+  GTFS-RT capture (`PortableFeedDecoder == JvmFeedDecoder` PASS, OQ-1 /
+  OQ-5 verified) executed 9 Dec 2026 and appended in #122 (`2489add`).
+  Disruption spec added:
   `docs/reconciliation/specs/disruption-model-navitia.md`.
 - Auto-copy result: 14/14 merged (PRs #68–#81); what stayed
   spec-only is listed in `docs/reconciliation/RECONCILIATION.md`
@@ -117,28 +118,34 @@ one-line status header (landed vs still-open):
 ## Splash
 
 - `docs/splash/layer-3-spec.md` — layer-3 animated launch composable
-  (spec-only; asset design is a laptop-crew task). Layers 1+2 are
-  live on master (PR #82).
+  (spec-only; asset design is a laptop-crew task). Layers 1+2 (#82)
+  were reverted in #120 (`16e2124`) per Glenn's full-revert order; no
+  splash code is currently on `master`.
 
 ## Laptop-crew handoff (Phase 5 — the queue)
 
-1. **RAPTOR Phase B** — needs Glenn's D5 call + MP-05 blueprint;
-   spec now in-repo (`docs/reconciliation/specs/raptor-lite-mp05.md`).
+1. **RAPTOR Phase C (STIDX v5 + cutover)** — Phase B engine (#119),
+   R5 half-headway mode (#117), and parity gates + live-feed OD corpus
+   (#126) are complete (`internal`). Phase C STIDX v5 + app-default
+   cutover await Glenn's D5 sign-off (`docs/blueprints/MP-05-planner.md`).
 2. **D6 fares** — feed has no fare files today; check the feed, then
    the call. Spec in-repo.
 3. **D10 traffic** — MnDOT research, then the call. Spec in-repo.
-4. **Device legs W-04/W-01/W-02/W-06 + splash cold-start eyeball**
-   (light + dark, Moto G). Checklists in-repo; results per QA D15.
+4. **Device legs W-01/W-02/W-06 (manual)** — W-04 wasmJs durability is
+   done (#55/#62/#123) and BLU B160V 20/20 instrumented tests are
+   recorded (#125); interactive device checklists remain manual (splash
+   cold-start eyeball moot after #120). Checklists in-repo; results per
+   QA D15.
 5. **Laptop-work merge** — overseen rebased-PR process ONLY (no
-   laptop branch pushed as of the 7 Dec 17:42 check; remote branches
-   are otherwise master, atlas-maven, plus short-lived VM branches).
-   No direct pushes to `master`, no merging diverged branches
-   without rebase + green CI.
+   laptop branch pushed; local clone + secondary worktree resynced onto
+   `origin/master` 9–10 Dec 2026). No direct pushes to `master`, no
+   merging diverged branches without rebase + green CI.
 6. **Layer-3 splash asset design** — Lottie JSON preferred, ≤200 KB,
-   from the existing arrow mark. Spec in-repo.
+   from the existing arrow mark (spec-only; #82 layers 1+2 reverted in
+   #120).
 7. **Dead departures toggle** — product call (flagged in #59).
 8. **Plan V — still BLOCKED.** No output to push; re-commission is
    Glenn's call. Do not re-run it from the VM.
-9. **D14 CI-gate half** — spec-only (workflow edit the VM token
-   cannot touch). Spec: `docs/geo-glyph-pipeline.md` (CI-gate
-   section). The VM half (script + fontstack) landed in #106.
+9. **D14 CI-gate half — DONE (#121, `20fc9f9`).** Workflow gate live in
+   `.github/workflows/ci.yml`; VM half (script + fontstack) landed in
+   #106. Spec: `docs/geo-glyph-pipeline.md`.
