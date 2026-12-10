@@ -3,21 +3,5 @@
     <style name="Theme.IntelliTrip" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#FFF4F7FA</item>
     </style>
-    <!-- Splash (layers 1+2): launch theme for MainActivity. Layer 1 is the
-         windowBackground layer-list (instant, pre-API-31 and first-frame);
-         layer 2 is the SplashScreen API (androidx.core.splashscreen), which
-         takes over on API 31+ and via the compat library below it.
-         postSplashScreenTheme switches to the app theme after
-         installSplashScreen(). Dark variants resolve by qualifier:
-         values-night/colors.xml for the background,
-         drawable-night/ic_transit_arrow.xml for the icon. No branding image:
-         no asset exists, and none is invented. -->
-    <style name="Theme.IntelliTrip.Splash" parent="Theme.SplashScreen">
-        <item name="android:windowBackground">@drawable/splash_background</item>
-        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_transit_arrow</item>
-        <item name="windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
-        <item name="windowSplashScreenAnimationDuration">1000</item>
-        <item name="postSplashScreenTheme">@style/Theme.IntelliTrip</item>
-    </style>
+    <style name="Theme.IntelliTrip.Splash" parent="Theme.IntelliTrip" />
 </resources>
