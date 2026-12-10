@@ -7,12 +7,12 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `2489add` — test(live): opt-in Transitous + GTFS-RT capture
-  tests and OQ-1/OQ-5 verification (#122), on top of `20fc9f9` (#121).
-  This snapshot update is carried by the Wasm `PlatformFileStore`
-  durability change.
-- CI for #122: see the run recorded on the PR; the snapshot change is
-  docs/test only.
+- **master:** `09d7c2d` — feat(offline): durable IndexedDB
+  `PlatformFileStore` on wasmJs + host wiring (W-04, #123), on top of
+  `2489add` (#122). This snapshot update is carried by the
+  doc-contradiction cleanup.
+- CI for #123: **success** (runs 48465125462 / 48465211252, all three
+  jobs green).
 
 ## Open pull requests and issues
 
@@ -283,9 +283,9 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   (`tools/glyphs/package.json` + lockfile), `tools/glyphs/
   build-glyphs.sh`, Noto Sans Regular + Bold `.pbf` ranges 0–1023
   shipped in `app/src/main/assets/glyphs/`, spec at
-  `docs/geo-glyph-pipeline.md`. Note: the Geo handbook entry (G6)
-  still says "no glyph pipeline" — that entry is stale, not
-  corrected by this PR (Transit entry only).
+  `docs/geo-glyph-pipeline.md`; the CI glyph fontstack gate landed in
+  #121. The Geo handbook README entry (G6) said "no glyph pipeline" and
+  was superseded by the pipeline above (corrected 9 Dec 2026).
 - **D2/D3/D7/D8 — CLOSED by merged work.** D2 decode `stop_sequence`
   and join by it: yes, #31. D3 downstream delay propagation vs
   strict per-stop matching: the book's `is_live` rule adopted for
@@ -303,9 +303,10 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   `scripts/qa/emit_qa_run.py`; CI validates committed receipts and
   uploads a fresh `qa-run-receipt` artifact per run (never
   auto-commits to `master`). Latest committed receipt
-  `2026-12-07_8edc247.json` (status `pass`, local trigger, branch
-  `feat/qa-d15-receipts`, commit `8edc247`) — no QA run attests
-  master yet; attestation on the current head is owed (laptop).
+  `2026-12-08_341c084.json` (status `pass`, local trigger, 56 suites,
+  426 tests, commit `341c084`, PR #114); a receipt attesting the
+  current head is still owed after each release (receipts are
+  per-run, so this list is the honest ledger, not a claim).
 - **Plan U — complete (#65).** CI branch filters removed: `push`
   and `pull_request` trigger on every ref (plus
   `workflow_dispatch`), so non-master-base PRs get CI.
@@ -392,8 +393,9 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   persistence, StopDetailBody LCE wiring, MOTIS Twin Cities coverage
   — VERIFIED (config) with the live-API test still owed,
   GraphHopper real-engine test, itinerary follow-ups (fares/CO₂,
-  per-leg map focus, step-free toggle UI, earlier/later paging,
-  gallery shape, intermediate stops, occupancy), OBA hide/read
+  per-leg map focus, earlier/later paging,
+  gallery shape, intermediate stops, occupancy — the step-free
+  toggle UI shipped in #64), OBA hide/read
   persistence + alert dialog UI. Still owed: (a) live API coverage
   test for the MOTIS provider against Transitous; (b) read-only
   GTFS-RT content capture (absolute times vs delays, NO_DATA/SKIPPED
@@ -425,8 +427,8 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   open.
 - Device checklists W-01/W-02/W-06 + splash cold-start eyeball
   (Moto G, light + dark).
-- QA attestation run on master (no committed receipt attests the
-  current head).
+- QA attestation run on master (the latest committed receipt attests
+  `341c084`; the current head has no receipt yet).
 - Laptop-work merge (overseen rebased-PR process, above).
 - Local-clone re-sync.
 - 16 KB ELF gate in CI (Gradle book G3; workflow-scope — Glenn's

@@ -49,9 +49,11 @@
   wasmJs the browser bridge reads `ETag` via `Headers.get(...)`; when
   CORS does not expose the header the validator stays empty and polling
   gracefully degrades to unconditional polls.
-- The board's visible stale treatment of `StaleSuccess` is Plan O's work:
-  the ViewModel still consumes `StaleSuccess` like `Success`, so until then
-  the TTL's user-visible effect is expiry to Schedule, not a stale badge.
+- The board's visible stale treatment of `StaleSuccess` is wired: the
+  ViewModel routes stale results through `staleTracker` and
+  `syncDeparturesStale()` (Plan O, #47), so a TTL-expired feed is
+  surfaced as stale rather than silently read as fresh. Device
+  verification of the badge remains on the device checklist.
 
 ### WasmJs offline file store durability (W-04 / WO-016)
 
