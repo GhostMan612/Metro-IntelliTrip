@@ -1,26 +1,25 @@
-# Repo state snapshot — Metro IntelliTrip (8 Dec 2026)
+# Repo state snapshot — Metro IntelliTrip (10 Dec 2026)
 
-Snapshot date: 8 Dec 2026. Reconciled live via `gh` against
-`GhostMan612/Metro-IntelliTrip` (closeout Phase 4, 8 Dec 2026).
+Snapshot date: 10 Dec 2026. Reconciled live via `gh` against
+`GhostMan612/Metro-IntelliTrip` (REPO_STATE refresh, 10 Dec 2026).
 Default branch is **master** (not main). This snapshot names the
 verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `09d7c2d` — feat(offline): durable IndexedDB
-  `PlatformFileStore` on wasmJs + host wiring (W-04, #123), on top of
-  `2489add` (#122). This snapshot update is carried by the
-  doc-contradiction cleanup.
-- CI for #123: **success** (runs 48465125462 / 48465211252, all three
-  jobs green).
+- **master:** `961739f` — fix(routing): close RAPTOR parity gaps
+  and add live-feed OD parity corpus (MP-05, #126), on top of
+  `1bf4c55` (#117). This snapshot update is carried by the
+  REPO_STATE refresh.
+- CI for #126: **success** (run 48556658738, all three jobs green:
+  Build and verify, GTFS validator, Instrumented tests).
 
 ## Open pull requests and issues
 
-- **One open PR: #117 (draft, D5-gated — do NOT merge).** `rea/pass3: R5
-  half-headway frequency boarding utility (D5-gated, draft only)`, head
-  `718bbd9`, branch `rea/pass3-r5-half-headway`. Standalone utility + test,
-  unwired; the R5 half-headway logic from REA pass 3, gated on Glenn's D5
-  call. Zero open issues. (Verified live 8 Dec 2026.)
+- **Zero open PRs, zero open issues.** #117 (R5 half-headway,
+  formerly the one open draft) merged as `1bf4c55` on 10 Dec 2026;
+  #118–#125 have also merged since the last snapshot.
+  (Verified live 10 Dec 2026.)
 
 ## Branches and tags
 
@@ -30,7 +29,7 @@ verified parent head below; the snapshot commit itself is its child.
 - `deleteBranchOnMerge` is on; merged head branches are deleted.
 - Tags: `archive/android-legacy-2026-11-08`, `atlas-v0.2.0`,
   `atlas-v0.3.0`, `atlas-v0.3.1`, `atlas-v0.3.2`, `atlas-v0.3.3`,
-  `atlas-v0.4.0`, `atlas-v0.4.1`.
+  `atlas-v0.4.0`, `atlas-v0.4.1`, `atlas-v0.4.2`.
 - Lightweight GitHub rulesets block branch deletion and force-pushes
   on `master` and `atlas-maven` (enforcing the immutable-release
   contract at the GitHub layer); normal PR merges and fast-forward
@@ -38,8 +37,9 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Atlas SDK publication state
 
-- `atlasVersion=0.4.2` on master (this bump, patch); previous release
-  0.4.1: tag `atlas-v0.4.1` → `6638416`, `atlas-maven` tip `008099b`.
+- `atlasVersion=0.4.2` on master; previous release 0.4.1: tag
+  `atlas-v0.4.1` → `6638416`. Tag `atlas-v0.4.2` → `71bbcec`
+  (8 Dec 2026), `atlas-maven` tip `04db318`.
 - **0.4.2 covers #67–#114** on top of 0.4.1: ADR-008 Phase A contract,
   REA auto-copy #68–#81, splash layers 1+2 (#82), closeout docs
   #83–#87, handbooks #88–#94, root files + artifact-chain scaffold
@@ -52,12 +52,12 @@ verified parent head below; the snapshot commit itself is its child.
   default interface methods); `TransferType` gained STAY_SEATED /
   STAY_SEATED_NOT_ALLOWED with existing entries preserved, and the
   static binary-cache VERSION moved 5 → 6 with legacy readers kept.
-- Publication: tag `atlas-v0.4.2` triggers `atlas-publish.yml`;
+- Publication: tag `atlas-v0.4.2` now exists (→ `71bbcec`);
   per the immutable contract 0.4.0/0.4.1 are not republished.
 
 ## Landed since the previous snapshot (`6638416`, #66)
 
-One line per merged PR, #24–#108 (titles read live via `gh pr view`;
+One line per merged PR, #24–#126 (titles read live via `gh pr view`;
 merge SHAs are the squash-merge commits on master unless noted).
 PRs #1–#23 predate this reconciliation (Nov 2026).
 
@@ -244,18 +244,43 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
 - #115 `release: bump Atlas SDK to 0.4.2` — `71bbcec`.
 - #116 `docs: write the MP-05 planner blueprint (RAPTOR over STIDX v5)`
   — `661653f`.
+- #117 `feat(routing): R5 half-headway frequency boarding, wired as
+  RAPTOR average-case mode` — `1bf4c55`.
+- #118 `docs(rea): distill REA pass 3 — R5/gtfs-lib/Navitia into specs
+  + repo state` — `62fd7be`.
+- #119 `feat(routing): round-based RAPTOR engine (D5 Phase B)` —
+  `29efec6`.
+- #120 `Revert "feat(splash): custom startup splash — launch theme +
+  SplashScreen API (layers 1+2) (#82)"` — `16e2124`.
+- #121 `ci(geo): add D14 glyph fontstack gate to CI` — `20fc9f9`.
+- #122 `test(live): opt-in Transitous + GTFS-RT capture tests and
+  OQ-1/OQ-5 verification` — `2489add`.
+- #123 `feat(offline): durable IndexedDB PlatformFileStore on wasmJs
+  + host wiring (W-04)` — `09d7c2d`.
+- #124 `docs: reconcile stale claims (Plan O badge, ADR-008 status,
+  W-09/W-04 scope, step-free UI, D15 ledger)` — `0e2e735`.
+- #125 `docs: record first physical-device run (BLU B160V, 20/20
+  instrumented)` — `31dd989`.
+- #126 `fix(routing): close RAPTOR parity gaps and add live-feed OD
+  parity corpus (MP-05)` — `961739f`.
 
 ## Key open decisions
 
-- **D5 RAPTOR vs hybrid (MP-05)** — OPEN. ADR-008 (#67) locks
-  STIDX v5 flat-binary CSR + pattern grouping and pins round-based
-  RAPTOR scope (caps and `journeyCutoff` removed, closed-form
-  frequency in all rounds, #42 Pareto preserved, realtime post-pass
-  annotation via an injectable time-accessor seam, ADR-007 hybrid
-  intact). Engine (Phase B) and v5 cutover (Phase C) need the D5
-  call + the MP-05 blueprint. **Phase B engine landed**
-  (`RaptorPlanner`, internal, not the app default; JVM + Chrome tests):
-  the remaining D5 work is the cutover/parity sign-off, not the engine.
+- **D5 RAPTOR vs hybrid (MP-05)** — DIRECTION LOCKED, CUTOVER OPEN.
+  ADR-008 (#67) locks STIDX v5 flat-binary CSR + pattern grouping
+  and pins round-based RAPTOR scope (caps and `journeyCutoff`
+  removed, closed-form frequency in all rounds, #42 Pareto
+  preserved, realtime post-pass annotation via an injectable
+  time-accessor seam, ADR-007 hybrid intact). **Phase B engine
+  landed** (`RaptorPlanner`, internal, not the app default; #119,
+  JVM + Chrome tests); R5 half-headway boarding wired as an
+  explicit `averageCaseFrequencyBoarding` mode, default false (#117);
+  the six parity gaps vs `StaticNetworkPlanner` closed and the
+  10-pair live-feed OD parity corpus added, MP-05 Gates 1–7 (+8)
+  (#126 — 10/10 pairs exact earliest-arrival match, RAPTOR median
+  130 ms vs 298 ms on the live feed). **Remaining: Phase C STIDX
+  v5 + app-default cutover — Glenn's D5 sign-off** (stated in #126:
+  `RaptorPlanner` stays `internal`, `AtlasHost.kt` not cut over).
   Spec: `docs/reconciliation/specs/raptor-lite-mp05.md`; blueprint:
   `docs/blueprints/MP-05-planner.md`.
 - **D6 GTFS-Fares v2** — OPEN. #68 ported the GraphHopper fare rule
@@ -268,10 +293,10 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   `docs/reconciliation/specs/gtfs-fares-v2.md`.
 - **D10 Traffic / MnDOT** — OPEN. Spec-only; MnDOT API research
   first. Spec: `docs/reconciliation/specs/traffic-mndot.md`.
-- **D1 STIDX vs SQLite** — OPEN, deferred to D5 (D-E1, #54). ADR-008
-  locks the STIDX v5 direction; the deferred question is whether
-  full RAPTOR dictates a different layout. Plan E Stage B (#52) is
-  done and needs no STIDX change.
+- **D1 STIDX vs SQLite** — OPEN, deferred to the D5 cutover
+  sign-off (D-E1, #54). ADR-008 locks the STIDX v5 direction; the
+  deferred question is whether full RAPTOR dictates a different
+  layout. Plan E Stage B (#52) is done and needs no STIDX change.
 - **D4 180 s feed TTL + ETag on RT polls** — SETTLED BY
   IMPLEMENTATION. 120 s per-update TTL kept (#34, Plan H — matches
   `MAX_PREDICTION_AGE_SECONDS` / board 120 s; the book's 180 s not
@@ -305,7 +330,7 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   auto-commits to `master`). Latest committed receipt
   `2026-12-08_341c084.json` (status `pass`, local trigger, 56 suites,
   426 tests, commit `341c084`, PR #114); a receipt attesting the
-  current head is still owed after each release (receipts are
+  current head (`961739f`) is still owed after each release (receipts are
   per-run, so this list is the honest ledger, not a claim).
 - **Plan U — complete (#65).** CI branch filters removed: `push`
   and `pull_request` trigger on every ref (plus
@@ -338,18 +363,20 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
 - Closeout Phases 1–4 done: audit + specs placed (#83–#84),
   reconciliation log + REA reports (#85), splash layer-3 spec (#86),
   handbook working notes (#87), handbooks #88–#94, root files (#95),
-  artifact-chain scaffold (#96), this REPO_STATE refresh + Transit
-  README corrections (this PR). Phase 5 is the closeout log update
+  artifact-chain scaffold (#96), REPO_STATE refreshes (#110/#111/#113),
+  REA pass-3 distill (#118), RAPTOR Phase B (#119), this REPO_STATE
+  refresh (this PR). Phase 5 is the closeout log update
   (workspace file, not a repo PR).
 - Glenn leads code builds from here.
 - Binary cache format is **v6** (`Transfer.fromTripKey`/`toTripKey`
   in v6, #77; pathways/levels in v5, #64; `wheelchairBoarding` in
   v4, #45; `bikesAllowed` in v3, #44; v1/v2 caches still read).
-- Splash: layers 1+2 merged (#82 — launch theme + SplashScreen API,
-  dark variants built); layer 3 spec-only
+- Splash: layers 1+2 REVERTED (#120, 10 Dec 2026 — Glenn's
+  full-revert order; the #82 launch theme + SplashScreen API are
+  off master). Layer 3 remains spec-only
   (`docs/splash/layer-3-spec.md` — animated launch composable,
-  Lottie JSON preferred, ≤200 KB, 1–2 s). Cold-start eyeball on the
-  Moto G (light + dark) is the remaining device check.
+  Lottie JSON preferred, ≤200 KB, 1–2 s). No splash code on master;
+  the cold-start eyeball is moot unless the layers return.
 - GGUF / on-device AI: **not applicable.** Verified live: this repo
   uses no on-device AI and no GGUF/LLM — code search for `gguf` /
   `llama` returns docs-only mentions (intent.md, handbooks README,
@@ -378,7 +405,9 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   Verdicts, pass 3: R5 MIT reusable-logic-only (engine ideas-only);
   gtfs-lib BSD-2 do-not-adopt-for-v2 (Fares-v1 parse/validate only);
   Navitia AGPL-3.0 ideas-only (disruption model + stay-in). 14 copy
-  PRs #68–#81 merged; R5 half-headway utility draft #117 (D5-gated).
+  PRs #68–#81 merged; R5 half-headway ported + wired as
+  `averageCaseFrequencyBoarding` (#117, default false), RAPTOR
+  engine landed (#119), parity closed (#126).
   Transitous coverage VERIFIED (config): Twin Cities GTFS + GTFS-RT
   in Transitous (`feeds/us-mn.json`, static
   `f-9zv-twin~cities~minnesota` + RT `f-twin~cities~minnesota~rt`
@@ -387,23 +416,30 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   ("prefer the dedicated provider for critical use cases"); the
   "non-commercial open-source apps only" usage line UNVERIFIED
   (search-sourced only). Left spec-only: R12 fare engine (fresh build
-  per spec — gtfs-lib supplies no Fares-v2 evaluator), RAPTOR Phase B
-  boarding semantics (D5), F16 speed-scaled arrival radius
-  (calibration decision), TRACKING visual state, durable partial-byte
-  persistence, StopDetailBody LCE wiring, MOTIS Twin Cities coverage
-  — VERIFIED (config) with the live-API test still owed,
-  GraphHopper real-engine test, itinerary follow-ups (fares/CO₂,
-  per-leg map focus, earlier/later paging,
+  per spec — gtfs-lib supplies no Fares-v2 evaluator), F16 speed-scaled
+  arrival radius (calibration decision), TRACKING visual state,
+  durable partial-byte persistence, StopDetailBody LCE wiring, MOTIS
+  Twin Cities coverage — VERIFIED (config) with the live-API test
+  still owed, GraphHopper real-engine test, itinerary follow-ups
+  (fares/CO₂, per-leg map focus, earlier/later paging,
   gallery shape, intermediate stops, occupancy — the step-free
   toggle UI shipped in #64), OBA hide/read
   persistence + alert dialog UI. Still owed: (a) live API coverage
   test for the MOTIS provider against Transitous; (b) read-only
-  GTFS-RT content capture (absolute times vs delays, NO_DATA/SKIPPED
-  stops, trip-id mismatches).
+  GTFS-RT content capture — #122 added opt-in capture tests
+  (OQ-1/OQ-5 verification); full capture coverage still unverified
+  (absolute times vs delays, NO_DATA/SKIPPED stops, trip-id
+  mismatches).
 - Device verification: W-04 store seam done (#55) + production-host
-  proof (#62); W-01/W-02/W-06 physical-device checklists open (see
+  proof (#62); **first physical-device run recorded (#125, 10 Dec
+  2026): BLU B160V, Android 14 / API 34, `:app:connectedDebugAndroidTest`
+  20/20 passed on master `0e2e735`, launch smoke clean.**
+  W-01/W-02/W-06 checklists partially evidenced by #125 (see
   `docs/reconciliation/specs/device-verification-checklists.md`);
-  splash cold-start eyeball (light + dark) on Moto G open.
+  still manual: backgrounding/GPS/glide, stale dimming, offline
+  MBTiles restart, circulator, TalkBack, audible cue, ride-along,
+  street walk, DST clock. Splash cold-start eyeball moot — layers
+  reverted (#120).
 - Laptop work: substantial work exists on Glenn's local laptop;
   merging it back needs an overseen process — PRs from rebased
   branches only, CI green on the head AND MERGEABLE/CLEAN,
@@ -417,18 +453,18 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
 ## Laptop-crew handoff queue
 
 - Plan V re-commission — Glenn's call (see Plan V above).
-- D5 / D6 / D10 decisions — Glenn's call (specs in
-  `docs/reconciliation/specs/`).
+- D5 cutover sign-off (Phase C STIDX v5 + app default) / D6 / D10
+  decisions — Glenn's call (specs in `docs/reconciliation/specs/`).
 - Live API coverage test for the MOTIS provider against Transitous
   (Transitous config coverage verified in REA pass 3; no live routed
   query made yet).
 - Read-only GTFS-RT content capture (absolute times vs delays,
-  NO_DATA/SKIPPED stops, trip-id mismatches) — REA pass 3 gap, still
-  open.
-- Device checklists W-01/W-02/W-06 + splash cold-start eyeball
-  (Moto G, light + dark).
+  NO_DATA/SKIPPED stops, trip-id mismatches) — REA pass 3 gap, opt-in
+  capture tests landed in #122; full coverage still open.
+- Device checklists W-01/W-02/W-06 remaining manual items (see #125;
+  splash eyeball moot, layers reverted).
 - QA attestation run on master (the latest committed receipt attests
-  `341c084`; the current head has no receipt yet).
+  `341c084`; the current head `961739f` has no receipt yet).
 - Laptop-work merge (overseen rebased-PR process, above).
 - Local-clone re-sync.
 - 16 KB ELF gate in CI (Gradle book G3; workflow-scope — Glenn's
@@ -446,4 +482,5 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   artifact-chain/CHAIN.md corrected to master `7d38849`; handoff
   list at `docs/reconciliation/HANDOFF.md`; reconciliation log
   updated (closeout + placements + exhaustion run).
-- Atlas 0.4.2/0.5.0 bump + publish — Glenn's call.
+- Atlas 0.5.0 bump + publish — Glenn's call (0.4.2 tagged
+  `atlas-v0.4.2` → `71bbcec`, 8 Dec 2026).
