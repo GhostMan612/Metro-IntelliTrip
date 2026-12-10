@@ -74,6 +74,14 @@
   (`:core:atlas-offline:wasmJsBrowserTest`, locally and in CI) covering
   reload persistence, overwrite/delete durability, corruption, quota
   mapping, and the memory-only fallback.
+- `PlatformFileStore` (atlas-gtfs-static snapshot/index seam) follows the
+  same pattern in its wasmJs actual (database `atlas_gtfs_store`): the web
+  host calls `open()` before any snapshot read and `awaitDurableWrites()`
+  after feed activation; quota failures become a visible status, never a
+  crash. Verification: `PlatformFileStoreWasmTest`
+  (`:core:atlas-gtfs-static:wasmJsBrowserTest`, locally and in CI) covers
+  reload persistence, overwrite/delete/move across reopen, corruption
+  fail-closed, quota mapping, and the memory-only fallback.
 
 ## Static GTFS refresh
 - Run a lightweight conditional check daily using `If-Modified-Since` / `If-None-Match` validators.
