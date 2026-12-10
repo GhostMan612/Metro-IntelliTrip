@@ -1,6 +1,22 @@
-> Status: STILL OPEN — device-only legs W-04/W-01/W-02/W-06 + splash cold-start eyeball; results per QA D15 at docs/qa/runs/<date>_<sha>.json.
+> Status: PARTIALLY EXECUTED 9 Dec 2026 on a physical device (BLU B160V, Android 14 /
+> API 34): the instrumented suite and launch smoke ran; the interactive checklists
+> below (backgrounding, GPS, audible cue, offline basemap, ride-along) remain manual.
 
 # SPEC — Device-only verification checklists (all plans)
+
+## Evidence log (append-only)
+
+### 2026-12-09 — BLU B160V (Android 14, API 34, arm64-v8a), master `0e2e735`
+- `:app:connectedDebugAndroidTest` on the physical device: **20/20 tests passed**
+  (`AtlasHostInstrumentedTest` 8, `RiderSurfaceInstrumentedTest` 6,
+  `RotationStateInstrumentedTest` 6; 0 skipped, 0 failed).
+- Launch smoke: debug APK installed; `com.intellitrip/.MainActivity` is the
+  resumed activity, no fatal exception in logcat.
+- NOT covered by this run (still manual): Plan O backgrounding/GPS/glide,
+  Plan P dimming eyeball, Plan Q offline MBTiles restart, Plan F circulator,
+  Plan L TalkBack, Plan R audible/vibration cue, Plan I ride-along, Plan N
+  street walk, Plan A DST device clock, splash cold-start eyeball.
+
 
 ## Why this file exists
 No Android SDK/JDK exists on this VM, so no Gradle build or test can run here. CI (GitHub Actions) is the only verification gate for code. But several audit findings can only be **proven** on a device (Moto G 2025, the primary target, or an emulator). Implementing the code is not the same as proving it — these checklists are the proof steps for the local model / Glenn, to run after the code PRs merge.
