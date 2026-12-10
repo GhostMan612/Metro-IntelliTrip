@@ -7,12 +7,14 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `961739f` — fix(routing): close RAPTOR parity gaps
-  and add live-feed OD parity corpus (MP-05, #126), on top of
-  `1bf4c55` (#117). This snapshot update is carried by the
-  REPO_STATE refresh.
-- CI for #126: **success** (run 48556658738, all three jobs green:
-  Build and verify, GTFS validator, Instrumented tests).
+- **master:** `f9cccce` — docs: refresh REPO_STATE to master 961739f
+  (#127), on top of `961739f` (#126, latest code head: RAPTOR parity
+  gaps + live-feed OD parity corpus). This update carries the QA D15
+  receipt for `961739f` and refreshes the 4-file foundation + MP-05 /
+  HANDOFF docs.
+- CI for #127: **success** (run 48637021744, all three jobs green:
+  Build and verify, GTFS validator, Instrumented tests); CI for #126:
+  **success** (run 48556658738).
 
 ## Open pull requests and issues
 
@@ -57,7 +59,7 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Landed since the previous snapshot (`6638416`, #66)
 
-One line per merged PR, #24–#126 (titles read live via `gh pr view`;
+One line per merged PR, #24–#127 (titles read live via `gh pr view`;
 merge SHAs are the squash-merge commits on master unless noted).
 PRs #1–#23 predate this reconciliation (Nov 2026).
 
@@ -263,6 +265,7 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   instrumented)` — `31dd989`.
 - #126 `fix(routing): close RAPTOR parity gaps and add live-feed OD
   parity corpus (MP-05)` — `961739f`.
+- #127 `docs: refresh REPO_STATE to master 961739f` — `f9cccce`.
 
 ## Key open decisions
 
@@ -328,10 +331,13 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   `scripts/qa/emit_qa_run.py`; CI validates committed receipts and
   uploads a fresh `qa-run-receipt` artifact per run (never
   auto-commits to `master`). Latest committed receipt
-  `2026-12-08_341c084.json` (status `pass`, local trigger, 56 suites,
-  426 tests, commit `341c084`, PR #114); a receipt attesting the
-  current head (`961739f`) is still owed after each release (receipts are
-  per-run, so this list is the honest ledger, not a claim).
+  `2026-12-10_961739f.json` (status `pass`, local trigger, 97 suites,
+  892 tests, 0 failed, 0 skipped, commit `961739f`, PR #126 — the
+  latest code head, since #127 was docs-only; full local `test` +
+  `jvmTest` with the live Metro Transit GTFS fixture + 6-module WasmJs
+  ChromeHeadless + `lint` + `assembleDebug` + `:sample:host:run`).
+  Previous receipt `2026-12-08_341c084.json` (56 suites, 426 tests,
+  PR #114) is preserved as historical evidence.
 - **Plan U — complete (#65).** CI branch filters removed: `push`
   and `pull_request` trigger on every ref (plus
   `workflow_dispatch`), so non-master-base PRs get CI.
@@ -418,18 +424,28 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   (search-sourced only). Left spec-only: R12 fare engine (fresh build
   per spec — gtfs-lib supplies no Fares-v2 evaluator), F16 speed-scaled
   arrival radius (calibration decision), TRACKING visual state,
-  durable partial-byte persistence, StopDetailBody LCE wiring, MOTIS
-  Twin Cities coverage — VERIFIED (config) with the live-API test
-  still owed, GraphHopper real-engine test, itinerary follow-ups
+  durable partial-byte persistence, StopDetailBody LCE wiring,
+  GraphHopper real-engine test, itinerary follow-ups
   (fares/CO₂, per-leg map focus, earlier/later paging,
   gallery shape, intermediate stops, occupancy — the step-free
   toggle UI shipped in #64), OBA hide/read
-  persistence + alert dialog UI. Still owed: (a) live API coverage
-  test for the MOTIS provider against Transitous; (b) read-only
-  GTFS-RT content capture — #122 added opt-in capture tests
-  (OQ-1/OQ-5 verification); full capture coverage still unverified
-  (absolute times vs delays, NO_DATA/SKIPPED stops, trip-id
-  mismatches).
+  persistence + alert dialog UI. Live verification closed in #122
+  (`2489add`, 9 Dec 2026 addendum in `docs/rea/rea-pass-3-2026-12-08.md`):
+  (a) live MOTIS/Transitous routed query against
+  `https://api.transitous.org/api/v6/plan` returned HTTP 200 with 5
+  mapped journeys (`Green`, `agencyId=0`, `51409` → `56009`; near-now
+  probe returned 5 scheduled-only journeys, `liveAnnotated=0`); (b)
+  read-only Metro Transit GTFS-RT capture (`svc.metrotransit.org/mtgtfs/*.pb`)
+  verified `PortableFeedDecoder == JvmFeedDecoder` across all 3 feeds
+  (`tripupdates.pb`, `vehiclepositions.pb`, `alerts.pb`), 706 distinct
+  TripUpdates (0 duplicates / OQ-6, 392 entity timestamps / M8, 706
+  `start_date`, 0 `start_time` with `hasFrequenciesTxt=false` / OQ-5,
+  662 `SCHEDULED` / 44 `CANCELED`), 27,376 StopTimeUpdates (100%
+  `stop_sequence`, 23,263 with both time+delay, 2,393 `SKIPPED`, 1,720
+  `NO_DATA`), 703/706 (99.58%) static `trip_id` match (3 unmatched:
+  `918985`, `919058`, `920722`), 652 vehicles, and 72 alerts (1 live
+  `ACCESSIBILITY_ISSUE`); OQ-1 CI Wasm browser test scope verified
+  (5 modules in run `48439910738`, expanded to 6 modules in #123).
 - Device verification: W-04 store seam done (#55) + production-host
   proof (#62); **first physical-device run recorded (#125, 10 Dec
   2026): BLU B160V, Android 14 / API 34, `:app:connectedDebugAndroidTest`
@@ -446,27 +462,30 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   squash-merge, prune after confirming. No direct pushes to master,
   no merging diverged branches without rebase + green CI. No laptop
   branch is pushed to the remote.
-- Local clone: re-sync is a Glenn-side / local-model step
-  (local-git work in the VM clone is stopped by an execution-risk
-  flag; the clone is not used for builds, diffs, or pushes).
+- Local clone: Glenn's local laptop clone (`c:\Metro IntelliTrip` +
+  secondary worktree `C:\Metro IntelliTrip-routing`) resynced cleanly
+  onto `origin/master` (9–10 Dec 2026). Local-git work in the VM clone
+  remains stopped by an execution-risk flag (the VM clone is not used
+  for builds, diffs, or pushes).
 
 ## Laptop-crew handoff queue
 
 - Plan V re-commission — Glenn's call (see Plan V above).
 - D5 cutover sign-off (Phase C STIDX v5 + app default) / D6 / D10
   decisions — Glenn's call (specs in `docs/reconciliation/specs/`).
-- Live API coverage test for the MOTIS provider against Transitous
-  (Transitous config coverage verified in REA pass 3; no live routed
-  query made yet).
+- Live API coverage test for the MOTIS provider against Transitous —
+  DONE (`#122` `2489add`; live routed query 9 Dec 2026 in
+  `docs/rea/rea-pass-3-2026-12-08.md`).
 - Read-only GTFS-RT content capture (absolute times vs delays,
-  NO_DATA/SKIPPED stops, trip-id mismatches) — REA pass 3 gap, opt-in
-  capture tests landed in #122; full coverage still open.
+  NO_DATA/SKIPPED stops, trip-id mismatches, OQ-1/OQ-5) — DONE (`#122`
+  `2489add`; live capture 9 Dec 2026 in
+  `docs/rea/rea-pass-3-2026-12-08.md`).
 - Device checklists W-01/W-02/W-06 remaining manual items (see #125;
-  splash eyeball moot, layers reverted).
-- QA attestation run on master (the latest committed receipt attests
-  `341c084`; the current head `961739f` has no receipt yet).
+  splash eyeball moot, layers reverted in #120).
+- QA attestation run on master — DONE (`docs/qa/runs/2026-12-10_961739f.json`,
+  97 suites / 892 tests, attesting latest code head `961739f` #126).
 - Laptop-work merge (overseen rebased-PR process, above).
-- Local-clone re-sync.
+- Local-clone re-sync — DONE (9–10 Dec 2026).
 - 16 KB ELF gate in CI (Gradle book G3; workflow-scope — Glenn's
   browser/laptop step).
 - SHA-pin CI actions (Git book G1 / Security S3 / QA Q6) — Glenn's
@@ -476,11 +495,10 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
 - https-only build check (Security S2) — Glenn's call.
 - #108 scorer fix (T3-m3) — MERGED (`16c8da4`); #109 data-sources
   honesty docs — MERGED (`9ce043b`).
-- D14 CI-gate half — workflow edit, laptop step; VM half landed in
-  #106. Spec: `docs/geo-glyph-pipeline.md` (CI-gate section).
-- Foundation refresh (Phase C/D) — this PR: memory.md, brain.md,
-  artifact-chain/CHAIN.md corrected to master `7d38849`; handoff
-  list at `docs/reconciliation/HANDOFF.md`; reconciliation log
-  updated (closeout + placements + exhaustion run).
+- D14 CI-gate half — DONE (`#121` `20fc9f9`; VM half landed in #106).
+  Spec: `docs/geo-glyph-pipeline.md` (CI-gate section).
+- Foundation refresh — DONE (refreshes `memory.md`, `brain.md`,
+  `artifact-chain/CHAIN.md`, `docs/blueprints/MP-05-planner.md`, and
+  `docs/reconciliation/HANDOFF.md` to `f9cccce` / `961739f`).
 - Atlas 0.5.0 bump + publish — Glenn's call (0.4.2 tagged
   `atlas-v0.4.2` → `71bbcec`, 8 Dec 2026).

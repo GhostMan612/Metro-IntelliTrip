@@ -1,8 +1,9 @@
 # MP-05 — Planner rebuild: full RAPTOR over STIDX v5
 
 **Lane:** A · **Size:** XL · **Status:** Phase A complete (contract + baseline,
-#67); Phase B engine implemented (`RaptorPlanner`, not yet the default);
-Phase C specified, not built.
+#67); Phase B complete (`RaptorPlanner` #119 + R5 half-headway #117 + parity
+gates & 10-pair live-feed OD corpus #126 — kept `internal`, not yet the app
+default); Phase C (STIDX v5 + cutover) specified, awaiting Glenn's D5 sign-off.
 **Decisions:** D5 scope locked by ADR-008
 (`docs/decisions/ADR-008-raptor-stidx-v5.md`); D1 (index format) resolved
 there as STIDX v5. ADR-007 hybrid topology stands.
@@ -116,31 +117,38 @@ change shape.
 
 - **Phase A (done, #67):** ADR-008, live-feed measurements,
   `PatternTable` internal contract + tests, zero behavior change.
-- **Phase B (engine landed, not cut over):** `RaptorPlanner` in
-  atlas-routing — round-based scans over `PatternTable`, closed-form
-  frequency boarding, footpath CSR from transfers/siblings with the
-  M10 buffer rules, step-free masks, cross-date search, per-round
-  journey representatives and the #42 Pareto contract, realtime
-  annotation post-pass. Kept internal; the app still constructs
-  `StaticNetworkPlanner` until Phase C. Tests: rounds bound, 3-transfer
-  chain the candidate planner caps, frequency, overnight, step-free,
-  realtime annotation, transfer-chain and fixture parity, on JVM and
-  in ChromeHeadless.
+- **Phase B (complete, internal, not cut over — #119, #117, #126):**
+  `RaptorPlanner` in `atlas-routing` — round-based scans over pre-compiled
+  `PatternTable` primitive arrays, closed-form frequency boarding + opt-in
+  R5 half-headway average-case mode (`averageCaseFrequencyBoarding: Boolean =
+  false`, #117), injectable `RaptorTimeAccessor` seam, per-round label
+  snapshots + pure-transit destination tracking, footpath CSR with `FootWalkModel`
+  (#72), `1.4x` transfer walk factor (#44), pathways (#64), `dropOffType`/step-free
+  alighting masks (#45), `TransferType.STAY_SEATED` + `blockId` continuation +
+  type-5 veto (#77), `#61` cross-date onward connections, per-origin-access
+  walking-axis Pareto (#42), and realtime annotation post-pass. Kept `internal`;
+  `AtlasHost.kt` still constructs `StaticNetworkPlanner` until Phase C + Glenn's
+  D5 cutover sign-off. Verified on JVM + WasmJs ChromeHeadless across all
+  acceptance gates 1–7 and a 10-pair live Metro Transit OD parity corpus (#126:
+  10/10 pairs exact earliest-arrival match to the second, `raptorRounds <=
+  maxTransfers + 1`, 0 strictly dominated results, warm latency median 130 ms /
+  p95 246 ms / max 396 ms vs `StaticNetworkPlanner` 298 ms / 517 ms / 988 ms).
 - **Phase C:** STIDX v5 writer/reader (pattern CSR, trip time columns with
   Float32 `shape_dist_traveled`, footpath section), v4→v5 reindex,
   cutover, gate 8.
 
 ## File map
 
-- `core/atlas-routing/src/commonMain/.../PatternTable.kt` (Phase A, exists)
-- `core/atlas-routing/src/commonMain/.../RaptorPlanner.kt` (Phase B, new)
+- `core/atlas-routing/src/commonMain/.../PatternTable.kt` (Phase A, #67)
+- `core/atlas-routing/src/commonMain/.../FrequencyBoarding.kt` (R5 half-headway, #117)
+- `core/atlas-routing/src/commonMain/.../RaptorPlanner.kt` (Phase B, #119/#117/#126)
 - `core/atlas-routing/src/commonMain/.../StaticNetworkPlanner.kt` (retained
-  as parity fallback until Phase C cutover)
+  as parity fallback + current app default until Phase C cutover)
 - `core/atlas-gtfs-static/src/commonMain/.../StopTimeIndex.kt` (Phase C v5)
 - `core/atlas-domain/.../StopTimeInterpolation.kt` (time inputs, unchanged)
-- Tests: golden OD corpus, rounds/Pareto/frequency/step-free/realtime
-  parity suites in `core/atlas-routing`, v5 round-trip + transcode tests in
-  `core/atlas-gtfs-static`.
+- Tests: `RaptorPlannerTest.kt` (JVM + WasmJs ChromeHeadless, Gates 1–7),
+  `RaptorLiveFeedParityTest.kt` (10-pair live-feed OD parity corpus, #126),
+  plus planned v5 round-trip + transcode tests in `core/atlas-gtfs-static`.
 
 ## Risks
 
