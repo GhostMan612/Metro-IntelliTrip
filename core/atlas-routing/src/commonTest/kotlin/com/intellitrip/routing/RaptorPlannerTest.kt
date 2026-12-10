@@ -256,6 +256,48 @@ class RaptorPlannerTest {
     }
 
     @Test
+    fun averageCaseModeUsesHalfHeadwayBoarding() = runTest {
+        // Template S1 08:00 -> S2 08:10, headway 10 min over 08:00-09:00.
+        // Planning at 08:01: earliest-arrival boards the 08:10 run; the
+        // average-case mode (R5 half-headway) expects 08:01 + 5 min = 08:06
+        // and shifts the arrival by the same delta.
+        val network = network(
+            stops = listOf(stop("S1", -93.0), stop("S2", -93.01)),
+            trips = listOf(trip("T1")),
+            times = listOf(
+                row("T1", 1, "S1", null, "08:00:00"),
+                row("T1", 2, "S2", "08:10:00", "08:10:00"),
+            ),
+            frequencies = listOf(
+                Frequency(
+                    TripKey(feedId, "T1"),
+                    GtfsServiceTime.parse("08:00:00"),
+                    GtfsServiceTime.parse("09:00:00"),
+                    600,
+                    null,
+                ),
+            ),
+        )
+        val request = request(GeoPoint(44.98, -93.0), GeoPoint(44.98, -93.01), 8, 1, maxTransfers = 0)
+
+        val earliest = journeys(RaptorPlanner(network, zone).plan(request))
+            .flatMap { it.legs }.filterIsInstance<Leg.Transit>().first()
+        assertEquals(LocalDateTime(2026, 10, 5, 8, 10).toInstant(zone), earliest.departure)
+        assertEquals(LocalDateTime(2026, 10, 5, 8, 20).toInstant(zone), earliest.arrival)
+
+        val average = journeys(
+            RaptorPlanner(network, zone, averageCaseFrequencyBoarding = true).plan(request),
+        ).flatMap { it.legs }.filterIsInstance<Leg.Transit>().first()
+        assertEquals(LocalDateTime(2026, 10, 5, 8, 6).toInstant(zone), average.departure)
+        assertEquals(LocalDateTime(2026, 10, 5, 8, 16).toInstant(zone), average.arrival)
+
+        // After the entry ends at the stop, the average-case mode offers no run.
+        val ended = RaptorPlanner(network, zone, averageCaseFrequencyBoarding = true)
+            .plan(request(GeoPoint(44.98, -93.0), GeoPoint(44.98, -93.01), 9, 5, maxTransfers = 0))
+        assertTrue(journeys(ended).isEmpty(), "no boarding after the frequency window ends")
+    }
+
+    @Test
     fun overnightServiceDayDoesNotWrapBackwards() = runTest {
         val network = network(
             stops = listOf(stop("S1", -93.0), stop("S2", -93.01)),
