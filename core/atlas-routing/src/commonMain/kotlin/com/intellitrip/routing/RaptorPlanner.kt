@@ -67,6 +67,16 @@ internal class RaptorPlanner(
     private val maxStopsPerEnd: Int = 12,
     override val providerId: String = "raptor",
     private val onNullTimeSkip: ((String) -> Unit)? = null,
+    /**
+     * Expected-case frequency boarding (R5 half-headway, see
+     * [averageCaseFrequencyDepartureTime]): when true, a frequency trip's
+     * boarding time is the expected wait (half a headway after the later of
+     * the ready time and the window start) instead of the next timetabled
+     * run. Intended for average-case analysis surfaces, not rider
+     * itineraries: the value can fall between real runs. Default false
+     * keeps earliest-arrival semantics exactly as before.
+     */
+    private val averageCaseFrequencyBoarding: Boolean = false,
 ) : RoutingProvider {
 
     /** Rounds executed by the most recent plan; the G3 gate asserts on it. */
@@ -421,6 +431,24 @@ internal class RaptorPlanner(
                 if (headway <= 0) continue
                 val windowStart = freq.startTime.secondsSinceServiceDayStart
                 val windowEnd = freq.endTime.secondsSinceServiceDayStart
+                val stopOffset = template - firstDeparture
+                if (averageCaseFrequencyBoarding) {
+                    val average = averageCaseFrequencyDepartureTime(
+                        earliestTime = labelSeconds,
+                        frequencyStartTimeAtStop = windowStart + stopOffset,
+                        frequencyEndTimeAtStop = windowEnd + stopOffset,
+                        headwaySeconds = headway,
+                    )
+                    if (average >= 0) {
+                        val delta = average - template
+                        val withinDomain = timeRange == null ||
+                            (timeRange.first + delta >= 0 && timeRange.second + delta <= GtfsServiceTime.MAX_SECONDS)
+                        if (withinDomain && best.beats(average, pos)) {
+                            best = BoardedRun(tripKey, times, delta, pos)
+                        }
+                    }
+                    continue
+                }
                 val base = windowStart - firstDeparture
                 val needed = labelSeconds - template - base
                 var n = if (needed <= 0) 0L else ceilDiv(needed.toLong(), headway.toLong())

@@ -39,11 +39,11 @@ package com.intellitrip.routing
  * (maximum) of the passenger's earliest possible boarding time at the stop
  * or the frequency entry's earliest possible arrival at the stop.
  *
- * Standalone only: no caller wires this in yet. The caller supplies the
+ * Standalone arithmetic over primitives: the caller supplies the
  * stop-offset-adjusted start/end times (R5 adds
  * `schedule.departures[stopPositionInPattern]` to the entry's raw
  * `startTimes`/`endTimes` itself; this function takes the adjusted values,
- * so it stays over primitives and needs no `TripSchedule`).
+ * so it needs no `TripSchedule`).
  *
  * This approach assumes no trip for this frequency entry leaves the first
  * stop of the pattern after `end_time`, which is different from the
@@ -60,6 +60,11 @@ package com.intellitrip.routing
  * @param headwaySeconds the headway of the frequency entry, in seconds.
  * @return clock time at which a passenger boards this frequency entry at
  *   this stop, or -1 if the entry has already ended at this stop.
+ *
+ * Used by `RaptorPlanner`'s average-case mode
+ * (`averageCaseFrequencyBoarding = true`) for expected-wait analysis; the
+ * default engine mode boards the next timetabled run instead, because a
+ * rider itinerary must name a real departure.
  */
 fun averageCaseFrequencyDepartureTime(
     earliestTime: Int,
