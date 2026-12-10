@@ -45,10 +45,14 @@ import kotlin.time.Duration.Companion.seconds
  * User-Agent is required) and no SLA. [HttpRoutingTransport] supplies the
  * User-Agent (`IntelliTrip/0.1 (https://github.com/GhostMan612/Metro-IntelliTrip)`).
  *
- * Coverage is UNVERIFIED: whether Twin Cities GTFS/GTFS-RT is actually in the
- * Transitous instance was not checked in REA pass 2. A MOTIS answer is only as
- * good as that instance's feed set; an empty result here proves nothing about
- * the local network.
+ * Coverage: Twin Cities GTFS static + GTFS-RT are verified in Transitous via
+ * Transitland Atlas (`feeds/us-mn.json`, REA pass 3) and confirmed live via
+ * [MotisLiveSmokeTest] against `https://api.transitous.org/api/v6/plan`.
+ * Transitous prefixes raw Metro Transit stop and trip IDs with its region tag
+ * (`us-mn-Minneapolis-St-Paul_<stopId>`, `<YYYYMMDD>_<HH:MM>_us-mn-Minneapolis-St-Paul_<tripId>`),
+ * which this adapter carries honestly inside feed-scoped keys without claiming
+ * local stop-table equivalence. Transitous remains volunteer best-effort; an
+ * empty result proves nothing about the local network.
  *
  * This does NOT settle RAPTOR D5. It is a remote-service provider behind the
  * existing [RoutingProvider] seam, not an engine decision.
