@@ -125,28 +125,22 @@ Generated files (SHA-256, recorded at build time):
 | `Noto Sans Bold/512-767.pbf` | 100,243 | `07b10fbca9c01dfb640ad122aa9640f84bb0a7690300213bf31b90bd8d666d82` |
 | `Noto Sans Bold/768-1023.pbf` | 74,389 | `c9dbfecd3517d0405a44a61a4b58c2eacf0986f056d68b524d8e0dc835b934c8` |
 
-## CI-gate half — SPEC ONLY (laptop step, not this PR)
+## CI-gate half — ACTIVE in `.github/workflows/ci.yml`
 
-The CI gate is a workflow edit and the token cannot touch
-`.github/workflows/*`, so the gate ships here as a spec, not as code.
-The laptop applies this exact diff to `.github/workflows/ci.yml`,
-inserting a step after "Validate QA receipts and emitter tests":
+The `Build and verify` job in `.github/workflows/ci.yml` runs the
+`Gate glyph fontstack (Geo D14)` step immediately after
+`Validate QA receipts and emitter tests`:
 
-```diff
-       - name: Validate QA receipts and emitter tests
-         run: |
-           python3 -m unittest discover -s scripts/qa -p "test_*.py"
-           python3 scripts/qa/emit_qa_run.py --validate docs/qa/runs
-+
-+      - name: Gate glyph fontstack (Geo D14)
-+        run: |
-+          for font in "Noto Sans Regular" "Noto Sans Bold"; do
-+            for range in 0-255 256-511 512-767 768-1023; do
-+              f="app/src/main/assets/glyphs/$font/$range.pbf"
-+              [ -s "$f" ] || { echo "missing or empty glyph file: $f" >&2; exit 1; }
-+            done
-+          done
-+          echo "glyph fontstack OK: 8 .pbf files present and non-empty"
+```yaml
+      - name: Gate glyph fontstack (Geo D14)
+        run: |
+          for font in "Noto Sans Regular" "Noto Sans Bold"; do
+            for range in 0-255 256-511 512-767 768-1023; do
+              f="app/src/main/assets/glyphs/$font/$range.pbf"
+              [ -s "$f" ] || { echo "missing or empty glyph file: $f" >&2; exit 1; }
+            done
+          done
+          echo "glyph fontstack OK: 8 .pbf files present and non-empty"
 ```
 
 The check fails the run if `app/src/main/assets/glyphs/` contains only
