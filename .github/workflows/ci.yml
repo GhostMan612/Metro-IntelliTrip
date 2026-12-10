@@ -63,7 +63,7 @@ jobs:
       - name: Wasm browser tests
         env:
           CHROME_BIN: /usr/bin/google-chrome
-        run: bash ./gradlew :core:atlas-offline:wasmJsBrowserTest :core:atlas-map-web:wasmJsBrowserTest :core:atlas-gtfs-realtime:wasmJsBrowserTest :core:atlas-web-spike:wasmJsBrowserTest :core:atlas-routing:wasmJsBrowserTest --console=plain
+        run: bash ./gradlew :core:atlas-offline:wasmJsBrowserTest :core:atlas-gtfs-static:wasmJsBrowserTest :core:atlas-map-web:wasmJsBrowserTest :core:atlas-gtfs-realtime:wasmJsBrowserTest :core:atlas-web-spike:wasmJsBrowserTest :core:atlas-routing:wasmJsBrowserTest --console=plain
 
       - name: Emit QA run receipt
         if: always()

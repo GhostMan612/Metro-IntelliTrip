@@ -7,8 +7,12 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `661653f` — docs: write the MP-05 planner blueprint (RAPTOR over STIDX v5) (#116), on top of `71bbcec` (#115). This snapshot update is carried by the REA pass-3 distill.
-- CI for #116: **success** (all three jobs green; run 48185836302).
+- **master:** `2489add` — test(live): opt-in Transitous + GTFS-RT capture
+  tests and OQ-1/OQ-5 verification (#122), on top of `20fc9f9` (#121).
+  This snapshot update is carried by the Wasm `PlatformFileStore`
+  durability change.
+- CI for #122: see the run recorded on the PR; the snapshot change is
+  docs/test only.
 
 ## Open pull requests and issues
 

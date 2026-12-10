@@ -75,6 +75,22 @@ private suspend fun persistManifestQuietly(feed: StaticFeed) {
 }
 
 /**
+ * Waits for the snapshot file store's launched IndexedDB writes to commit
+ * (transaction completion, not request success). Quota or storage failures
+ * become a visible status, never a crash: the in-memory snapshot stays
+ * usable for this session even when it could not be persisted.
+ */
+private suspend fun flushSnapshotWrites(session: ProductionSession) {
+    try {
+        session.fileStore.awaitDurableWrites()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        setStatus("Offline snapshot flush failed; this session keeps the loaded feed. ${e.message}", error = true)
+    }
+}
+
+/**
  * One live-feed session. The object is reused across background refreshes so
  * the realtime collectors and render loop keep pointing at the same state;
  * only [feed], [engine], [stops] and [shapeLines] are swapped atomically
@@ -82,6 +98,7 @@ private suspend fun persistManifestQuietly(feed: StaticFeed) {
  */
 private class ProductionSession(
     val store: StaticFeedSnapshotStore,
+    val fileStore: PlatformFileStore,
     val refresher: StaticFeedRefresher,
     var feed: StaticFeed,
     var engine: AtlasEngine,
@@ -368,7 +385,12 @@ private suspend fun runDemo(renderer: WebMapRenderer) {
 }
 
 private suspend fun runProduction(renderer: WebMapRenderer) {
-    val store = StaticFeedSnapshotStore(PlatformFileStore("atlas-web"))
+    // Hydrate the durable file store before any synchronous snapshot read:
+    // IndexedDB has no sync API, so open() is the documented bootstrap step
+    // (the store degrades to memory-only, logged, when IDB is unavailable).
+    val fileStore = PlatformFileStore("atlas-web")
+    fileStore.open()
+    val store = StaticFeedSnapshotStore(fileStore)
     val refresher = StaticFeedRefresher(
         feedId = WebProduction.feedId,
         sourceUrl = WebProduction.STATIC_GTFS_URL,
@@ -384,7 +406,7 @@ private suspend fun runProduction(renderer: WebMapRenderer) {
 
     var session: ProductionSession? = null
     if (cached != null) {
-        session = newSession(store, refresher, cached.feed)
+        session = newSession(store, fileStore, refresher, cached.feed)
         val age = cached.age.inWholeMinutes
         val stale = if (cached.stale) ", stale" else ""
         setStatus("Cached feed (${age} min old$stale). Checking for updates…")
@@ -392,7 +414,7 @@ private suspend fun runProduction(renderer: WebMapRenderer) {
         setStatus("Downloading Metro Transit GTFS. The first load is a full ZIP…")
         when (val outcome = refresher.refresh()) {
             is RefreshOutcome.Activated -> {
-                session = newSession(store, refresher, outcome.feed)
+                session = newSession(store, fileStore, refresher, outcome.feed)
                 setStatus("Live feed loaded · ${WebProduction.metadataLine(outcome.feed)}")
             }
 
@@ -411,6 +433,7 @@ private suspend fun runProduction(renderer: WebMapRenderer) {
     val active = session ?: return
     production = active
     persistManifestQuietly(active.feed)
+    flushSnapshotWrites(active)
     setStops(stopsJson(active.stops))
     setAlertsText("Loading service alerts…")
     setLive("Live feed connecting…")
@@ -425,6 +448,7 @@ private suspend fun runProduction(renderer: WebMapRenderer) {
 
 private fun newSession(
     store: StaticFeedSnapshotStore,
+    fileStore: PlatformFileStore,
     refresher: StaticFeedRefresher,
     feed: StaticFeed,
 ): ProductionSession {
@@ -435,6 +459,7 @@ private fun newSession(
     val anchor = WebProduction.anchorFor(feed)
     return ProductionSession(
         store = store,
+        fileStore = fileStore,
         refresher = refresher,
         feed = feed,
         engine = WebProduction.engineFor(network),
@@ -480,6 +505,7 @@ private suspend fun refreshInBackground(session: ProductionSession, announce: Bo
                 setStatus("Refreshed feed could not be loaded; keeping the previous one: ${e.message}", error = true)
             }
             persistManifestQuietly(session.feed)
+            flushSnapshotWrites(session)
         }
 
         is RefreshOutcome.NotModified -> {
