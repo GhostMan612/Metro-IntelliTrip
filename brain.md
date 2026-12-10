@@ -132,10 +132,11 @@ one-line status header (landed vs still-open):
    the call. Spec in-repo.
 3. **D10 traffic** — MnDOT research, then the call. Spec in-repo.
 4. **Device legs W-01/W-02/W-06 (manual)** — W-04 wasmJs durability is
-   done (#55/#62/#123) and BLU B160V 20/20 instrumented tests are
-   recorded (#125); interactive device checklists remain manual (splash
-   cold-start eyeball moot after #120). Checklists in-repo; results per
-   QA D15.
+   done (#55/#62/#123), and 20/20 instrumented + launch smoke runs are
+   recorded on BLU B160V API 34 (#125) and primary-target Motorola Moto
+   G (2025) API 36 (`9dc3283`, receipt `2026-12-10_9dc3283.json`);
+   interactive device checklists remain manual (splash cold-start
+   eyeball moot after #120). Checklists in-repo; results per QA D15.
 5. **Laptop-work merge** — overseen rebased-PR process ONLY (no
    laptop branch pushed; local clone + secondary worktree resynced onto
    `origin/master` 9–10 Dec 2026). No direct pushes to `master`, no

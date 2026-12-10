@@ -7,14 +7,16 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Head
 
-- **master:** `f9cccce` — docs: refresh REPO_STATE to master 961739f
-  (#127), on top of `961739f` (#126, latest code head: RAPTOR parity
-  gaps + live-feed OD parity corpus). This update carries the QA D15
-  receipt for `961739f` and refreshes the 4-file foundation + MP-05 /
-  HANDOFF docs.
-- CI for #127: **success** (run 48637021744, all three jobs green:
-  Build and verify, GTFS validator, Instrumented tests); CI for #126:
-  **success** (run 48556658738).
+- **master:** `9dc3283` — docs: refresh 4-file foundation + MP-05/HANDOFF
+  and add QA D15 receipt for 961739f (#128), on top of `f9cccce` (#127)
+  and `961739f` (#126, latest code head: RAPTOR parity gaps + live-feed
+  OD parity corpus). This update records primary-target physical-device
+  verification on Motorola Moto G (2025) (`moto g - 2025`, Android 16 /
+  API 36) and commits QA D15 receipt `2026-12-10_9dc3283.json`.
+- CI for #128: **success** (runs 48642742871 / 48642781344, all six
+  checks green: Build and verify, GTFS validator, Instrumented tests);
+  CI for #127: **success** (run 48637021744); CI for #126: **success**
+  (run 48556658738).
 
 ## Open pull requests and issues
 
@@ -59,7 +61,7 @@ verified parent head below; the snapshot commit itself is its child.
 
 ## Landed since the previous snapshot (`6638416`, #66)
 
-One line per merged PR, #24–#127 (titles read live via `gh pr view`;
+One line per merged PR, #24–#128 (titles read live via `gh pr view`;
 merge SHAs are the squash-merge commits on master unless noted).
 PRs #1–#23 predate this reconciliation (Nov 2026).
 
@@ -266,6 +268,8 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
 - #126 `fix(routing): close RAPTOR parity gaps and add live-feed OD
   parity corpus (MP-05)` — `961739f`.
 - #127 `docs: refresh REPO_STATE to master 961739f` — `f9cccce`.
+- #128 `docs: refresh 4-file foundation + MP-05/HANDOFF and add QA D15
+  receipt for 961739f` — `9dc3283`.
 
 ## Key open decisions
 
@@ -331,13 +335,14 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   `scripts/qa/emit_qa_run.py`; CI validates committed receipts and
   uploads a fresh `qa-run-receipt` artifact per run (never
   auto-commits to `master`). Latest committed receipt
-  `2026-12-10_961739f.json` (status `pass`, local trigger, 97 suites,
-  892 tests, 0 failed, 0 skipped, commit `961739f`, PR #126 — the
-  latest code head, since #127 was docs-only; full local `test` +
-  `jvmTest` with the live Metro Transit GTFS fixture + 6-module WasmJs
-  ChromeHeadless + `lint` + `assembleDebug` + `:sample:host:run`).
-  Previous receipt `2026-12-08_341c084.json` (56 suites, 426 tests,
-  PR #114) is preserved as historical evidence.
+  `2026-12-10_9dc3283.json` (status `pass`, local trigger, 97 suites,
+  892 tests, 0 failed, 0 skipped, commit `9dc3283`, PR #128 — carrying
+  primary-target Motorola Moto G (2025) Android 16 / API 36 20/20
+  `:app:connectedDebugAndroidTest` + cold-launch smoke attestation
+  alongside the full local JVM/real-feed/6-module WasmJs results).
+  Previous receipts `2026-12-10_961739f.json` (97 suites, 892 tests,
+  PR #128) and `2026-12-08_341c084.json` (56 suites, 426 tests, PR #114)
+  are preserved as historical evidence.
 - **Plan U — complete (#65).** CI branch filters removed: `push`
   and `pull_request` trigger on every ref (plus
   `workflow_dispatch`), so non-master-base PRs get CI.
@@ -447,10 +452,18 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   `ACCESSIBILITY_ISSUE`); OQ-1 CI Wasm browser test scope verified
   (5 modules in run `48439910738`, expanded to 6 modules in #123).
 - Device verification: W-04 store seam done (#55) + production-host
-  proof (#62); **first physical-device run recorded (#125, 10 Dec
-  2026): BLU B160V, Android 14 / API 34, `:app:connectedDebugAndroidTest`
-  20/20 passed on master `0e2e735`, launch smoke clean.**
-  W-01/W-02/W-06 checklists partially evidenced by #125 (see
+  proof (#62) + wasmJs durable IndexedDB `PlatformFileStore` (#123);
+  **two physical-device runs recorded:** (1) BLU B160V, Android 14 /
+  API 34, `:app:connectedDebugAndroidTest` 20/20 passed on master
+  `0e2e735`, launch smoke clean (#125, 9 Dec 2026); (2) **primary-target
+  Motorola Moto G (2025)** (`moto g - 2025`, Android 16 / API 36,
+  `arm64-v8a`), `:app:connectedDebugAndroidTest` **20/20 passed** in
+  28.23 s (`AtlasHostInstrumentedTest` 8, `RiderSurfaceInstrumentedTest`
+  6, `RotationStateInstrumentedTest` 6) + cold-launch smoke clean
+  (`Status: ok`, `LaunchState: COLD`, `TotalTime: 4262 ms`, zero
+  `AndroidRuntime:E` crashes) on master `9dc3283` (10 Dec 2026,
+  receipt `2026-12-10_9dc3283.json`).
+  W-01/W-02/W-06 checklists partially evidenced by these runs (see
   `docs/reconciliation/specs/device-verification-checklists.md`);
   still manual: backgrounding/GPS/glide, stale dimming, offline
   MBTiles restart, circulator, TalkBack, audible cue, ride-along,
@@ -480,10 +493,13 @@ PRs #1–#23 predate this reconciliation (Nov 2026).
   NO_DATA/SKIPPED stops, trip-id mismatches, OQ-1/OQ-5) — DONE (`#122`
   `2489add`; live capture 9 Dec 2026 in
   `docs/rea/rea-pass-3-2026-12-08.md`).
-- Device checklists W-01/W-02/W-06 remaining manual items (see #125;
-  splash eyeball moot, layers reverted in #120).
-- QA attestation run on master — DONE (`docs/qa/runs/2026-12-10_961739f.json`,
-  97 suites / 892 tests, attesting latest code head `961739f` #126).
+- Device checklists W-01/W-02/W-06 remaining manual items (20/20
+  instrumented + cold-launch smoke passed on BLU B160V API 34 in #125
+  and primary-target Motorola Moto G 2025 API 36 on `9dc3283`; splash
+  eyeball moot, layers reverted in #120).
+- QA attestation run on master — DONE (`docs/qa/runs/2026-12-10_9dc3283.json`,
+  97 suites / 892 tests + Moto G 2025 API 36 attestation; prior code-head
+  receipt `2026-12-10_961739f.json` also committed).
 - Laptop-work merge (overseen rebased-PR process, above).
 - Local-clone re-sync — DONE (9–10 Dec 2026).
 - 16 KB ELF gate in CI (Gradle book G3; workflow-scope — Glenn's
