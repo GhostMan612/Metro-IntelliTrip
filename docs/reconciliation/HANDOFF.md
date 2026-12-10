@@ -105,9 +105,7 @@ work needs Glenn's browser or a workflow-scope token.
 - **T1-m1 (STIDX time dimension):** deferred to RAPTOR (D5).
 - **T1-m8 (off-device build / `.db.gz` shipping):** architecture
   divergence, not a bug. No build proposed.
-- **OQ-1 (CI runs wasmJs/Karma tests?):** still unverified — needs a
-  CI log read. **OQ-5 (frequency TripUpdates `start_time`?):**
-  still untested.
+- **OQ-1 (CI runs wasmJs/Karma tests?):** **VERIFIED (9 Dec 2026, CI run `48439910738`).** `test jvmTest` executes JVM/Android unit tasks only (143 actionable tasks, no Karma); `.github/workflows/ci.yml:53-56` runs a dedicated `Wasm browser tests` step (`CHROME_BIN=/usr/bin/google-chrome`) executing `wasmJsBrowserTest` across the 5 browser-tested modules (`atlas-offline`, `atlas-map-web`, `atlas-gtfs-realtime`, `atlas-web-spike`, `atlas-routing`; 91 actionable tasks). **OQ-5 (frequency TripUpdates `start_time`?):** **VERIFIED (9 Dec 2026 live capture).** Live Metro Transit `gtfs.zip` has no `frequencies.txt` (`hasFrequenciesTxt=false`) and `tripupdates.pb` carried `0/706` `start_time` values (`GtfsRealtimeLiveCaptureTest`; details in `docs/rea/rea-pass-3-2026-12-08.md`), so the `±60 s` frequency run-start strictness never over-rejects live Metro Transit updates.
 
 ## Notes
 - The audit-diff sweep's "stale-spec" note on
