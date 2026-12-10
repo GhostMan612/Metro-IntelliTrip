@@ -5,14 +5,17 @@ package com.intellitrip.routing
 import com.intellitrip.contracts.FreshnessMetadata
 import com.intellitrip.contracts.ProviderResult
 import com.intellitrip.contracts.RoutingProvider
+import com.intellitrip.domain.Frequency
 import com.intellitrip.domain.GeoMath
 import com.intellitrip.domain.GeoPoint
 import com.intellitrip.domain.GtfsServiceTime
 import com.intellitrip.domain.JourneyOption
 import com.intellitrip.domain.Leg
+import com.intellitrip.domain.Pathway
 import com.intellitrip.domain.RealtimeStatus
 import com.intellitrip.domain.ScheduleRelationship
 import com.intellitrip.domain.ServiceCalendar
+import com.intellitrip.domain.ServiceKey
 import com.intellitrip.domain.Stop
 import com.intellitrip.domain.StopKey
 import com.intellitrip.domain.StopTime
@@ -39,6 +42,16 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
 /**
+ * Injectable timetable-row seam for [RaptorPlanner] (MP-05 / ADR-008).
+ *
+ * Defaults to static interpolated stop times today; future predicted-time
+ * rounds can plug in here without rewriting the RAPTOR engine.
+ */
+internal fun interface RaptorTimeAccessor {
+    fun timesFor(tripKey: TripKey): List<StopTime>
+}
+
+/**
  * Round-based RAPTOR planner over the pattern-grouped network (D5 Phase B;
  * see `docs/blueprints/MP-05-planner.md` and ADR-008).
  *
@@ -48,16 +61,15 @@ import kotlinx.datetime.toLocalDateTime
  * search-time top-N cutoff. Frequency trips board by closed-form headway
  * arithmetic (no run materialization). Footpaths relax between rounds.
  *
- * Labels are the standard RAPTOR running-best set: `best[stop]` is the
- * earliest arrival over all rounds so far, and `achievedRound[stop]`
- * records which round produced it, so a stop reached in round 1 stays
- * boardable in round 3 and the parent chain reconstructs exactly.
+ * Each origin access stop runs its own lightweight label pass over the
+ * pre-compiled pattern columns so a long direct walk to a downstream stop
+ * never suppresses a shorter-walk transfer chain on the walking Pareto axis.
  *
  * Kept internal and off the default path in Phase B: the app still
  * constructs [StaticNetworkPlanner] until Phase C cutover proves parity.
  *
- * @property lastRounds rounds executed by the most recent plan; the G3 gate
- *   asserts on it (never read by production code).
+ * @property lastRounds maximum rounds executed by any origin pass in the most
+ *   recent plan; the G3 gate asserts on it (never read by production code).
  */
 internal class RaptorPlanner(
     private val network: RoutingNetwork,
@@ -77,6 +89,7 @@ internal class RaptorPlanner(
      * keeps earliest-arrival semantics exactly as before.
      */
     private val averageCaseFrequencyBoarding: Boolean = false,
+    private val timeAccessor: RaptorTimeAccessor? = null,
 ) : RoutingProvider {
 
     /** Rounds executed by the most recent plan; the G3 gate asserts on it. */
@@ -90,13 +103,120 @@ internal class RaptorPlanner(
     private val timesMemo = HashMap<TripKey, List<StopTime>>()
 
     private fun timesOf(tripKey: TripKey): List<StopTime> = timesMemo.getOrPut(tripKey) {
-        interpolateStopTimes(network.stopTimesFor(tripKey)) { stopKey ->
-            network.stopsByKey[stopKey]?.location
-        }.stopTimes
+        val raw = timeAccessor?.timesFor(tripKey)
+            ?: interpolateStopTimes(network.stopTimesFor(tripKey)) { stopKey ->
+                network.stopsByKey[stopKey]?.location
+            }.stopTimes
+        if (isSortedBySequence(raw)) raw else raw.sortedBy { it.stopSequence }
     }
 
-    private val patternTable: PatternTable by lazy {
-        PatternTable.build(network.trips, network.trips.flatMap { timesOf(it.key) })
+    private fun isSortedBySequence(rows: List<StopTime>): Boolean {
+        for (i in 1 until rows.size) {
+            if (rows[i].stopSequence < rows[i - 1].stopSequence) return false
+        }
+        return true
+    }
+
+    private class CompiledTrip(
+        val trip: Trip,
+        val arrivals: IntArray,
+        val departures: IntArray,
+        val sequences: IntArray,
+        val pickupTypes: IntArray,
+        val dropOffTypes: IntArray,
+        val firstDeparture: Int,
+        val minTime: Int,
+        val maxTime: Int,
+        val hasTimeRange: Boolean,
+        val frequencies: List<Frequency>,
+        val hasScheduleBasedFrequency: Boolean,
+    )
+
+    private class CompiledPattern(
+        val pattern: RoutePattern,
+        val trips: Array<CompiledTrip>,
+    )
+
+    private class CompiledIndex(
+        val table: PatternTable,
+        val patterns: Array<CompiledPattern>,
+        val explicitStaySeated: Set<Pair<TripKey, TripKey>>,
+        val staySeatedVetoes: Set<Pair<TripKey, TripKey>>,
+    )
+
+    private val compiled: CompiledIndex by lazy { buildCompiledIndex() }
+
+    private fun buildCompiledIndex(): CompiledIndex {
+        val table = PatternTable.build(network.trips, network.trips.flatMap { timesOf(it.key) })
+        val patterns = Array(table.patterns.size) { patternId ->
+            val pattern = table.patterns[patternId]
+            val stopCount = pattern.stopKeys.size
+            val compiledTrips = ArrayList<CompiledTrip>(table.tripKeysByPattern[patternId].size)
+            for (tripKey in table.tripKeysByPattern[patternId]) {
+                val trip = network.tripsByKey[tripKey] ?: continue
+                val rows = timesOf(tripKey)
+                if (rows.size != stopCount) continue
+                val arrivals = IntArray(stopCount)
+                val departures = IntArray(stopCount)
+                val sequences = IntArray(stopCount)
+                val pickupTypes = IntArray(stopCount)
+                val dropOffTypes = IntArray(stopCount)
+                var minTime = Int.MAX_VALUE
+                var maxTime = Int.MIN_VALUE
+                var stopMismatch = false
+                for (i in 0 until stopCount) {
+                    val row = rows[i]
+                    if (row.stopKey != pattern.stopKeys[i]) {
+                        stopMismatch = true
+                        break
+                    }
+                    val arr = (row.arrivalTime ?: row.departureTime)?.secondsSinceServiceDayStart ?: NO_TIME
+                    val dep = (row.departureTime ?: row.arrivalTime)?.secondsSinceServiceDayStart ?: NO_TIME
+                    arrivals[i] = arr
+                    departures[i] = dep
+                    sequences[i] = row.stopSequence
+                    pickupTypes[i] = row.pickupType ?: -1
+                    dropOffTypes[i] = row.dropOffType ?: -1
+                    row.arrivalTime?.secondsSinceServiceDayStart?.let { s ->
+                        if (s < minTime) minTime = s
+                        if (s > maxTime) maxTime = s
+                    }
+                    row.departureTime?.secondsSinceServiceDayStart?.let { s ->
+                        if (s < minTime) minTime = s
+                        if (s > maxTime) maxTime = s
+                    }
+                }
+                if (stopMismatch) continue
+                val freqs = network.frequenciesByTrip[tripKey].orEmpty()
+                compiledTrips += CompiledTrip(
+                    trip = trip,
+                    arrivals = arrivals,
+                    departures = departures,
+                    sequences = sequences,
+                    pickupTypes = pickupTypes,
+                    dropOffTypes = dropOffTypes,
+                    firstDeparture = if (stopCount > 0) departures[0] else NO_TIME,
+                    minTime = minTime,
+                    maxTime = maxTime,
+                    hasTimeRange = minTime <= maxTime,
+                    frequencies = freqs,
+                    hasScheduleBasedFrequency = freqs.any { it.isScheduleBased },
+                )
+            }
+            CompiledPattern(pattern, compiledTrips.toTypedArray())
+        }
+        val explicitStaySeated = HashSet<Pair<TripKey, TripKey>>()
+        val staySeatedVetoes = HashSet<Pair<TripKey, TripKey>>()
+        for (transfer in network.transfers) {
+            val fromTrip = transfer.fromTripKey ?: continue
+            val toTrip = transfer.toTripKey ?: continue
+            when (transfer.type) {
+                TransferType.STAY_SEATED -> explicitStaySeated += (fromTrip to toTrip)
+                TransferType.STAY_SEATED_NOT_ALLOWED -> staySeatedVetoes += (fromTrip to toTrip)
+                else -> Unit
+            }
+        }
+        return CompiledIndex(table, patterns, explicitStaySeated, staySeatedVetoes)
     }
 
     override suspend fun plan(request: TripPlanRequest): ProviderResult<List<JourneyOption>> {
@@ -120,6 +240,7 @@ internal class RaptorPlanner(
         updates: List<TripUpdate>,
         checkCancelled: () -> Unit,
     ): ProviderResult<List<JourneyOption>> {
+        lastRounds = 0
         val earliest = request.departAt ?: Clock.System.now() + 60.seconds
         val originStops = nearestStops(request.origin, request.maxWalkMeters, checkCancelled)
         val destinationStops = nearestStops(request.destination, request.maxWalkMeters, checkCancelled)
@@ -131,26 +252,66 @@ internal class RaptorPlanner(
             }
             return ProviderResult.PartialResult(emptyList(), missing, freshness())
         }
-        val horizonEnd = earliest + (departureWindowMinutes * 60).seconds
+
+        val accessPoints = originStops.mapNotNull { stop ->
+            if (!stepFreeAllowsStop(stop.key, request)) return@mapNotNull null
+            val meters = haversineMeters(request.origin, stop.location)
+            val walkSeconds = FootWalkModel.walkSeconds(meters, request.walkSpeedMetersPerSecond).toInt()
+            AccessPoint(stop, meters, walkSeconds)
+        }
+        val eligibleDestinations = destinationStops.filter { stepFreeAllowsStop(it.key, request) }
+        if (accessPoints.isEmpty() || eligibleDestinations.isEmpty()) {
+            return ProviderResult.Success(emptyList(), freshness())
+        }
+
+        val destinationByKey = eligibleDestinations.associateBy { it.key }
+        val footpaths = footpathsFor(request)
+        val allServiceKeys = network.trips.mapTo(HashSet()) { it.serviceKey }
         val departDate = earliest.toLocalDateTime(effectiveZone).date
-        val options = listOf(
+        val searchDates = listOf(
             departDate.minus(1, DateTimeUnit.DAY),
             departDate,
             departDate.plus(1, DateTimeUnit.DAY),
-        ).flatMap { serviceDate ->
-            searchOnce(request, originStops, destinationStops, serviceDate, earliest, horizonEnd, updates, checkCancelled)
-        }.distinctBy { physicalJourneyKey(it) }
+        )
+        val activeServicesByDate = HashMap<LocalDate, Set<ServiceKey>>(4)
+        for (date in searchDates + departDate.plus(2, DateTimeUnit.DAY)) {
+            activeServicesByDate[date] = calendar.servicesOn(date, allServiceKeys)
+        }
+
+        val rawOptions = ArrayList<JourneyOption>()
+        for (serviceDate in searchDates) {
+            val activeToday = activeServicesByDate[serviceDate].orEmpty()
+            if (activeToday.isEmpty()) continue
+            val nextServiceDate = serviceDate.plus(1, DateTimeUnit.DAY)
+            val activeNext = activeServicesByDate[nextServiceDate].orEmpty()
+            for (access in accessPoints) {
+                rawOptions += searchForOrigin(
+                    request = request,
+                    access = access,
+                    destinationByKey = destinationByKey,
+                    footpaths = footpaths,
+                    serviceDate = serviceDate,
+                    nextServiceDate = nextServiceDate,
+                    activeToday = activeToday,
+                    activeNext = activeNext,
+                    earliest = earliest,
+                    updates = updates,
+                    checkCancelled = checkCancelled,
+                )
+            }
+        }
         checkCancelled()
-        val sorted = options.sortedBy { it.arrival }
+
+        val deduped = rawOptions.distinctBy { physicalJourneyKey(it) }.sortedBy { it.arrival }
         val arriveBy = request.arriveBy
         if (arriveBy != null) {
-            val feasible = sorted.filter { it.arrival <= arriveBy }
-            if (feasible.isEmpty() && sorted.isNotEmpty()) {
+            val feasible = deduped.filter { it.arrival <= arriveBy }
+            if (feasible.isEmpty() && deduped.isNotEmpty()) {
                 return ProviderResult.PartialResult(emptyList(), listOf("arrive-by-unachievable"), freshness())
             }
             return ProviderResult.Success(selectParetoOptimal(feasible, maxJourneys), freshness())
         }
-        return ProviderResult.Success(selectParetoOptimal(sorted, maxJourneys), freshness())
+        return ProviderResult.Success(selectParetoOptimal(deduped, maxJourneys), freshness())
     }
 
     private fun freshness(): FreshnessMetadata = FreshnessMetadata(
@@ -161,29 +322,31 @@ internal class RaptorPlanner(
     )
 
     // -----------------------------------------------------------------------
-    // One service-date search
+    // One (serviceDate, accessStop) RAPTOR pass
     // -----------------------------------------------------------------------
 
-    private class AccessPoint(val stop: Stop, val walkSeconds: Int)
+    private class AccessPoint(val stop: Stop, val meters: Double, val walkSeconds: Int)
 
     private class BoardedRun(
-        val tripKey: TripKey,
-        val times: List<StopTime>,
+        val compiledTrip: CompiledTrip,
         val delta: Int,
         val boardPos: Int,
+        val boardDepartureInFrame: Int,
+        val boardPrevRound: Int,
+        val rideServiceDate: LocalDate,
+        val anchorOffset: Int,
     ) {
-        fun departureAt(pos: Int): Int? {
-            val row = times.getOrNull(pos) ?: return null
-            val base = (row.departureTime ?: row.arrivalTime)?.secondsSinceServiceDayStart ?: return null
-            return base + delta
+        fun departureAt(pos: Int): Int {
+            val base = compiledTrip.departures[pos]
+            return if (base == NO_TIME) NO_TIME else base + delta
         }
     }
 
-    /** True when [departure] at [pos] beats the currently boarded run. */
-    private fun BoardedRun?.beats(departure: Int, pos: Int): Boolean {
+    /** True when [departureInFrame] at [pos] beats the currently boarded run. */
+    private fun BoardedRun?.beats(departureInFrame: Int, pos: Int): Boolean {
         if (this == null) return true
-        val existing = departureAt(pos) ?: return true
-        return departure < existing
+        val existing = departureAt(pos)
+        return existing == NO_TIME || departureInFrame < existing
     }
 
     private sealed interface ParentStep {
@@ -195,12 +358,15 @@ internal class RaptorPlanner(
             val arrivalSeconds: Int,
             val boardSequence: Int,
             val alightSequence: Int,
+            val prevRound: Int,
+            val rideServiceDate: LocalDate,
         ) : ParentStep
 
         class Foot(
             val fromStop: StopKey,
             val toStop: StopKey,
             val walkSeconds: Int,
+            val fromRide: Ride,
         ) : ParentStep
     }
 
@@ -208,270 +374,459 @@ internal class RaptorPlanner(
         /** Earliest label overall (access, transit, footpath) — used for boarding. */
         val best = HashMap<StopKey, Int>()
         val achievedRound = HashMap<StopKey, Int>()
+
         /**
-         * Best transit arrival per round, for journey reporting: round k is a
-         * journey with k legs (k-1 transfers), so one representative per
-         * transfer count survives even when a later round reaches the same
-         * stop at the same time (its walking profile can still differ, and
-         * #42 Pareto runs over all of them at the end).
+         * Earliest pure-transit alighting per round (never overwritten by
+         * footpaths), so destination egress always starts at a real transit
+         * alighting stop.
          */
-        val roundArrival = Array(rounds + 1) { HashMap<StopKey, Int>() }
+        val roundTransitArrival = Array(rounds + 1) { HashMap<StopKey, Int>() }
+        val roundTransitParent = Array(rounds + 1) { HashMap<StopKey, ParentStep.Ride>() }
+
+        /** Winning parent (transit Ride or post-transit Foot) per round. */
         val parents = Array(rounds + 1) { HashMap<StopKey, ParentStep>() }
     }
 
-    private fun searchOnce(
+    private fun searchForOrigin(
         request: TripPlanRequest,
-        originStops: List<Stop>,
-        destinationStops: List<Stop>,
+        access: AccessPoint,
+        destinationByKey: Map<StopKey, Stop>,
+        footpaths: Map<StopKey, List<FootEdge>>,
         serviceDate: LocalDate,
+        nextServiceDate: LocalDate,
+        activeToday: Set<ServiceKey>,
+        activeNext: Set<ServiceKey>,
         earliest: Instant,
-        horizonEnd: Instant,
         updates: List<TripUpdate>,
         checkCancelled: () -> Unit,
     ): List<JourneyOption> {
         checkCancelled()
+        val index = compiled
+        val table = index.table
+        val originOrdinal = table.stopOrdinal(access.stop.key)
+        if (originOrdinal < 0) return emptyList()
+
         val zone = effectiveZone
         val dayStart = GtfsServiceTime.instantOn(0, serviceDate, zone)
-        val earliestSeconds = maxOf(0L, (earliest - dayStart).inWholeSeconds).toInt()
+        val nextDayStart = GtfsServiceTime.instantOn(0, nextServiceDate, zone)
+        val nextDateAnchorDeltaSeconds = (nextDayStart - dayStart).inWholeSeconds.toInt()
+        val windowSeconds = (departureWindowMinutes * 60L).toInt()
+        val rawEarliestSeconds = (earliest - dayStart).inWholeSeconds.toInt()
+        val firstLegHorizonSeconds = ((earliest + windowSeconds.seconds) - dayStart).inWholeSeconds.toInt()
+        if (firstLegHorizonSeconds < 0) return emptyList()
+
         val maxTransfers = request.maxTransfers ?: 1
         val rounds = maxTransfers + 1
         val state = SearchState(rounds)
 
-        val accessByStop = LinkedHashMap<StopKey, AccessPoint>()
-        for (stop in originStops) {
-            if (!stepFreeAllowsStop(stop.key, request)) continue
-            val walkSeconds = (haversineMeters(request.origin, stop.location) / request.walkSpeedMetersPerSecond)
-                .toInt().coerceAtLeast(0)
-            accessByStop[stop.key] = AccessPoint(stop, walkSeconds)
-        }
-        if (accessByStop.isEmpty()) return emptyList()
-        for ((stopKey, access) in accessByStop) {
-            // The rider is AT the stop after the access walk, so the initial
-            // boardable label is the departure instant plus that walk.
-            state.best[stopKey] = earliestSeconds + access.walkSeconds
-            state.achievedRound[stopKey] = 0
-        }
+        val initialBoardSeconds = maxOf(0, rawEarliestSeconds + access.walkSeconds)
+        state.best[access.stop.key] = initialBoardSeconds
+        state.achievedRound[access.stop.key] = 0
 
-        val destinationKeys = destinationStops.map { it.key }.toSet()
-        val footpaths = footpathsFor(request)
-        val reachable = HashSet<StopKey>(accessByStop.keys)
+        val reachable = HashSet<StopKey>()
+        reachable += access.stop.key
 
-        lastRounds = 0
+        var originRounds = 0
         for (round in 1..rounds) {
             checkCancelled()
             val marked = reachable.toList()
             if (marked.isEmpty()) break
-            lastRounds = round
+            originRounds = round
             reachable.clear()
+
+            // Snapshot previous-round labels so intra-round pattern updates
+            // never allow k+1 transit legs to sneak into round k.
+            val prevBest = HashMap(state.best)
+            val prevAchievedRound = HashMap(state.achievedRound)
+
             val patterns = LinkedHashSet<Int>()
             for (stop in marked) {
-                val ordinal = patternTable.stopOrdinal(stop)
+                val ordinal = table.stopOrdinal(stop)
                 if (ordinal < 0) continue
-                for (i in patternTable.stopPatternOffsets[ordinal] until patternTable.stopPatternOffsets[ordinal + 1]) {
-                    patterns += patternTable.stopPatterns[i]
+                for (i in table.stopPatternOffsets[ordinal] until table.stopPatternOffsets[ordinal + 1]) {
+                    patterns += table.stopPatterns[i]
                 }
             }
+            val transitImproved = HashSet<StopKey>()
             for (patternId in patterns) {
                 checkCancelled()
-                scanPattern(patternId, round, serviceDate, request, state, reachable)
+                scanPattern(
+                    compiledPattern = index.patterns[patternId],
+                    round = round,
+                    serviceDate = serviceDate,
+                    nextServiceDate = nextServiceDate,
+                    nextDateAnchorDeltaSeconds = nextDateAnchorDeltaSeconds,
+                    activeToday = activeToday,
+                    activeNext = activeNext,
+                    firstLegHorizonSeconds = firstLegHorizonSeconds,
+                    windowSeconds = windowSeconds,
+                    request = request,
+                    prevBest = prevBest,
+                    prevAchievedRound = prevAchievedRound,
+                    state = state,
+                    transitImproved = transitImproved,
+                )
             }
-            val improved = state.best.keys.filter { state.achievedRound[it] == round }.toList()
-            for (stop in improved) {
-                val seconds = state.best.getValue(stop)
-                for (edge in footpaths[stop].orEmpty()) {
-                    if (!stepFreeAllowsStop(edge.target, request)) continue
-                    val candidate = seconds + edge.seconds
-                    val footParent = ParentStep.Foot(stop, edge.target, edge.seconds)
-                    if (candidate < (state.roundArrival[round][edge.target] ?: Int.MAX_VALUE)) {
-                        state.roundArrival[round][edge.target] = candidate
-                        state.parents[round][edge.target] = footParent
-                    }
-                    val current = state.best[edge.target] ?: Int.MAX_VALUE
-                    if (candidate < current) {
-                        state.best[edge.target] = candidate
-                        state.achievedRound[edge.target] = round
-                        state.parents[round][edge.target] = footParent
-                        reachable += edge.target
-                    }
-                }
-            }
-        }
+            reachable.addAll(transitImproved)
 
-        val arrivals = buildList {
-            for (round in 1..rounds) {
-                for (destination in destinationKeys) {
-                    val seconds = state.roundArrival[round][destination] ?: continue
-                    val arrivalInstant = GtfsServiceTime.instantOn(seconds, serviceDate, zone) +
-                        (haversineMeters(
-                            network.stopsByKey[destination]?.location ?: request.destination,
-                            request.destination,
-                        ) / request.walkSpeedMetersPerSecond).toInt().seconds
-                    if (arrivalInstant > horizonEnd) continue
-                    add(Arrival(destination, round, arrivalInstant))
+            // Relax footpaths only from stops newly improved by transit in this
+            // round, so footpaths never chain (Foot -> Foot).
+            if (round < rounds) {
+                for (stop in transitImproved) {
+                    val ride = state.roundTransitParent[round][stop] ?: continue
+                    val arrivalInFrame = state.roundTransitArrival[round][stop] ?: continue
+                    for (edge in footpaths[stop].orEmpty()) {
+                        if (!stepFreeAllowsStop(edge.target, request)) continue
+                        val candidate = arrivalInFrame + edge.seconds
+                        val current = state.best[edge.target] ?: Int.MAX_VALUE
+                        if (candidate < current) {
+                            state.best[edge.target] = candidate
+                            state.achievedRound[edge.target] = round
+                            state.parents[round][edge.target] = ParentStep.Foot(stop, edge.target, edge.seconds, ride)
+                            reachable += edge.target
+                        }
+                    }
                 }
             }
         }
-        if (arrivals.isEmpty()) return emptyList()
-        return arrivals.sortedBy { it.arrivalInstant }
-            .take(maxJourneys * 3)
-            .mapNotNull { arrival ->
-                buildJourney(arrival, state, accessByStop, destinationStops, request, serviceDate, updates, checkCancelled)
+        if (originRounds > lastRounds) lastRounds = originRounds
+
+        val journeys = ArrayList<JourneyOption>()
+        for (round in 1..rounds) {
+            val roundArrivals = state.roundTransitArrival[round]
+            if (roundArrivals.isEmpty()) continue
+            for ((destinationKey, destinationStop) in destinationByKey) {
+                val secondsInFrame = roundArrivals[destinationKey] ?: continue
+                val journey = buildJourney(
+                    destinationStop = destinationStop,
+                    round = round,
+                    state = state,
+                    access = access,
+                    request = request,
+                    updates = updates,
+                    checkCancelled = checkCancelled,
+                ) ?: continue
+                // Guard against stale prior-day searches: first leg must depart
+                // at or after the rider's arrival at the boarding stop and
+                // within the departure window.
+                val firstTransit = journey.legs.filterIsInstance<Leg.Transit>().firstOrNull() ?: continue
+                val firstReady = earliest + access.walkSeconds.seconds
+                if (firstTransit.departure < firstReady) continue
+                if (firstTransit.departure > earliest + windowSeconds.seconds) continue
+                if (secondsInFrame >= 0) {
+                    journeys += journey
+                }
             }
+        }
+        return journeys
     }
-
-    private class Arrival(val stop: StopKey, val round: Int, val arrivalInstant: Instant)
 
     // -----------------------------------------------------------------------
     // Pattern scan
     // -----------------------------------------------------------------------
 
     private fun scanPattern(
-        patternId: Int,
+        compiledPattern: CompiledPattern,
         round: Int,
         serviceDate: LocalDate,
+        nextServiceDate: LocalDate,
+        nextDateAnchorDeltaSeconds: Int,
+        activeToday: Set<ServiceKey>,
+        activeNext: Set<ServiceKey>,
+        firstLegHorizonSeconds: Int,
+        windowSeconds: Int,
         request: TripPlanRequest,
+        prevBest: Map<StopKey, Int>,
+        prevAchievedRound: Map<StopKey, Int>,
         state: SearchState,
-        reachable: MutableSet<StopKey>,
+        transitImproved: MutableSet<StopKey>,
     ) {
-        val pattern = patternTable.patterns[patternId]
+        val pattern = compiledPattern.pattern
         val stops = pattern.stopKeys
         var boarded: BoardedRun? = null
         for (pos in stops.indices) {
             val stop = stops[pos]
             boarded?.let { run ->
                 if (pos > run.boardPos) {
-                    val row = run.times.getOrNull(pos)
-                    val arrival = (row?.arrivalTime ?: row?.departureTime)?.secondsSinceServiceDayStart
-                    if (arrival != null) {
-                        val shifted = arrival + run.delta
-                        val step = ParentStep.Ride(
-                            tripKey = run.tripKey,
-                            boardStop = stops[run.boardPos],
-                            alightStop = stop,
-                            departureSeconds = run.departureAt(run.boardPos) ?: shifted,
-                            arrivalSeconds = shifted,
-                            boardSequence = run.times[run.boardPos].stopSequence,
-                            alightSequence = row!!.stopSequence,
-                        )
-                        if (shifted < (state.roundArrival[round][stop] ?: Int.MAX_VALUE)) {
-                            state.roundArrival[round][stop] = shifted
-                            state.parents[round][stop] = step
-                        }
-                        if (shifted < (state.best[stop] ?: Int.MAX_VALUE)) {
-                            state.best[stop] = shifted
-                            state.achievedRound[stop] = round
-                            state.parents[round][stop] = step
-                            reachable += stop
+                    val dropOff = run.compiledTrip.dropOffTypes[pos]
+                    val arrivalBase = run.compiledTrip.arrivals[pos]
+                    if (dropOff != 1 && stepFreeAllowsStop(stop, request)) {
+                        if (arrivalBase == NO_TIME) {
+                            onNullTimeSkip?.invoke(
+                                "skipped RAPTOR alighting with no arrival time: " +
+                                    "trip=${run.compiledTrip.trip.key.tripId} stop=${stop.stopId} " +
+                                    "serviceDate=${run.rideServiceDate}",
+                            )
+                        } else {
+                            val shifted = arrivalBase + run.delta
+                            if (shifted >= run.boardDepartureInFrame) {
+                                val step = ParentStep.Ride(
+                                    tripKey = run.compiledTrip.trip.key,
+                                    boardStop = stops[run.boardPos],
+                                    alightStop = stop,
+                                    departureSeconds = run.boardDepartureInFrame - run.anchorOffset,
+                                    arrivalSeconds = shifted - run.anchorOffset,
+                                    boardSequence = run.compiledTrip.sequences[run.boardPos],
+                                    alightSequence = run.compiledTrip.sequences[pos],
+                                    prevRound = run.boardPrevRound,
+                                    rideServiceDate = run.rideServiceDate,
+                                )
+                                if (shifted < (state.roundTransitArrival[round][stop] ?: Int.MAX_VALUE)) {
+                                    state.roundTransitArrival[round][stop] = shifted
+                                    state.roundTransitParent[round][stop] = step
+                                }
+                                if (shifted < (state.best[stop] ?: Int.MAX_VALUE)) {
+                                    state.best[stop] = shifted
+                                    state.achievedRound[stop] = round
+                                    state.parents[round][stop] = step
+                                    transitImproved += stop
+                                }
+                            }
                         }
                     }
                 }
             }
-            val baseLabel = state.best[stop] ?: continue
-            // A same-stop transfer still needs the alighting/boarding buffer;
-            // a footpath arrival already paid walk + buffer in its edge.
-            val label = if (round > 1 && sameStopTransfer(state.parents[round - 1][stop], stop)) {
+
+            val baseLabel = prevBest[stop] ?: continue
+            val prevRound = prevAchievedRound[stop] ?: 0
+            val prevStep = if (prevRound > 0) state.parents[prevRound][stop] else null
+            val arrivingRide = if (round > 1 && prevStep is ParentStep.Ride && prevStep.alightStop == stop) {
+                prevStep
+            } else {
+                null
+            }
+            val normalBoardReady = if (arrivingRide != null) {
                 baseLabel + MIN_BOARDING_BUFFER_SECONDS
             } else {
                 baseLabel
             }
-            val candidate = earliestBoarding(pattern, pos, label, serviceDate, request) ?: continue
+
+            val candidate = earliestBoarding(
+                compiledPattern = compiledPattern,
+                pos = pos,
+                round = round,
+                baseLabel = baseLabel,
+                normalBoardReady = normalBoardReady,
+                prevRound = prevRound,
+                arrivingRide = arrivingRide,
+                serviceDate = serviceDate,
+                nextServiceDate = nextServiceDate,
+                nextDateAnchorDeltaSeconds = nextDateAnchorDeltaSeconds,
+                activeToday = activeToday,
+                activeNext = activeNext,
+                firstLegHorizonSeconds = firstLegHorizonSeconds,
+                windowSeconds = windowSeconds,
+                request = request,
+            ) ?: continue
+
             val current = boarded
-            boarded = if (current == null) {
-                candidate
+            if (current == null) {
+                boarded = candidate
             } else {
                 val existing = current.departureAt(pos)
                 val fresh = candidate.departureAt(pos)
-                if (existing == null || (fresh != null && fresh < existing)) candidate else current
+                if (existing == NO_TIME || (fresh != NO_TIME && fresh < existing)) {
+                    boarded = candidate
+                }
             }
         }
     }
 
-    private fun sameStopTransfer(step: ParentStep?, stop: StopKey): Boolean =
-        step is ParentStep.Ride && step.alightStop == stop
-
     /**
-     * Earliest run of any active trip on [pattern] departing [pos] at or
-     * after [labelSeconds]. Frequency trips are solved in closed form per
-     * frequency window; schedule-based rows contribute their template run.
+     * Earliest run of any active trip on [compiledPattern] departing [pos] at
+     * or after the applicable readiness time. Checks [serviceDate] in all
+     * rounds and [nextServiceDate] (shifted by [nextDateAnchorDeltaSeconds]) in
+     * transfer rounds (`round >= 2`) for cross-date overnight connections (#61).
      */
     private fun earliestBoarding(
-        pattern: RoutePattern,
+        compiledPattern: CompiledPattern,
         pos: Int,
-        labelSeconds: Int,
+        round: Int,
+        baseLabel: Int,
+        normalBoardReady: Int,
+        prevRound: Int,
+        arrivingRide: ParentStep.Ride?,
         serviceDate: LocalDate,
+        nextServiceDate: LocalDate,
+        nextDateAnchorDeltaSeconds: Int,
+        activeToday: Set<ServiceKey>,
+        activeNext: Set<ServiceKey>,
+        firstLegHorizonSeconds: Int,
+        windowSeconds: Int,
         request: TripPlanRequest,
     ): BoardedRun? {
+        val stop = compiledPattern.pattern.stopKeys[pos]
+        if (!stepFreeAllowsStop(stop, request)) return null
+
         var best: BoardedRun? = null
-        for (tripKey in patternTable.tripKeysByPattern[pattern.patternId]) {
-            val trip = network.tripsByKey[tripKey] ?: continue
-            if (!calendar.isActive(trip.serviceKey, serviceDate)) continue
+        val checkNextDate = round >= 2 && activeNext.isNotEmpty()
+        for (compiledTrip in compiledPattern.trips) {
+            val trip = compiledTrip.trip
             if (!stepFreeAllowsTrip(trip, request)) continue
-            val times = timesOf(tripKey)
-            val row = times.getOrNull(pos) ?: continue
-            if (row.stopKey != pattern.stopKeys[pos]) continue
-            if (row.pickupType == 1) continue
-            if (!stepFreeAllowsStop(row.stopKey, request)) continue
-            val template = (row.departureTime ?: row.arrivalTime)?.secondsSinceServiceDayStart ?: continue
-            val freqs = network.frequenciesByTrip[tripKey]
-            if (freqs.isNullOrEmpty()) {
-                if (template >= labelSeconds && best.beats(template, pos)) {
-                    best = BoardedRun(tripKey, times, 0, pos)
-                }
-                continue
+            if (compiledTrip.pickupTypes[pos] == 1) continue
+            val template = compiledTrip.departures[pos]
+            if (template == NO_TIME) continue
+
+            if (trip.serviceKey in activeToday) {
+                best = considerTripOnDate(
+                    compiledTrip = compiledTrip,
+                    pos = pos,
+                    round = round,
+                    baseLabel = baseLabel,
+                    normalBoardReady = normalBoardReady,
+                    prevRound = prevRound,
+                    arrivingRide = arrivingRide,
+                    connectionDate = serviceDate,
+                    anchorOffset = 0,
+                    isNextDate = false,
+                    firstLegHorizonSeconds = firstLegHorizonSeconds,
+                    windowSeconds = windowSeconds,
+                    template = template,
+                    currentBest = best,
+                )
             }
-            val firstDeparture = (times.firstOrNull()?.departureTime ?: times.firstOrNull()?.arrivalTime)
-                ?.secondsSinceServiceDayStart ?: continue
-            val timeRange = timeRangeSeconds(times)
-            if (freqs.any { it.isScheduleBased } && template >= labelSeconds && best.beats(template, pos)) {
-                best = BoardedRun(tripKey, times, 0, pos)
-            }
-            for (freq in freqs) {
-                if (freq.isScheduleBased) continue
-                val headway = freq.headwaySeconds
-                if (headway <= 0) continue
-                val windowStart = freq.startTime.secondsSinceServiceDayStart
-                val windowEnd = freq.endTime.secondsSinceServiceDayStart
-                val stopOffset = template - firstDeparture
-                if (averageCaseFrequencyBoarding) {
-                    val average = averageCaseFrequencyDepartureTime(
-                        earliestTime = labelSeconds,
-                        frequencyStartTimeAtStop = windowStart + stopOffset,
-                        frequencyEndTimeAtStop = windowEnd + stopOffset,
-                        headwaySeconds = headway,
-                    )
-                    if (average >= 0) {
-                        val delta = average - template
-                        val withinDomain = timeRange == null ||
-                            (timeRange.first + delta >= 0 && timeRange.second + delta <= GtfsServiceTime.MAX_SECONDS)
-                        if (withinDomain && best.beats(average, pos)) {
-                            best = BoardedRun(tripKey, times, delta, pos)
-                        }
-                    }
-                    continue
-                }
-                val base = windowStart - firstDeparture
-                val needed = labelSeconds - template - base
-                var n = if (needed <= 0) 0L else ceilDiv(needed.toLong(), headway.toLong())
-                var count = 0
-                while (count < MAX_FREQUENCY_RUNS) {
-                    val delta = base + n * headway
-                    val runStart = delta + firstDeparture
-                    if (runStart > windowEnd) break
-                    if (runStart >= windowStart) {
-                        val withinDomain = timeRange == null ||
-                            (timeRange.first + delta >= 0 && timeRange.second + delta <= GtfsServiceTime.MAX_SECONDS)
-                        val departure = (template + delta).toInt()
-                        if (withinDomain && departure >= labelSeconds && best.beats(departure, pos)) {
-                            best = BoardedRun(tripKey, times, delta.toInt(), pos)
-                        }
-                        break
-                    }
-                    n++
-                    count++
-                }
+            if (checkNextDate && trip.serviceKey in activeNext) {
+                best = considerTripOnDate(
+                    compiledTrip = compiledTrip,
+                    pos = pos,
+                    round = round,
+                    baseLabel = baseLabel,
+                    normalBoardReady = normalBoardReady,
+                    prevRound = prevRound,
+                    arrivingRide = arrivingRide,
+                    connectionDate = nextServiceDate,
+                    anchorOffset = nextDateAnchorDeltaSeconds,
+                    isNextDate = true,
+                    firstLegHorizonSeconds = firstLegHorizonSeconds,
+                    windowSeconds = windowSeconds,
+                    template = template,
+                    currentBest = best,
+                )
             }
         }
         return best
+    }
+
+    private fun considerTripOnDate(
+        compiledTrip: CompiledTrip,
+        pos: Int,
+        round: Int,
+        baseLabel: Int,
+        normalBoardReady: Int,
+        prevRound: Int,
+        arrivingRide: ParentStep.Ride?,
+        connectionDate: LocalDate,
+        anchorOffset: Int,
+        isNextDate: Boolean,
+        firstLegHorizonSeconds: Int,
+        windowSeconds: Int,
+        template: Int,
+        currentBest: BoardedRun?,
+    ): BoardedRun? {
+        val trip = compiledTrip.trip
+        if (arrivingRide != null &&
+            arrivingRide.tripKey == trip.key &&
+            arrivingRide.rideServiceDate == connectionDate
+        ) {
+            return currentBest
+        }
+        val staySeated = arrivingRide != null &&
+            canStaySeated(arrivingRide.tripKey, arrivingRide.rideServiceDate, trip, connectionDate)
+        val requiredInFrame = if (staySeated) baseLabel else normalBoardReady
+        val requiredInDate = requiredInFrame - anchorOffset
+        var best = currentBest
+
+        fun acceptCandidate(runDeltaInDate: Int, departureInDate: Int) {
+            val departureInFrame = departureInDate + anchorOffset
+            if (round == 1 && departureInFrame > firstLegHorizonSeconds) return
+            if (isNextDate && departureInFrame - baseLabel > windowSeconds) return
+            if (departureInFrame >= requiredInFrame && best.beats(departureInFrame, pos)) {
+                best = BoardedRun(
+                    compiledTrip = compiledTrip,
+                    delta = anchorOffset + runDeltaInDate,
+                    boardPos = pos,
+                    boardDepartureInFrame = departureInFrame,
+                    boardPrevRound = prevRound,
+                    rideServiceDate = connectionDate,
+                    anchorOffset = anchorOffset,
+                )
+            }
+        }
+
+        val freqs = compiledTrip.frequencies
+        if (freqs.isEmpty()) {
+            if (template >= requiredInDate) {
+                acceptCandidate(0, template)
+            }
+            return best
+        }
+
+        val firstDeparture = compiledTrip.firstDeparture
+        if (firstDeparture == NO_TIME) return best
+        if (compiledTrip.hasScheduleBasedFrequency && template >= requiredInDate) {
+            acceptCandidate(0, template)
+        }
+        for (freq in freqs) {
+            if (freq.isScheduleBased) continue
+            val headway = freq.headwaySeconds
+            if (headway <= 0) continue
+            val windowStart = freq.startTime.secondsSinceServiceDayStart
+            val windowEnd = freq.endTime.secondsSinceServiceDayStart
+            val stopOffset = template - firstDeparture
+            if (averageCaseFrequencyBoarding) {
+                val average = averageCaseFrequencyDepartureTime(
+                    earliestTime = requiredInDate,
+                    frequencyStartTimeAtStop = windowStart + stopOffset,
+                    frequencyEndTimeAtStop = windowEnd + stopOffset,
+                    headwaySeconds = headway,
+                )
+                if (average >= 0) {
+                    val delta = average - template
+                    val withinDomain = !compiledTrip.hasTimeRange ||
+                        (compiledTrip.minTime + delta >= 0 && compiledTrip.maxTime + delta <= GtfsServiceTime.MAX_SECONDS)
+                    if (withinDomain) {
+                        acceptCandidate(delta, average)
+                    }
+                }
+                continue
+            }
+            val base = windowStart - firstDeparture
+            val needed = requiredInDate - template - base
+            var n = if (needed <= 0) 0L else ceilDiv(needed.toLong(), headway.toLong())
+            var count = 0
+            while (count < MAX_FREQUENCY_RUNS) {
+                val delta = base + n * headway
+                val runStart = delta + firstDeparture
+                if (runStart > windowEnd) break
+                if (runStart >= windowStart) {
+                    val withinDomain = !compiledTrip.hasTimeRange ||
+                        (compiledTrip.minTime + delta >= 0 && compiledTrip.maxTime + delta <= GtfsServiceTime.MAX_SECONDS)
+                    val departureInDate = (template + delta).toInt()
+                    if (withinDomain && departureInDate >= requiredInDate) {
+                        acceptCandidate(delta.toInt(), departureInDate)
+                    }
+                    break
+                }
+                n++
+                count++
+            }
+        }
+        return best
+    }
+
+    private fun canStaySeated(
+        fromTripKey: TripKey,
+        fromDate: LocalDate,
+        toTrip: Trip,
+        toDate: LocalDate,
+    ): Boolean {
+        if (fromDate != toDate || fromTripKey == toTrip.key) return false
+        val pair = fromTripKey to toTrip.key
+        val index = compiled
+        if (pair in index.staySeatedVetoes) return false
+        if (pair in index.explicitStaySeated) return true
+        val fromBlock = network.tripsByKey[fromTripKey]?.blockId
+        return !fromBlock.isNullOrBlank() && fromBlock == toTrip.blockId
     }
 
     private fun ceilDiv(a: Long, b: Long): Long = if (a <= 0) 0 else (a + b - 1) / b
@@ -481,38 +836,38 @@ internal class RaptorPlanner(
     // -----------------------------------------------------------------------
 
     private fun buildJourney(
-        arrival: Arrival,
+        destinationStop: Stop,
+        round: Int,
         state: SearchState,
-        accessByStop: Map<StopKey, AccessPoint>,
-        destinationStops: List<Stop>,
+        access: AccessPoint,
         request: TripPlanRequest,
-        serviceDate: LocalDate,
         updates: List<TripUpdate>,
         checkCancelled: () -> Unit,
     ): JourneyOption? {
-        val destinationStop = destinationStops.firstOrNull { it.key == arrival.stop } ?: return null
-        val rides = ArrayList<ParentStep.Ride>()
-        var round = arrival.round
-        var stop = arrival.stop
+        val finalRide = state.roundTransitParent[round][destinationStop.key] ?: return null
+        val rides = ArrayList<ParentStep.Ride>(round)
+        rides += finalRide
+        var currentStop = finalRide.boardStop
+        var currentRound = finalRide.prevRound
         var guard = 0
-        while (round >= 1 && guard++ <= state.parents.size * 2) {
+        while (currentRound >= 1 && guard++ <= state.parents.size * 2) {
             checkCancelled()
-            val step = state.parents[round][stop] ?: break
-            when (step) {
-                is ParentStep.Ride -> {
-                    rides += step
-                    stop = step.boardStop
-                    round = state.achievedRound[stop] ?: break
-                }
-                is ParentStep.Foot -> stop = step.fromStop
+            val step = state.parents[currentRound][currentStop] ?: return null
+            val ride = when (step) {
+                is ParentStep.Ride -> step
+                is ParentStep.Foot -> step.fromRide
             }
+            rides += ride
+            currentStop = ride.boardStop
+            currentRound = ride.prevRound
         }
-        if (rides.isEmpty()) return null
+        if (currentRound != 0 || currentStop != access.stop.key) return null
         rides.reverse()
-        val access = accessByStop[rides.first().boardStop] ?: return null
 
         val transitLegs = rides.map { ride ->
             val trip = network.tripsByKey[ride.tripKey] ?: return null
+            if (ride.departureSeconds !in 0..GtfsServiceTime.MAX_SECONDS) return null
+            if (ride.arrivalSeconds !in 0..GtfsServiceTime.MAX_SECONDS) return null
             val boardRow = StopTime(
                 tripKey = ride.tripKey,
                 stopKey = ride.boardStop,
@@ -529,7 +884,7 @@ internal class RaptorPlanner(
                 departureTime = GtfsServiceTime(ride.arrivalSeconds),
                 pickupType = null, dropOffType = null, timepoint = null, shapeDistTraveled = null,
             )
-            annotate(trip, boardRow, alightRow, serviceDate, updates)
+            annotate(trip, boardRow, alightRow, ride.rideServiceDate, updates)
         }
 
         val firstLeg = transitLegs.first()
@@ -539,13 +894,13 @@ internal class RaptorPlanner(
             to = access.stop.location,
             start = walkOutStart,
             duration = access.walkSeconds.seconds,
-            meters = haversineMeters(request.origin, access.stop.location),
+            meters = access.meters,
             isStraightLine = true,
         )
 
         val lastLeg = transitLegs.last()
         val egressMeters = haversineMeters(destinationStop.location, request.destination)
-        val egressSeconds = (egressMeters / request.walkSpeedMetersPerSecond).toInt().coerceAtLeast(0)
+        val egressSeconds = FootWalkModel.walkSeconds(egressMeters, request.walkSpeedMetersPerSecond).toInt()
         val walkIn = Leg.WalkLeg(
             from = destinationStop.location,
             to = request.destination,
@@ -565,7 +920,12 @@ internal class RaptorPlanner(
                 val from = network.stopsByKey[arriving.toStopKey]?.location
                 val to = network.stopsByKey[departing.fromStopKey]?.location
                 if (from != null && to != null) {
-                    (haversineMeters(from, to) / request.walkSpeedMetersPerSecond).toInt().seconds
+                    factoredTransferWalkSeconds(
+                        meters = haversineMeters(from, to),
+                        walkSpeedMps = request.walkSpeedMetersPerSecond,
+                        from = arriving.toStopKey,
+                        to = departing.fromStopKey,
+                    ).seconds
                 } else {
                     Duration.ZERO
                 }
@@ -588,7 +948,7 @@ internal class RaptorPlanner(
             add(walkIn)
         }
         return JourneyOption(
-            id = journeyId(serviceDate, firstLeg, connections.size),
+            id = journeyId(rides.first().rideServiceDate, transitLegs),
             legs = legs,
             transfers = connections,
             departure = walkOut.start,
@@ -596,10 +956,12 @@ internal class RaptorPlanner(
         )
     }
 
-    private fun journeyId(serviceDate: LocalDate, firstLeg: Leg.Transit, transfers: Int): String =
-        "${network.feedId.value}|$serviceDate|${firstLeg.tripKey.tripId}|" +
-            "${firstLeg.fromStopKey.stopId}@${firstLeg.departure.epochSeconds}|" +
-            "via:${firstLeg.toStopKey.stopId}|${if (transfers == 0) "direct" else "transfer"}"
+    private fun journeyId(serviceDate: LocalDate, transitLegs: List<Leg.Transit>): String {
+        val firstLeg = transitLegs.first()
+        val via = transitLegs.joinToString(">") { "${it.tripKey.tripId}:${it.fromStopKey.stopId}-${it.toStopKey.stopId}" }
+        val kind = if (transitLegs.size == 1) "direct" else "transfer"
+        return "${network.feedId.value}|$serviceDate|${firstLeg.departure.epochSeconds}|$via|$kind"
+    }
 
     /**
      * Static leg with the realtime annotation pass applied: a matching
@@ -685,10 +1047,15 @@ internal class RaptorPlanner(
 
     /**
      * Transfer edges for one request: station siblings and explicit
-     * `transfers.txt` pairs, with [StaticNetworkPlanner]'s `earliestConnection`
-     * buffer rules (walk at rider speed plus `min_transfer_time`, floored at
-     * the minimum boarding buffer). Same-stop transfers are not edges: their
-     * buffer is applied at boarding time in [scanPattern].
+     * `transfers.txt` stop-to-stop pairs, matching [StaticNetworkPlanner]'s
+     * `earliestConnection` rules:
+     * - step-free pathways gate (#64),
+     * - GraphHopper steps penalty ([FootWalkModel.usesSteps], REA R7),
+     * - crow-flies 1.4x safety factor ([StaticNetworkPlanner.factoredTransferWalkSeconds], Plan N),
+     * - `min_transfer_time` plus the 60 s minimum boarding floor (Plan J).
+     *
+     * Trip-scoped types (`STAY_SEATED` / `STAY_SEATED_NOT_ALLOWED`) are handled
+     * at boarding time in [considerTripOnDate], not as stop-to-stop footpaths.
      */
     private fun footpathsFor(request: TripPlanRequest): Map<StopKey, List<FootEdge>> {
         val result = HashMap<StopKey, MutableList<FootEdge>>()
@@ -710,18 +1077,40 @@ internal class RaptorPlanner(
             }
             for (sibling in siblings) {
                 if (sibling.key == stop.key) continue
-                val walk = (haversineMeters(stop.location, sibling.location) / request.walkSpeedMetersPerSecond).toInt()
+                if (!stepFreeAllowsPathwayMove(stop.key, sibling.key, request.stepFree)) continue
+                val walk = factoredTransferWalkSeconds(
+                    meters = haversineMeters(stop.location, sibling.location),
+                    walkSpeedMps = request.walkSpeedMetersPerSecond,
+                    from = stop.key,
+                    to = sibling.key,
+                )
                 val feedMin = network.transfersByFromStop[stop.key].orEmpty()
-                    .firstOrNull { it.toStopKey == sibling.key && it.type != TransferType.NO_TRANSFER }
+                    .firstOrNull {
+                        it.toStopKey == sibling.key &&
+                            it.type != TransferType.NO_TRANSFER &&
+                            it.type != TransferType.STAY_SEATED &&
+                            it.type != TransferType.STAY_SEATED_NOT_ALLOWED
+                    }
                     ?.minTransferSeconds ?: 0
                 add(stop.key, sibling.key, maxOf(walk + feedMin, MIN_BOARDING_BUFFER_SECONDS))
             }
         }
         for (transfer in network.transfers) {
-            if (transfer.type == TransferType.NO_TRANSFER) continue
+            if (transfer.type == TransferType.NO_TRANSFER ||
+                transfer.type == TransferType.STAY_SEATED ||
+                transfer.type == TransferType.STAY_SEATED_NOT_ALLOWED
+            ) {
+                continue
+            }
+            if (!stepFreeAllowsPathwayMove(transfer.fromStopKey, transfer.toStopKey, request.stepFree)) continue
             val from = network.stopsByKey[transfer.fromStopKey] ?: continue
             val to = network.stopsByKey[transfer.toStopKey] ?: continue
-            val walk = (haversineMeters(from.location, to.location) / request.walkSpeedMetersPerSecond).toInt()
+            val walk = factoredTransferWalkSeconds(
+                meters = haversineMeters(from.location, to.location),
+                walkSpeedMps = request.walkSpeedMetersPerSecond,
+                from = transfer.fromStopKey,
+                to = transfer.toStopKey,
+            )
             add(
                 transfer.fromStopKey,
                 transfer.toStopKey,
@@ -734,6 +1123,30 @@ internal class RaptorPlanner(
     // -----------------------------------------------------------------------
     // Gates and helpers
     // -----------------------------------------------------------------------
+
+    private fun pathwaysBetween(from: StopKey, to: StopKey): List<Pathway> =
+        network.pathwaysByPair[from to to].orEmpty()
+
+    private fun stepFreeAllowsPathwayMove(from: StopKey, to: StopKey, stepFree: Boolean): Boolean {
+        if (!stepFree) return true
+        val pathways = pathwaysBetween(from, to)
+        if (pathways.isEmpty()) return true
+        return pathways.any { it.isStepFree }
+    }
+
+    private fun factoredTransferWalkSeconds(
+        meters: Double,
+        walkSpeedMps: Double,
+        from: StopKey,
+        to: StopKey,
+    ): Int {
+        val base = if (FootWalkModel.usesSteps(pathwaysBetween(from, to))) {
+            FootWalkModel.stepsWalkSeconds(meters, walkSpeedMps)
+        } else {
+            FootWalkModel.walkSeconds(meters, walkSpeedMps)
+        }
+        return StaticNetworkPlanner.factoredTransferWalkSeconds(base).toInt()
+    }
 
     private fun stepFreeAllowsTrip(trip: Trip, request: TripPlanRequest): Boolean =
         !request.stepFree || trip.wheelchairAccessible != 2
@@ -756,22 +1169,8 @@ internal class RaptorPlanner(
 
     private fun haversineMeters(a: GeoPoint, b: GeoPoint): Double = GeoMath.distanceMeters(a, b)
 
-    private fun timeRangeSeconds(times: List<StopTime>): Pair<Int, Int>? {
-        var min: Int? = null
-        var max: Int? = null
-        for (row in times) {
-            for (time in listOfNotNull(row.arrivalTime, row.departureTime)) {
-                val seconds = time.secondsSinceServiceDayStart
-                if (min == null || seconds < min) min = seconds
-                if (max == null || seconds > max) max = seconds
-            }
-        }
-        val lo = min ?: return null
-        val hi = max ?: return null
-        return lo to hi
-    }
-
     private companion object {
+        const val NO_TIME = Int.MIN_VALUE
         const val MAX_FREQUENCY_RUNS = 300
         const val MIN_BOARDING_BUFFER_SECONDS = 60
     }
