@@ -2,7 +2,9 @@
 
 Decision recorded in ADR-007: routing is **hybrid**. The in-process
 `StaticNetworkPlanner` answers first; OTP covers what it cannot (cross-agency
-trips, fare-aware itineraries). This file is the deployment target for the OTP half.
+and street-network trips beyond a single loaded feed; OTP fare fields are not
+parsed and GTFS-Fares v2 is deferred under D6). This file is the deployment
+target for the OTP half.
 
 ## Cheapest durable free option: Oracle Cloud Always Free
 
@@ -40,9 +42,10 @@ An unset or blank value means no remote provider is configured, and the engine u
 the app is fully functional offline this way. It is also the privacy-preserving
 default: origin and destination never leave the device.
 
-Use HTTPS for any host that is not on a trusted local network. Android's default
-network security policy blocks cleartext HTTP, so an `http://` endpoint will fail at
-runtime even though the property validator accepts it for local experiments.
+Use HTTPS for any non-loopback host. Matching `network_security_config.xml`,
+`app/build.gradle.kts` enforces `https://` or loopback `http://127.0.0.1` at
+build time, rejecting arbitrary cleartext `http://` endpoints before the app is
+built.
 
 ## Graph build
 

@@ -25,9 +25,9 @@ fun journeyHeadline(departure: Instant, arrival: Instant, minutes: Long): String
  * shared Stage B engine, or a time borrowed from the row's arrival time
  * because the feed published no departure. TalkBack already says
  * ", approximate time" via [Departure.accessibilityLabel]; this is the
- * visual half of the same flag. The 30s ticker in NearbyDeparturesSheet
- * rebuilds rows with `copy(minutesUntil = …)`, which preserves
- * [Departure.isApproximate], so the marker survives reticking.
+ * visual half of the same flag. Updating a [Departure] with
+ * `copy(minutesUntil = …)` preserves [Departure.isApproximate], so the
+ * marker survives wait-time recalculations.
  */
 fun boardWaitText(departure: Departure): String =
     if (departure.isApproximate) "~${departure.wait}" else departure.wait

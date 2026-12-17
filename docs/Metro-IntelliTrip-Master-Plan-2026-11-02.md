@@ -1,12 +1,12 @@
-> Project copy of `docs/recovery/MASTER_PLAN.md` from `Metro-IntelliTrip-recovery-overlay-2026-11-02.zip`. Links are relative to `docs/recovery/` in the repo.
+> Historical recovery plan copied from `docs/recovery/MASTER_PLAN.md` (`Metro-IntelliTrip-recovery-overlay-2026-11-02.zip`). **Clean-room truth pass (2026-12-16) against `master` (`7d24093`):** the original 2026-11-02 `docs/recovery/` overlay files were not placed verbatim in this repository; all links below have been reconciled to live repository files, and current program state lives in [REPO_STATE.md](REPO_STATE.md).
 
 # Metro IntelliTrip: Recovery Master Plan
 
-**Date:** 2026-11-02
-**Baseline:** `master` @ `5032833`
-**Sources:** `AUDIT-2026-11-02.md` (73 findings) and `FINDINGS-ADDENDUM.md` (N-1)
-**Scope:** 17 phases (MP-00 to MP-16) and 9 decisions (DEC-001 to DEC-009)
-**Anchor:** `$INTELLITRIP_ROOT`
+**Date:** 2026-11-02 (truth-checked 2026-12-16 against `master` @ `7d24093`)
+**Historical baseline:** `master` @ `5032833`
+**Sources:** `AUDIT-2026-11-02.md` (73 findings) and `FINDINGS-ADDENDUM.md` (N-1) *(external overlay inputs; not committed in-repo)*
+**Scope:** 17 historical phases (MP-00 to MP-16) and 9 decisions (DEC-001 to DEC-009)
+**Live state:** [REPO_STATE.md](REPO_STATE.md) · [DECISIONS.md](../artifact-chain/decisions/DECISIONS.md)
 
 ## 1. The story so far
 
@@ -62,7 +62,7 @@ The program is done when all of these are true and evidenced:
 4. Radar paints precipitation from a source the owner is licensed to use, with attribution.
 5. Predictions and service alerts from Metro Transit reach the board, the stop sheet and the planner.
 6. Cold start never needs the network, and a corrupt file never silently erases a rider's data.
-7. CI builds the minified release and freezes the SDK's public API.
+7. CI passes every live gate in [.github/workflows/ci.yml](../.github/workflows/ci.yml): QA receipt emitter/validator tests and committed receipt validation, Geo D14 glyph fontstack gate, `test jvmTest` (with live Metro Transit GTFS fixture), 6-module `wasmJsBrowserTest`, `lint`, `assembleDebug`, 16 KB ELF page-size alignment gate (Gradle G3), `:sample:host:run`, `publishAtlasToLocalRepo` + `sample/sdk-consumer` + `tools/atlas_maven.py verify`, `GTFS validator` (`mini_gtfs.zip` hard gate + advisory live feed), and API 34 `Instrumented tests`. *(Note: `assembleRelease` and `apiCheck` are not wired in `.github/workflows/ci.yml`.)*
 8. Every document describes the code as it is today.
 9. A fresh re-audit finds no open Critical or High issue.
 
@@ -97,25 +97,27 @@ The program is done when all of these are true and evidenced:
 
 ## 5. Phase map
 
-| Phase | Title | Lane | Size | Depends | Needs | Fixes |
-|---|---|---|---|---|---|---|
-| [MP-00](blueprints/MP-00-baseline.md) | Baseline & guardrails | P | S | — | — | U-10, B-3, B-4 |
-| [MP-01](blueprints/MP-01-gtfs-ingest.md) | GTFS ingest correctness | A | M | MP-00 | — | H-4, M-8, L-3, D-9, N-1 |
-| [MP-02](blueprints/MP-02-snapshot-index.md) | Snapshot store, streaming ingest & index v3 | A | L | MP-01 | — | M-7, M-8, M-9, M-10, H-3, B-5 |
-| [MP-03](blueprints/MP-03-service-calendar.md) | Service calendar & service-day time | A | M | MP-02 | — | C-1, H-7 |
-| [MP-04](blueprints/MP-04-realtime.md) | Realtime adapter correctness | B | M | MP-00 | — | H-5, H-6, L-6, U-2, U-3, U-8, M-23 |
-| [MP-05](blueprints/MP-05-planner.md) | Planner rebuild (RAPTOR-lite) | A | XL | MP-03, MP-04 | — | C-1, C-2, C-3, H-7, M-1, M-2, M-10, M-16, U-1 |
-| [MP-06](blueprints/MP-06-app-spine.md) | App spine | D | L | MP-05 | — | H-3, M-5, M-6, M-7, M-9, M-10, M-17, M-21, M-22, D-10, L-9 |
-| [MP-07](blueprints/MP-07-departures.md) | Departures & stop detail | D | M | MP-06 | — | C-1, H-1, H-2, H-3, H-7, L-9, U-2 |
-| [MP-08](blueprints/MP-08-camera-scope.md) | Camera, scope & lifecycle | D | M | MP-07 | — | C-5, M-14, M-15, M-19, M-20, L-2, B-1 |
-| [MP-09](blueprints/MP-09-render-style.md) | Rendering, styling & selection | D | M | MP-08 | — | M-4, M-12, M-13, L-4, L-5, L-7, L-8, L-9 |
-| [MP-10](blueprints/MP-10-weather.md) | Weather & radar | C | M | MP-09 | DEC-002, DEC-009 | C-4, M-3, M-18, L-1, U-7, U-8, D-3 |
-| [MP-11](blueprints/MP-11-rider-features.md) | Rider features | D | L | MP-09 | DEC-006, DEC-007 | U-1, U-2, U-3, U-4, M-16, L-9, D-7 |
-| [MP-12](blueprints/MP-12-otp.md) | Remote routing (OTP) | D | M | MP-11 | DEC-003 | M-11, U-6, D-6 |
-| [MP-13](blueprints/MP-13-offline-basemap.md) | Offline basemap | D | M | MP-11 | DEC-004 | U-5 |
-| [MP-14](blueprints/MP-14-sdk-boundary.md) | SDK boundary | P | M | MP-10, MP-11, MP-12, MP-13 | — | M-23, U-8, U-10 |
-| [MP-15](blueprints/MP-15-release.md) | Release & build hygiene | P | M | MP-14 | DEC-005, DEC-008 | B-1, B-2, B-4, B-5, U-9, D-11, D-13, L-10 |
-| [MP-16](blueprints/MP-16-docs-closeout.md) | Docs truth & closeout | P | M | MP-15 | DEC-001 | D-1, D-2, D-4, D-5, D-8, D-12, D-13 |
+> Only [MP-05](blueprints/MP-05-planner.md) exists as a standalone `MP-XX` blueprint in this repository; the other 16 `MP-XX` overlay blueprints (`MP-00`–`MP-04`, `MP-06`–`MP-16`) were not placed in-repo. The `Repo status / live path` column maps each phase to actual live documents and artifacts as of `master` (`7d24093`).
+
+| Phase | Title | Lane | Size | Depends | Needs | Fixes | Repo status / live path |
+|---|---|---|---|---|---|---|---|
+| MP-00 | Baseline & guardrails | P | S | — | — | U-10, B-3, B-4 | Overlay blueprint not placed; live baseline in [REPO_STATE.md](REPO_STATE.md) & [PHASE-00](blueprints/PHASE-00-foundation.md) |
+| MP-01 | GTFS ingest correctness | A | M | MP-00 | — | H-4, M-8, L-3, D-9, N-1 | Overlay blueprint not placed; [PHASE-01](blueprints/PHASE-01-transit-static.md) (UTF-8/BOM `#30`, fail-closed `#101`) |
+| MP-02 | Snapshot store, streaming ingest & index v3 | A | L | MP-01 | — | M-7, M-8, M-9, M-10, H-3, B-5 | Overlay blueprint not placed; binary cache now v6 (`#77`), [WO-012](workchains/WO-012-static-feed-transaction-integrity.md) |
+| MP-03 | Service calendar & service-day time | A | M | MP-02 | — | C-1, H-7 | Overlay blueprint not placed; [ADR-011](ADR/011-gtfs-feed-identity-and-service-time.md) (noon−12h `#36`, cross-date `#37`/`#61`) |
+| MP-04 | Realtime adapter correctness | B | M | MP-00 | — | H-5, H-6, L-6, U-2, U-3, U-8, M-23 | Overlay blueprint not placed; [PHASE-02](blueprints/PHASE-02-transit-realtime.md) (`stop_sequence` `#31`, TTL `#34`, downstream delay `#35`, ETag `#53`) |
+| [MP-05](blueprints/MP-05-planner.md) | Planner rebuild (RAPTOR-lite) | A | XL | MP-03, MP-04 | — | C-1, C-2, C-3, H-7, M-1, M-2, M-10, M-16, U-1 | Live blueprint; Phases A–B landed (`#67`, `#117`, `#119`, `#126`, internal); `D5` locked (`D-0009`), Phase C cutover queued for Work Order 2 — [raptor-lite-mp05.md](reconciliation/specs/raptor-lite-mp05.md) |
+| MP-06 | App spine | D | L | MP-05 | — | H-3, M-5, M-6, M-7, M-9, M-10, M-17, M-21, M-22, D-10, L-9 | Overlay blueprint not placed; [PHASE-06](blueprints/PHASE-06-routing.md) & [WO-013](workchains/WO-013-android-rider-interaction-gates.md) |
+| MP-07 | Departures & stop detail | D | M | MP-06 | — | C-1, H-1, H-2, H-3, H-7, L-9, U-2 | Overlay blueprint not placed; [WO-011](workchains/WO-011-rider-departure-truth.md) (`#33`, `#63`, `#74`, `#76`, `#99`, `#104`) |
+| MP-08 | Camera, scope & lifecycle | D | M | MP-07 | — | C-5, M-14, M-15, M-19, M-20, L-2, B-1 | Overlay blueprint not placed; [PHASE-05](blueprints/PHASE-05-scope-engine.md) (`STARTED` gates `#47`/`#58`, rotation `#59`) |
+| MP-09 | Rendering, styling & selection | D | M | MP-08 | — | M-4, M-12, M-13, L-4, L-5, L-7, L-8, L-9 | Overlay blueprint not placed; [PHASE-03](blueprints/PHASE-03-live-map.md) & [VISUAL-00](blueprints/VISUAL-00-overview.md) (D14 glyphs `#106`/`#121`) |
+| MP-10 | Weather & radar | C | M | MP-09 | DEC-002, DEC-009 | C-4, M-3, M-18, L-1, U-7, U-8, D-3 | Overlay blueprint not placed; [PHASE-04](blueprints/PHASE-04-weather.md) & [ADR-003](ADR/003-weather-provider.md) |
+| MP-11 | Rider features | D | L | MP-09 | DEC-006, DEC-007 | U-1, U-2, U-3, U-4, M-16, L-9, D-7 | Overlay blueprint not placed; [PHASE-07](blueprints/PHASE-07-transfer-intelligence.md) & [VISUAL-02](blueprints/VISUAL-02-rider-tasks.md) (step-free `#45`/`#64`, alerts `#80`) |
+| MP-12 | Remote routing (OTP) | D | M | MP-11 | DEC-003 | M-11, U-6, D-6 | Overlay blueprint not placed; [OTP_DEPLOYMENT.md](OTP_DEPLOYMENT.md) & [WO-018](workchains/WO-018-otp-sdk-release-boundary.md) (OTP `#107`, MOTIS `#78`/`#122`) |
+| MP-13 | Offline basemap | D | M | MP-11 | DEC-004 | U-5 | Overlay blueprint not placed; [PHASE-08](blueprints/PHASE-08-offline.md) & [WO-017](workchains/WO-017-offline-basemap-install-render.md) (MBTiles `#24`/`#32`) |
+| MP-14 | SDK boundary | P | M | MP-10, MP-11, MP-12, MP-13 | — | M-23, U-8, U-10 | Overlay blueprint not placed; [PHASE-09](blueprints/PHASE-09-sdk-extraction.md) & [ATLAS_MAVEN_DISTRIBUTION.md](ATLAS_MAVEN_DISTRIBUTION.md) (`0.4.2`) |
+| MP-15 | Release & build hygiene | P | M | MP-14 | DEC-005, DEC-008 | B-1, B-2, B-4, B-5, U-9, D-11, D-13, L-10 | Overlay blueprint not placed; [RELEASE.md](RELEASE.md) & [device-verification-checklists.md](reconciliation/specs/device-verification-checklists.md) |
+| MP-16 | Docs truth & closeout | P | M | MP-15 | DEC-001 | D-1, D-2, D-4, D-5, D-8, D-12, D-13 | Overlay blueprint not placed; [REPO_STATE.md](REPO_STATE.md) & [2026-11-10-closure-audit.md](audits/2026-11-10-closure-audit.md) |
 
 Some findings span phases on purpose. C-1 (service calendars) is fixed in the domain (MP-03), the
 planner (MP-05) and the board (MP-07), and it closes only when all three gates pass.
@@ -179,21 +181,18 @@ flowchart LR
 
 | ID | Question | Needed before | Recorded as |
 |---|---|---|---|
-| [DEC-001](decisions/DEC-001-default-branch.md) | Which branch is GitHub's default and the integration branch? | MP-16 | ADR-015 |
-| [DEC-002](decisions/DEC-002-radar-source.md) | Which radar source, under which license? | MP-10 | ADR-016 |
-| [DEC-003](decisions/DEC-003-remote-routing.md) | Rebuild remote routing on OTP 2.x, or retire it? | MP-12 | ADR-017 |
-| [DEC-004](decisions/DEC-004-offline-basemap.md) | Which offline basemap format? (PMTiles needs MapLibre ≥ 11.7.0) | MP-13 | ADR-018 |
-| [DEC-005](decisions/DEC-005-atlas-transit.md) | Should `core/atlas-transit` be excluded from the build or deleted by the human? | MP-15 | ADR-019 |
-| [DEC-006](decisions/DEC-006-schedule-refresh.md) | How are schedule refreshes prompted without startup network? | MP-11 | ADR-020 |
-| [DEC-007](decisions/DEC-007-place-search.md) | Place search: offline stops only, or a geocoder too? | MP-11 | ADR-021 |
-| [DEC-008](decisions/DEC-008-release-signing.md) | Which release channel, and who holds the signing key? | MP-15 | ADR-022 |
-| [DEC-009](decisions/DEC-009-forecast-traffic.md) | Weather forecast and traffic: build, retire, or defer? | MP-10 | ADR-023 |
+| DEC-001 | Which branch is GitHub's default and the integration branch? | MP-16 | `master` — [REPO_STATE.md](REPO_STATE.md) |
+| DEC-002 | Which radar source, under which license? | MP-10 | NWS alerts + RainViewer provisional — [ADR-003](ADR/003-weather-provider.md) |
+| DEC-003 | Rebuild remote routing on OTP 2.x, or retire it? | MP-12 | Hybrid local-first + opt-in OTP 2.x & MOTIS/Transitous — [ADR-007](ADR/007-routing-core.md), [OTP_DEPLOYMENT.md](OTP_DEPLOYMENT.md) |
+| DEC-004 | Which offline basemap format? | MP-13 | Validated MBTiles over `127.0.0.1` loopback — [REPO_STATE.md](REPO_STATE.md) (D7, `#24`/`#32`) |
+| DEC-005 | Should `core/atlas-transit` be excluded from the build or deleted by the human? | MP-15 | Retired & deleted — [ADR-014](ADR/014-retire-atlas-transit.md) |
+| DEC-006 | How are schedule refreshes prompted without startup network? | MP-11 | User-triggered refresh, zero startup network — [PHASE-01](blueprints/PHASE-01-transit-static.md), [PHASE-08](blueprints/PHASE-08-offline.md) |
+| DEC-007 | Place search: offline stops only, or a geocoder too? | MP-11 | Offline stops from loaded GTFS feed — [REPO_STATE.md](REPO_STATE.md) |
+| DEC-008 | Which release channel, and who holds the signing key? | MP-15 | Env-gated keystore in `app/build.gradle.kts`, immutable SDK Maven on `atlas-maven` — [ATLAS_MAVEN_DISTRIBUTION.md](ATLAS_MAVEN_DISTRIBUTION.md), [RELEASE.md](RELEASE.md) |
+| DEC-009 | Weather forecast and traffic: build, retire, or defer? | MP-10 | Weather live (`atlas-weather`); traffic parked weather-only per locked `D10` — [DECISIONS.md](../artifact-chain/decisions/DECISIONS.md), [REPO_STATE.md](REPO_STATE.md) |
 
-- **Timing:** what matters is when decisions land, not how quickly each is made. DEC-002 to DEC-009 should
-  be recorded by the time lane D reaches MP-10. Otherwise the program waits at MP-14, which freezes the
-  API only after every feature decision has landed.
-- **ADR numbers:** they're pre-assigned so phases can run in any order without collisions. ADR-012 and
-  ADR-013 were never committed, and MP-16 indexes that gap.
+- **Overlay decision files & ADR numbering:** the 2026-11-02 overlay pre-assigned `decisions/DEC-001`–`DEC-009.md` and `ADR-015`–`ADR-023`, none of which were created in this repository. Under `docs/ADR/`, files run `001`–`011` plus `014` (`012`–`013` were never committed).
+- **Live decision records in `docs/decisions/`:** [ADR-008-raptor-stidx-v5.md](decisions/ADR-008-raptor-stidx-v5.md) (D1/D5 RAPTOR + STIDX v5 design scope), [reconciliation-calls-2026-12-06.md](decisions/reconciliation-calls-2026-12-06.md) (D-M1/D-L1/D-E1 and Plan U), and [masterbook-closeout-2026-12-06.md](decisions/masterbook-closeout-2026-12-06.md) (QA D15, Geo D14), mirrored in [DECISIONS.md](../artifact-chain/decisions/DECISIONS.md).
 
 ## 9. Effort and cadence
 - **Total:** sizes add up to roughly 45–65 agent sessions, or about 45–55 if DEC-003 retires OTP. A
@@ -221,25 +220,29 @@ flowchart LR
 | Protected work in `core/atlas-transit` lost | n/a | Edit deny rule; never staged; DEC-005 executed by the human only |
 
 ## 11. Definition of done (program)
-- [ ] `trace check --strict` exits 0, and `TRACEABILITY.md` shows every audit and addendum finding closed,
-      or WONTFIX by a DECIDED decision.
-- [ ] All 17 gate reports say `Result: PASS`.
-- [ ] CI is green on the integration branch for every job: unit tests, lint, `assembleDebug`,
-      `assembleRelease` (minified), `apiCheck`, the SDK consumer smoke, the sample host, and instrumented
-      tests on both the debug and the minified build.
-- [ ] DEVICE-SMOKE S-01 to S-15 pass on D1 and D2 with the release build.
-- [ ] RELEASE-READINESS and DOCS-TRUTH are complete.
-- [ ] The MP-16 re-audit, done by a fresh session, reports zero open Critical or High findings.
+
+> **Overlay-tools note (2026-12-16 truth pass):** `trace check`, `TRACEABILITY.md`, `AGENT_PROTOCOL.md`, standalone 17 gate reports, `DEVICE-SMOKE`, `RELEASE-READINESS`, and `DOCS-TRUTH` were part of the 2026-11-02 overlay bundle and are **not present in this repository**. Live verification uses QA D15 receipts ([docs/qa/SCHEMA.md](qa/SCHEMA.md)), [REPO_STATE.md](REPO_STATE.md), and [device-verification-checklists.md](reconciliation/specs/device-verification-checklists.md).
+
+- [ ] CI is green on `master` in [.github/workflows/ci.yml](../.github/workflows/ci.yml) across all three jobs:
+  - **Build and verify:** QA receipt emitter/validator unit tests & committed receipt validation (`docs/qa/runs/`), Geo D14 glyph fontstack gate, `test jvmTest` (with live Metro Transit GTFS fixture), 6-module `wasmJsBrowserTest`, CI QA receipt emission + artifact upload, `lint`, `assembleDebug`, 16 KB ELF page-size alignment gate (Gradle G3), `:sample:host:run`, and `publishAtlasToLocalRepo` + `sample/sdk-consumer` + `tools/atlas_maven.py verify`.
+  - **GTFS validator:** pinned MobilityData `gtfs-validator` hard gate on `mini_gtfs.zip` + advisory live-feed validation.
+  - **Instrumented tests:** API 34 emulator (`pixel_6`, `x86_64`) `:app:connectedDebugAndroidTest`.
+  - *Not in CI:* `assembleRelease` (minified) and `apiCheck` are **not** present in `.github/workflows/ci.yml` (and instrumented tests run on the debug build in CI).
+- [ ] Physical-device verification passes and is attested via QA D15 receipts (`docs/qa/runs/`) and [device-verification-checklists.md](reconciliation/specs/device-verification-checklists.md) (BLU B160V API 34 and primary-target Motorola Moto G 2025 API 36 both recorded 20/20 `:app:connectedDebugAndroidTest` + clean cold-launch smoke in [REPO_STATE.md](REPO_STATE.md); interactive manual checklist items remain tracked there).
+- [ ] All architectural/product decisions locked in [DECISIONS.md](../artifact-chain/decisions/DECISIONS.md) (`D-0001`–`D-0022`) are executed through their queued work orders (specifically `D5` RAPTOR Phase C `STIDX v5` + `AtlasHost.kt` cutover and Atlas SDK `0.5.0` queued for Work Order 2) and reflected in [REPO_STATE.md](REPO_STATE.md).
+- [ ] All in-repo documentation matches the live codebase and CI configuration with zero broken links.
 
 ## 12. What this plan deliberately doesn't do
 - Rewrite the app, or restyle it beyond what fixes require (dark basemap, standard sheets).
 - Add a database, a DI framework, analytics, accounts or API keys.
-- Build traffic, fares or accessibility-aware routing. Those are for DEC-009 or later work.
-- Touch `core/atlas-transit`.
+- Build traffic or fares in this pass: fares (`D6`) and traffic (`D10`) remain deferred; wheelchair step-free routing subsequently landed under Plan L (`#45`/`#64`, locked in `D-L1`).
+- Touch `core/atlas-transit` (subsequently retired and deleted under [ADR-014](ADR/014-retire-atlas-transit.md); no longer present in `settings.gradle.kts` or on disk).
 - Fix anything "in passing". Every change has a task, and every task has a finding.
 
 ## 13. Reading order
-1. This file.
-2. `AGENT_PROTOCOL.md`, which states the rules.
-3. `decisions/README.md`, which shows what you need to decide and when.
-4. `blueprints/MP-00-baseline.md`, then run it with the prompt in `README.md`.
+1. [REPO_STATE.md](REPO_STATE.md) — current `master` head, merged PRs, CI/device evidence, and open queue.
+2. [brain.md](../brain.md) — knowledge index (handbooks, specs, audits, REA reports).
+3. [DECISIONS.md](../artifact-chain/decisions/DECISIONS.md) — append-only decision log mirroring `docs/decisions/`.
+4. [MP-05-planner.md](blueprints/MP-05-planner.md) — the active planner blueprint (RAPTOR over STIDX v5).
+
+*(The 2026-11-02 overlay's `AGENT_PROTOCOL.md`, `TRACEABILITY.md`, `decisions/README.md`, `blueprints/MP-00-baseline.md`, and `trace` CLI are not present in this repository.)*

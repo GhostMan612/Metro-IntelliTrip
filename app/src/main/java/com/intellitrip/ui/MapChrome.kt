@@ -117,7 +117,6 @@ fun MapChrome(
     onToggleStepFree: () -> Unit,
     onStopTracking: () -> Unit,
     onSelectJourney: (String) -> Unit,
-    onToggleDepartures: () -> Unit,
     /** Extra top offset for the scope chip, so it clears the search entry on Explore. */
     scopeChipInset: androidx.compose.ui.unit.Dp = 0.dp,
     /** Non-null asks for that sheet to open; changes are acted on once per value. */

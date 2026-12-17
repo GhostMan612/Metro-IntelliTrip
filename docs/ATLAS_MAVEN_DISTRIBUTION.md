@@ -1,6 +1,6 @@
 # Atlas Maven distribution contract
 
-Status: **implemented** for the `0.2.0` SDK line.
+Status: **implemented** for the `0.4.2` SDK line.
 
 The portable Atlas modules are published as an immutable Maven repository on
 the `atlas-maven` branch of this repository. The branch is generated; do not
@@ -10,7 +10,7 @@ the `publishAtlasToLocalRepo` task.
 ## Coordinates
 
 - Group: `com.intellitrip.atlas`
-- Current version: `0.2.0`
+- Current version: `0.4.2`
 - Maven repository URL:
   `https://raw.githubusercontent.com/GhostMan612/Metro-IntelliTrip/atlas-maven`
 
@@ -24,7 +24,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.intellitrip.atlas:atlas-engine:0.2.0")
+    implementation("com.intellitrip.atlas:atlas-engine:0.4.2")
 }
 ```
 
@@ -61,7 +61,7 @@ python tools/atlas_maven.py stage `
   --source-commit (git rev-parse HEAD) `
   --source-ref local `
   --repository-url https://github.com/GhostMan612/Metro-IntelliTrip
-python tools/atlas_maven.py verify --repo ..\atlas-maven --version 0.2.0
+python tools/atlas_maven.py verify --repo ..\atlas-maven --version 0.4.2
 ```
 
 `stage` is idempotent for an identical version. It verifies every published
@@ -98,7 +98,7 @@ SHA-256 for every artifact.
 # From the producer root, after the branch is published:
 .\gradlew.bat -p sample/sdk-consumer run `
   -PatlasMavenUrl=https://raw.githubusercontent.com/GhostMan612/Metro-IntelliTrip/atlas-maven `
-  -PatlasVersion=0.2.0 `
+  -PatlasVersion=0.4.2 `
   --refresh-dependencies
 ```
 

@@ -1,7 +1,19 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Matches app/src/main/res/xml/network_security_config.xml, which denies
+// cleartext globally and permits it only for exact 127.0.0.1 loopback.
+fun isAllowedRoutingEndpoint(url: String): Boolean {
+    val uri = runCatching { URI(url) }.getOrNull() ?: return false
+    val scheme = uri.scheme?.lowercase()
+    val host = uri.host
+    return (scheme == "https" && !host.isNullOrBlank()) ||
+        (scheme == "http" && host == "127.0.0.1")
 }
 
 // Remote routing is opt-in. The default empty endpoint keeps the app local-only:
@@ -12,8 +24,8 @@ plugins {
 val otpEndpoint: String = (project.findProperty("intellitrip.otpEndpoint") as String?)
     ?.trim()
     .orEmpty()
-require(otpEndpoint.isEmpty() || otpEndpoint.startsWith("http://") || otpEndpoint.startsWith("https://")) {
-    "intellitrip.otpEndpoint must be an http(s) URL, got '$otpEndpoint'"
+require(otpEndpoint.isEmpty() || isAllowedRoutingEndpoint(otpEndpoint)) {
+    "intellitrip.otpEndpoint must be an https:// URL or http://127.0.0.1 loopback URL, got '$otpEndpoint'"
 }
 
 // MOTIS/Transitous (R9) is opt-in like the OTP endpoint: the default empty
@@ -24,8 +36,8 @@ require(otpEndpoint.isEmpty() || otpEndpoint.startsWith("http://") || otpEndpoin
 val motisEndpoint: String = (project.findProperty("intellitrip.motisEndpoint") as String?)
     ?.trim()
     .orEmpty()
-require(motisEndpoint.isEmpty() || motisEndpoint.startsWith("http://") || motisEndpoint.startsWith("https://")) {
-    "intellitrip.motisEndpoint must be an http(s) URL, got '$motisEndpoint'"
+require(motisEndpoint.isEmpty() || isAllowedRoutingEndpoint(motisEndpoint)) {
+    "intellitrip.motisEndpoint must be an https:// URL or http://127.0.0.1 loopback URL, got '$motisEndpoint'"
 }
 
 // GraphHopper (R8) is opt-in like the OTP endpoint: the default empty

@@ -43,7 +43,6 @@ import com.intellitrip.ui.Destination
 import com.intellitrip.ui.MapCanvas
 import com.intellitrip.ui.MapChrome
 import com.intellitrip.ui.MapFeatureSheet
-import com.intellitrip.ui.NearbyDeparturesSheet
 import com.intellitrip.ui.RiderNavigationBar
 import com.intellitrip.ui.RiderNavigationRail
 import com.intellitrip.ui.theme.IntelliTripTheme
@@ -124,7 +123,6 @@ private fun IntelliTripContent(host: AtlasHost, model: IntelliTripViewModel) {
     }
 
     var destination by rememberSaveable { mutableStateOf(Destination.Explore) }
-    var departuresOpen by rememberSaveable { mutableStateOf(false) }
     var advancedSheet by rememberSaveable { mutableStateOf<com.intellitrip.ui.Sheet?>(null) }
 
     // Location permission is requested only when the user taps the locate button.
@@ -180,8 +178,6 @@ private fun IntelliTripContent(host: AtlasHost, model: IntelliTripViewModel) {
                     destination = destination,
                     advancedSheet = advancedSheet,
                     onAdvancedSheetConsumed = { advancedSheet = null },
-                    departuresOpen = departuresOpen,
-                    onDeparturesOpenChange = { departuresOpen = it },
                     onPlanRequested = { destination = Destination.Plan },
                     onOpenAdvancedSheet = { sheet -> advancedSheet = sheet; destination = Destination.Explore },
                     onCloseToExplore = { destination = Destination.Explore },
@@ -211,8 +207,6 @@ private fun IntelliTripContent(host: AtlasHost, model: IntelliTripViewModel) {
                         destination = destination,
                         advancedSheet = advancedSheet,
                         onAdvancedSheetConsumed = { advancedSheet = null },
-                        departuresOpen = departuresOpen,
-                        onDeparturesOpenChange = { departuresOpen = it },
                         onPlanRequested = { destination = Destination.Plan },
                         onOpenAdvancedSheet = { sheet -> advancedSheet = sheet; destination = Destination.Explore },
                         onCloseToExplore = { destination = Destination.Explore },
@@ -231,9 +225,8 @@ private fun IntelliTripContent(host: AtlasHost, model: IntelliTripViewModel) {
 /**
  * The map and its floating controls, shared by both navigator forms.
  *
- * The departure board is opened from Explore rather than being permanently visible, so
- * the map keeps the screen on first launch and the sheet can be dismissed to get the
- * map back.
+ * The map stays visible behind the floating controls on first launch; stop
+ * departures are shown through [MapFeatureSheet] when a rider selects a stop.
  */
 @Composable
 private fun MapPane(
@@ -243,8 +236,6 @@ private fun MapPane(
     destination: Destination,
     advancedSheet: com.intellitrip.ui.Sheet?,
     onAdvancedSheetConsumed: () -> Unit,
-    departuresOpen: Boolean,
-    onDeparturesOpenChange: (Boolean) -> Unit,
     onPlanRequested: () -> Unit,
     onOpenAdvancedSheet: (com.intellitrip.ui.Sheet) -> Unit,
     onCloseToExplore: () -> Unit,
@@ -300,17 +291,14 @@ private fun MapPane(
             onRendererCreated = host::attachRenderer,
         )
 
-        // Persistent search pill (Google Maps pattern): always visible except
-        // when a sheet covers the map. Tapping opens Plan.
-        if (!departuresOpen) {
-            com.intellitrip.ui.DestinationSearchEntry(
-                onClick = onPlanRequested,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = Space.lg, start = Space.lg, end = 76.dp),
-            )
-        }
+        // Persistent search pill (Google Maps pattern): tapping opens Plan.
+        com.intellitrip.ui.DestinationSearchEntry(
+            onClick = onPlanRequested,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = Space.lg, start = Space.lg, end = 76.dp),
+        )
 
         MapChrome(
             state = state,
@@ -338,9 +326,8 @@ private fun MapPane(
             onToggleStepFree = model::toggleStepFree,
             onStopTracking = model::stopTrackingVehicle,
             onSelectJourney = model::selectJourney,
-            onToggleDepartures = { onDeparturesOpenChange(!departuresOpen) },
             // Clears the Explore search entry so the two top surfaces do not overlap.
-            scopeChipInset = if (destination == Destination.Explore && !departuresOpen) 72.dp else 0.dp,
+            scopeChipInset = if (destination == Destination.Explore) 72.dp else 0.dp,
             // Choosing Plan in the navigator opens the planner; choosing More offers the
             // advanced sheets. Without this those tabs would look selected and do nothing.
             requestedSheet = advancedSheet ?: when (destination) {
@@ -349,33 +336,9 @@ private fun MapPane(
             },
         )
 
-        // One clock read for both departure surfaces so the stale badge
-        // age agrees between the Explore board and the stop sheet.
+        // One clock read for the stop sheet so departure waits and the stale
+        // badge age agree.
         val now = Clock.System.now()
-
-        if (departuresOpen) {
-            NearbyDeparturesSheet(
-                departures = model.nearbyDepartures(),
-                hasFeed = hasFeed(state),
-                feedAgeLabel = state.staticFeed?.metadata?.fetchedAt?.let { "Schedule data loaded $it" },
-                onDownloadSchedules = model::loadStaticNetwork,
-                onDismiss = { onDeparturesOpenChange(false) },
-                onSelectDeparture = {
-                    model.focusStop(it.stopKey)
-                    onDeparturesOpenChange(false)
-                },
-                staleBadgeText = DepartureBoard.staleBadgeText(
-                    state.departuresStale,
-                    state.departuresLastGoodAt,
-                    now,
-                ),
-                // LCE (R11): cold-start only — a feed already loaded keeps
-                // its board through any later load or failure (R1 rule).
-                isLoading = state.feedLoading && !hasFeed(state),
-                errorMessage = if (!hasFeed(state)) state.feedError else null,
-                onRetry = model::loadStaticNetwork,
-            )
-        }
 
         val selection = state.mapSelection
         if (selection !is com.intellitrip.map.MapSelection.None) {
@@ -538,5 +501,3 @@ private fun MoreScreenSurface(
         )
     }
 }
-
-private fun hasFeed(state: AppState): Boolean = state.staticFeed != null
