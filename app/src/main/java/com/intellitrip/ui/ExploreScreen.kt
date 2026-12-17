@@ -6,39 +6,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Badge
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
-import kotlinx.datetime.Clock
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,135 +31,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.intellitrip.AppState
 import com.intellitrip.ui.theme.Radii
 import com.intellitrip.ui.theme.Space
 import com.intellitrip.ui.theme.status
-
-/**
- * The departure board from the wireframe in section 5.2.
- *
- * Only observed and scheduled times are ever shown. A row without a vehicle report
- * carries a "Schedule" badge, never a green Live dot, because the recovery plan is
- * explicit that a fabricated prediction is the single least acceptable thing this
- * surface could do.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun NearbyDeparturesSheet(
-    departures: List<Departure>,
-    feedAgeLabel: String?,
-    hasFeed: Boolean,
-    onDownloadSchedules: () -> Unit,
-    onDismiss: () -> Unit,
-    onSelectDeparture: (Departure) -> Unit,
-    /**
-     * Board-level stale badge text (see [DepartureBoard.staleBadgeText]),
-     * or null when the board is fresh. Rendered under the header so the
-     * rider sees last-good departures WITH the badge, never silently.
-     */
-    staleBadgeText: String? = null,
-    /**
-     * LCE state for the board (see [LceState]): true while the static feed
-     * the board reads is still loading with nothing on screen yet, and the
-     * failure reason when that load failed with no feed to show. Both are
-     * cold-start only — once a feed is loaded the board stays in Content
-     * and refresh failures surface via the stale badge, never by blanking
-     * the board (R1 rule). Defaults keep existing call sites unchanged.
-     */
-    isLoading: Boolean = false,
-    errorMessage: String? = null,
-    onRetry: () -> Unit = {},
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    // Ticker: recompute waits every 30s without refetching. Sheet dismissal
-    // cancels the loop via composition disposal.
-    var tick by remember { mutableStateOf(0L) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000)
-            tick += 30
-        }
-    }
-    val display = remember(tick, departures) {
-        departures.map {
-            val mins = ((it.scheduledTime - Clock.System.now()).inWholeSeconds / 60).toInt()
-            it.copy(minutesUntil = mins.coerceAtLeast(0))
-        }
-    }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(modifier = Modifier.padding(horizontal = Space.lg)) {
-            SheetHeaderRow(title = "Nearby departures")
-
-            // LCE: Loading shows instantly (no animation — the fast path),
-            // Error fades in with a retry, Content fades + rises in only
-            // when it arrives from Loading or Error. The stale badge lives
-            // inside the Content slot: it describes departures on screen,
-            // so it must not outlive them into Loading or Error.
-            val boardState: LceState<List<Departure>> = when {
-                isLoading -> LceState.Loading
-                errorMessage != null -> LceState.Error(errorMessage)
-                else -> LceState.Content(display)
-            }
-            Lce(state = boardState, onRetry = onRetry) { shown ->
-                if (staleBadgeText != null) {
-                    StaleBadge(text = staleBadgeText)
-                }
-
-                if (!hasFeed) {
-                    EmptyPanel(
-                        title = "Download schedules to see departures",
-                        body = "Departures come from the transit agency's published " +
-                            "timetable. Nothing is estimated or invented on this screen.",
-                        actionLabel = "Download schedules",
-                        onAction = onDownloadSchedules,
-                    )
-                } else if (shown.isEmpty()) {
-                    EmptyPanel(
-                        title = "No departures nearby",
-                        body = "No scheduled service was found near the current map area. " +
-                            "Pan the map or zoom out to include more stops.",
-                        actionLabel = null,
-                        onAction = {},
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.heightIn(max = 380.dp),
-                        verticalArrangement = Arrangement.spacedBy(Space.sm),
-                    ) {
-                        items(shown, key = { "${it.stopKey.feedId.value}/${it.stopKey.stopId}-${it.scheduledTime}-${it.routeShortName}" }) { d ->
-                            DepartureRow(departure = d, onClick = { onSelectDeparture(d) })
-                        }
-                    }
-                }
-            }
-
-            if (feedAgeLabel != null) {
-                Text(
-                    text = feedAgeLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.status.scheduled,
-                    modifier = Modifier.padding(top = Space.md, bottom = Space.sm),
-                )
-            }
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-        }
-    }
-}
-
-@Composable
-private fun SheetHeaderRow(title: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = Space.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text = title, style = MaterialTheme.typography.titleLarge)
-    }
-}
 
 /**
  * One departure.

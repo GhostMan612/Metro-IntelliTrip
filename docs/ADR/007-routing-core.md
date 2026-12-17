@@ -15,9 +15,10 @@ Rationale:
   for transit data specifically, which describes individual movements.
 - **Local is offline-capable.** The GTFS snapshot is already stored, so planning
   works with no network at all. A remote-only design would break that.
-- **Remote covers a real gap.** Cross-agency trips and fare-aware itineraries are
-  not reachable from a single feed, and OTP's RAPTOR algorithm is better than the
-  in-process planner at dense networks.
+- **Remote covers a real gap.** Cross-agency and street-network trips beyond a
+  single loaded feed are not reachable locally, and OTP's RAPTOR algorithm is
+  better than the in-process planner at dense networks. (OTP fare fields are not
+  parsed by the adapter; GTFS-Fares v2 is deferred under D6.)
 - **Degradation stays honest.** If both fail, the result is `PartialResult` with
   the gaps recorded, never an empty `Success` that reads as "no trips exist".
 

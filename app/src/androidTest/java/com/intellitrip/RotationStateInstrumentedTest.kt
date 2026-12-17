@@ -26,8 +26,8 @@ import org.junit.runner.RunWith
  * Pattern the book prescribes: `ActivityScenario.recreate()` + `rememberSaveable`,
  * with zero duplicate collectors after recreation. The rider surface holds its
  * navigation state in `rememberSaveable` (`MainActivity.destination`,
- * `departuresOpen`, `advancedSheet`) and the peek sheets in `MapChrome.sheet`;
- * the `IntelliTripViewModel` itself is activity-scoped, so it is retained across
+ * `advancedSheet`) and the peek sheets in `MapChrome.sheet`; the
+ * `IntelliTripViewModel` itself is activity-scoped, so it is retained across
  * a configuration change and its `AppState` (including the auto-refresh intent)
  * survives with it.
  *
@@ -46,12 +46,10 @@ import org.junit.runner.RunWith
  *   `onForeground()` — is unit-covered by `LifecycleGateTest`.)
  *
  * Deliberately NOT covered here, with reasons:
- * - The nearby-departures sheet (`departuresOpen`) is `rememberSaveable` but has
- *   no reachable UI trigger: `MainActivity` passes `onToggleDepartures` to
- *   `MapChrome`, which declares the parameter and never calls it, so no rider
- *   action can open the sheet to set the state a recreation would have to
- *   preserve. That dead toggle is a product finding, not something a test can
- *   work around without changing production behaviour.
+ * - The former nearby-departures sheet (`NearbyDeparturesSheet`), its
+ *   `departuresOpen` state, and `MapChrome`'s unused `onToggleDepartures`
+ *   callback had no reachable UI trigger and were removed under D-0007; stop
+ *   departures are inspected via `MapFeatureSheet` when a stop is selected.
  * - Process death (`SavedStateHandle`): `AppState` lives in the ViewModel's
  *   `StateFlow`, which survives configuration change by retention, not by
  *   saved state. Nothing here asserts survival of a killed process; migrating

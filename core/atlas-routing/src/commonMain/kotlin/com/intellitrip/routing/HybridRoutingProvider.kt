@@ -17,7 +17,8 @@ import kotlin.time.Duration.Companion.days
  * The local [StaticNetworkPlanner] runs first because it is instant, works offline
  * and keeps the user's origin and destination on the device. The remote provider is
  * consulted only when the local planner has nothing to offer, which in practice means
- * cross-agency trips and fare-aware itineraries.
+ * cross-agency and street-network trips beyond the single loaded GTFS feed (OTP fare
+ * fields are not parsed; GTFS-Fares v2 is deferred under D6).
  *
  * Degradation is explicit. If the remote call fails, the local result is returned
  * with the failure recorded in `missing` rather than being presented as if it were

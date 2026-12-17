@@ -99,3 +99,20 @@ A QA D15 receipt satisfies that evidence role for a run when:
 
 Skipped tests are evidence, not pass: they appear in `skipped` counts and
 never inflate `passed`.
+
+## Physical-device receipts (QA D15 follow-on)
+
+The one-file-per-run `docs/qa/runs/<YYYY-MM-DD>_<short-sha>.json` contract is
+also the canonical record for physical-device verification runs. Do not create
+a separate accumulating `docs/qa/device_results.json` file; instead, emit a
+standard v1.2 receipt and record the device model, Android OS / API level,
+tested `commit_sha`, and `:app:connectedDebugAndroidTest` plus cold-launch
+smoke counts in `notes` alongside the local JUnit `suites`.
+
+## Flake and quarantine SLA (QA Q7)
+
+Any test flagged via `--flaky` or `--quarantined` is governed by a **24-hour
+SLA**: within 24 hours it must either be fixed or formally quarantined with a
+named owner recorded in the decision log (`artifact-chain/decisions/DECISIONS.md`).
+Per the status rollup above, any run containing quarantined tests rolls up to
+`"quarantined"` and must never report `"pass"`.
